@@ -43,3 +43,10 @@ export function missingBandAssetPaths(root, paths) {
       /\.(wav|ogg|flac)$/i.test(entry.name) && entry.name.replace(/\.(wav|ogg|flac)$/i, '').toLowerCase() === stem);
   });
 }
+
+export function missingStyleAssetPaths(style) {
+  if (typeof style?.path !== 'string' || typeof style.name !== 'string') return [];
+  if (typeof style.assetPath === 'string' && style.assetPath.startsWith('USER_STYLE/') &&
+      style.assetPath.split('/').at(-1) === style.name) return [style.assetPath];
+  return [`USER_STYLE/${style.path === 'Root' ? '' : `${style.path}/`}${style.name}`];
+}

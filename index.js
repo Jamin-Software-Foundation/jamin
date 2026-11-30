@@ -9,7 +9,7 @@ import { initNeoUke } from './neouke-ble.js';
 import { initRigBridge } from './rig-bridge.js';
 import { initBandSession, missingAssetPaths } from './band-session.js';
 import { getBandMixerState, applyBandMixerState } from './band-mixer.js';
-import { findBandAsset, listBandAssetFiles, styleBandAssetPaths, missingBandAssetPaths } from './band-assets.js';
+import { findBandAsset, listBandAssetFiles, styleBandAssetPaths, missingBandAssetPaths, missingStyleAssetPaths } from './band-assets.js';
 
 let audioCtx = null, mixer = null, rootDirJson = null, selectedStyleInfo = null, rigBridge = null;
 let band = null;
@@ -253,7 +253,7 @@ band = initBandSession({
     if (kind === 'rig') return rigBridge.getRigState();
     const state = arranger.getState();
     return {
-      style: selectedStyleInfo ? { path: selectedStyleInfo.path, name: selectedStyleInfo.name } : null,
+      style: selectedStyleInfo ? { path: selectedStyleInfo.path, name: selectedStyleInfo.name, assetPath: selectedStyleInfo.handle.path.replace(/^assets\//, '') } : null,
       key: keyInput.value, tempoShift: Number(tempoInput.value),
       introEnding: state.introEnding, playing: state.isPlaying,
       position: arranger.getPlaybackPosition(), playbackId: arranger.getPlaybackId()
@@ -306,7 +306,7 @@ band = initBandSession({
       if (!styleLoaded || selectedStyleInfo?.path !== state.style.path || selectedStyleInfo?.name !== state.style.name) {
         styleChanged = true;
         const entry = styleGroups.get(state.style.path)?.find(item => item.name === state.style.name);
-        if (!entry) throw new Error(`Missing style: ${state.style.path}/${state.style.name}`);
+        if (!entry) throw Object.assign(new Error(`Missing style: ${state.style.path}/${state.style.name}`), { missing: missingStyleAssetPaths(state.style) });
         await selectStyle(entry, state.style.path);
         if (!isCurrent()) return;
       }
