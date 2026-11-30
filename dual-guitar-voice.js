@@ -13,11 +13,18 @@ export class DualGuitarVoice {
     this.noiseMode = 'MUTED_SYNC'; // 'MUTED_SYNC' | 'DEDICATED_MIDI'
     this.noiseMidiNotes = { down: 84, up: 86 };
     this.padVelocity = 62;
+    this.padEnabled = true;
   }
 
   setVoicesApi(voicesApi) { this.voices = voicesApi; }
 
+  setPadEnabled(enabled) {
+    if (!enabled) this.stopPadChord();
+    this.padEnabled = enabled;
+  }
+
   setVoiceMute(voiceKey, isMuted, notifyMixer = true) {
+    if (voiceKey === 'pad' && !this.padEnabled) return;
     this.mutes[voiceKey] = isMuted;
     if (isMuted) {
       if (voiceKey === 'guitar') this.muteAllStrings();
@@ -63,7 +70,7 @@ export class DualGuitarVoice {
 
   // --- Voice 2: Soft Pad / String Legato Block Chords ---
   playPadChord(voicing, forceRetrigger = false) {
-    if (!this.voices || !voicing) return;
+    if (!this.voices || !voicing || !this.padEnabled) return;
     if (this.mutes.pad) {
       this.stopPadChord();
       return;

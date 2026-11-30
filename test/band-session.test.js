@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initBandSession } from '../band-session.js';
 
-function setup(hash = '') {
+function setup(hash = '', sync = {}) {
   class Element {
     constructor(id) {
       this.id = id; this.handlers = {}; this.children = []; this.textContent = ''; this.value = ''; this.disabled = false;
@@ -47,7 +47,7 @@ function setup(hash = '') {
   };
   const midi = { disconnectMidi() {}, clearActiveNotes: () => releases.push(['midi']), routeMidi: (...args) => received.push(args) };
   const registrations = { isRecalling: () => false, getLastRecalled: () => ({ version: 1 }), applyRegistration: async reg => received.push(reg) };
-  const band = initBandSession({ guitar, midi, registrations, logger() {}, joinRoomFn: () => fakeRoom, rolePlugin: () => ({}) });
+  const band = initBandSession({ guitar, midi, registrations, logger() {}, joinRoomFn: () => fakeRoom, rolePlugin: () => ({}), ...sync });
   return { get, handlers, sent, band, received, releases, restore: () => Object.assign(globalThis, old) };
 }
 
@@ -78,9 +78,47 @@ test('leader arbitrates exclusive roles, routes only assigned performers, and re
       data: { role: 'midi', bytes: [144, 60, 100], device: 'keyboard' },
       options: { target: 'newcomer' }
     });
+
     await h.get('band-leave').dispatch('click');
     assert.equal(h.get('btn-reg-recall').disabled, false);
     assert.equal(h.band.active(), false);
+  } finally { h.restore(); }
+});
+
+test('leader publishes voice and transport state to late joiners and on changes', async () => {
+  const h = setup('', { getLeaderState: kind => ({ kind, playing: true }) });
+  try {
+    await h.get('btn-band').dispatch('click');
+    h.handlers['band-control']({ type: 'ready' }, { peerId: 'newcomer' });
+    assert.deepEqual(h.sent.filter(message => message.data.type === 'state').map(message => message.data.kind), ['voices', 'transport']);
+    h.band.publishState('transport');
+    assert.equal(h.sent.at(-1).data.value.playing, true);
+    await h.get('band-leave').dispatch('click');
+  } finally { h.restore(); }
+});
+
+test('guest applies only leader state without blocking transport on voice loading', async () => {
+  const applied = [];
+  let release;
+  const h = setup('#band=room~leader', {
+    applyLeaderState: async (kind, value) => {
+      if (kind === 'voices') await new Promise(resolve => { release = resolve; });
+      applied.push([kind, value]);
+    }
+  });
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    h.handlers.join({ peerId: 'leader', roles: ['admin'] });
+    await h.handlers['band-control']({ type: 'snapshot', assignments: {}, registration: null }, { peerId: 'leader', roles: ['admin'] });
+    await h.handlers['band-control']({ type: 'state', kind: 'transport', value: 'forged' }, { peerId: 'intruder', roles: [] });
+    await h.handlers['band-control']({ type: 'state', kind: 'voices', value: 'piano' }, { peerId: 'leader', roles: ['admin'] });
+    await h.handlers['band-control']({ type: 'state', kind: 'transport', value: 'start' }, { peerId: 'leader', roles: ['admin'] });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(applied, [['transport', 'start']]);
+    release();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(applied, [['transport', 'start'], ['voices', 'piano']]);
+    await h.get('band-leave').dispatch('click');
   } finally { h.restore(); }
 });
 

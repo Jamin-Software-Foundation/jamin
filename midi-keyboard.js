@@ -4,7 +4,7 @@ const LAUNCHKEY_CC = { 21: 'drums', 22: 'bass', 23: 'chords', 24: 'voice1', 25: 
 const GENERIC_CC = { 12: 'drums', 13: 'bass', 14: 'chords', 16: 'voice1', 17: 'voice2', 15: 'master', ...LAUNCHKEY_CC };
 const VOICE_GAIN_BOOST = 2.8;
 
-export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callbacks, logger, onMidi = () => {}, canPlay = () => true }) {
+export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callbacks, logger, onMidi = () => {}, canPlay = () => true, getVoiceIndex = () => null }) {
   const activeNotes = new Map();
   let chordTimer = null;
   let selectedDeviceId = 'all';
@@ -78,7 +78,7 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
       if (audio?.state === 'suspended') audio.resume();
       activeNotes.set(note, performance.now());
       updateKeyVisual(note, 'melody');
-      voices.noteOn(note, velocity);
+      voices.noteOn(note, velocity, getVoiceIndex());
       clearTimeout(chordTimer);
       chordTimer = setTimeout(analyzeHarmony, 15);
     } else if (type === 128 || (type === 144 && velocity === 0)) {

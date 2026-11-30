@@ -3,7 +3,7 @@ import { joinRoom, roles } from './trystero-nostr.min.js';
 const APP_ID = 'jamin-software-foundation/jamin-band-v1';
 const ROLE_NAMES = { guitar: 'Guitar', midi: 'MIDI keyboard' };
 
-export function initBandSession({ guitar, midi, registrations, logger, syncRig = () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
+export function initBandSession({ guitar, midi, registrations, logger, syncRig = () => {}, setBandMode = () => {}, onLeaderLeave = () => {}, getLeaderState = () => null, applyLeaderState = async () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
   const $ = id => document.getElementById(id);
   const button = $('btn-band'), roleSelect = $('band-role'), status = $('band-status');
   const messages = $('band-messages'), micButton = $('band-mic');
@@ -14,6 +14,7 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
   let latestGuitar = [];
   const heldMidi = new Map();
   const audioElements = new Map();
+  let stateQueues = {}, stateRevisions = {};
 
   function report(message) { status.textContent = message; logger(message); }
   function send(channel, data, options) {
@@ -59,6 +60,7 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
     if (lastMidiOwner && lastMidiOwner !== midiOwner && lastMidiOwner !== self?.peerId) midi.clearActiveNotes();
     lastGuitarOwner = guitarOwner;
     lastMidiOwner = midiOwner;
+    syncRig();
     $('band-members').textContent = Object.entries(assignments).map(([id, role]) =>
       `${id === self?.peerId ? 'You' : `Member ${id.slice(0, 6)}`}: ${ROLE_NAMES[role]}`
     ).join(' | ') || 'No instruments assigned.';
@@ -80,6 +82,7 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
     if (!oldRoom) return;
     session++;
     room = null;
+    setBandMode(false);
     guitar.setEnabled(false);
     midi.disconnectMidi();
     syncRig();
@@ -106,6 +109,8 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
     if (room) return;
     if (registrations.isRecalling()) return report('Wait for registration recall to finish before joining a band.');
     const token = ++session;
+    stateQueues = { voices: Promise.resolve(), transport: Promise.resolve() };
+    stateRevisions = { voices: 0, transport: 0 };
     button.disabled = true;
     report('Joining band room...');
     guitar.setEnabled(false);
@@ -115,6 +120,7 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
       room = joined;
       leader = isLeader;
       ready = isLeader;
+      setBandMode(true);
       render();
       action = joined.makeAction('band-control');
       performanceAction = joined.makeAction('band-play');
@@ -123,6 +129,12 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
       action.onMessage(async (data, context) => {
         if (!data || typeof data !== 'object') return;
         if (data.type === 'ready') {
+          if (leader) {
+            for (const kind of ['voices', 'transport']) {
+              const value = getLeaderState(kind);
+              if (value) send(action, { type: 'state', kind, value }, { target: context.peerId });
+            }
+          }
           if (currentRole === 'guitar' && latestGuitar.length) send(performanceAction, { role: 'guitar', buttons: latestGuitar }, { target: context.peerId });
           if (currentRole === 'midi') {
             for (const [note, value] of heldMidi) send(performanceAction, { role: 'midi', bytes: [value.status, note, value.velocity], device: value.device }, { target: context.peerId });
@@ -131,6 +143,16 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
         if (leader && data.type === 'request' && typeof data.role === 'string') assign(context.peerId, data.role);
         if (!leader && context.roles?.includes('admin')) {
           leaderPeer = context.peerId;
+          if (data.type === 'state' && ['voices', 'transport'].includes(data.kind)) {
+            const receivedAt = Date.now();
+            const revision = ++stateRevisions[data.kind];
+            stateQueues[data.kind] = stateQueues[data.kind].then(async () => {
+              if (room !== joined || leaderPeer !== context.peerId) return;
+              const isCurrent = () => room === joined && leaderPeer === context.peerId && session === token && stateRevisions[data.kind] === revision;
+              if (!isCurrent()) return;
+              await applyLeaderState(data.kind, data.value, receivedAt, isCurrent);
+            }).catch(error => report(`Band ${data.kind} sync failed: ${error.message}`));
+          }
           if ((data.type === 'assignments' || data.type === 'snapshot') && data.assignments && typeof data.assignments === 'object') {
             assignments = Object.fromEntries(Object.entries(data.assignments).filter(([, role]) => Object.hasOwn(ROLE_NAMES, role)));
             if (data.type === 'snapshot') {
@@ -188,6 +210,7 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
         if (leader) { delete assignments[peerId]; render(); send(action, { type: 'assignments', assignments }); }
         else if (peerId === leaderPeer) {
           leaderPeer = null; ready = false; assignments = {}; render();
+          onLeaderLeave();
           report('Band leader disconnected; instrument roles are paused.');
         }
         line(`Member ${peerId.slice(0, 6)} left.`);
@@ -279,6 +302,12 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
   if (invited) join(invited, false);
   return {
     active: () => Boolean(room),
+    isLeader: () => Boolean(room && leader),
+    publishState: kind => {
+      if (!room || !leader) return;
+      const value = getLeaderState(kind);
+      if (value) send(action, { type: 'state', kind, value });
+    },
     hasGuitar: () => Boolean(room && Object.values(assignments).includes('guitar')),
     canPlayMidi: () => !room || currentRole === 'midi',
     sendGuitar: buttons => {

@@ -4,7 +4,7 @@ import { crkdProfile } from './crkd-gamepad.js';
 
 const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
-export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger, onGamepad = () => {} }) {
+export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger, onGamepad = () => {}, canControlTransport = () => true }) {
   const keyInput = document.getElementById('ctrl-key');
   const guitarBtn = document.getElementById('btn-guitar');
   const guitarStatus = document.getElementById('guitar-status');
@@ -25,9 +25,12 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
   const strummer = new CRKDStrummerEngine({
     voices,
     profile: crkdProfile,
-    onLogoPress: (frets) => arranger.getState().isPlaying
-      ? (frets === 0 ? arranger.toggleStartEnd() : arranger.stopImmediate())
-      : arranger.toggleStartEnd(),
+    onLogoPress: (frets) => {
+      if (!canControlTransport()) return;
+      return arranger.getState().isPlaying
+        ? (frets === 0 ? arranger.toggleStartEnd() : arranger.stopImmediate())
+        : arranger.toggleStartEnd();
+    },
     onStarPress: (frets) => {
       if (frets === 0) return arranger.nextVar();
       if (frets === 16) return arranger.prevVar();

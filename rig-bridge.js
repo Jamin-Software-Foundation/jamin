@@ -5,7 +5,7 @@ import { createRegistrationManager } from './registrations.js';
 export function initRigBridge({
   getAudio, ensureMixer, getRootDir, initializeAssets, voices, mixerState, mixerUpdaters,
   arranger, strummer, isGuitarEnabled, strumSeqBrowser, styleGroups,
-  getSelectedStyle, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger, canRecall
+  getSelectedStyle, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger, canRecall, getBandGuitar = () => null
 }) {
   const rig = createGuitarRig(getAudio, ensureMixer, async (irPath) => {
     const fileName = irPath.split('/').pop();
@@ -17,7 +17,8 @@ export function initRigBridge({
 
   function syncMode() {
     const midiActive = document.getElementById('btn-midi-init')?.classList.contains('active');
-    rig.setActive(isGuitarEnabled() && !midiActive);
+    const bandGuitar = getBandGuitar();
+    rig.setActive(bandGuitar === null ? isGuitarEnabled() && !midiActive : bandGuitar);
   }
 
   ['btn-guitar', 'btn-midi-init'].forEach(id => {

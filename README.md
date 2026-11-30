@@ -164,6 +164,14 @@ SoundFonts, IRs and strum patterns installed. Missing assets are reported in
 the status. Changes made after recalling a registration are not synchronized as
 part of that registration.
 
+In band mode guitar uses Voice 1 and MIDI uses Voice 2; the guitar's Voice 2
+pad is disabled until leaving the session. The leader's voice choices, style
+selection and start/stop state are shared with members, including late joiners.
+Each member renders styles locally and sees a running beat counter. Style
+transport is controlled by the leader, including controller shortcuts. Matching
+local assets are required; missing assets are reported rather than transferred.
+Playback phase is approximate and can differ with network and loading delays.
+
 Use **Enable sound** if the browser blocks audio playback. **Enable microphone**
 explicitly requests microphone access and shares voice audio; disable it or
 leave to stop capture. Chat messages and voice are sent peer-to-peer. Treat
