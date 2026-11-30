@@ -256,6 +256,26 @@ export async function mergeImportedAssets(root) {
     }
 }
 
+async function readImportedValue(path) {
+    const db = await openDatabase();
+    const request = db.transaction('files', 'readonly').objectStore('files').get(path);
+    const value = await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+    if (!value) throw new Error(`Imported file not found: ${path}`);
+    return value;
+}
+
+export async function readAssetForTransfer(entry) {
+    if (!entry.imported) return { data: await readAsset(entry) };
+    const value = await readImportedValue(entry.path);
+    return {
+        data: await (value.blob || value).arrayBuffer(),
+        ...(value.blob ? { audio: { frames: value.frames, sampleRate: value.sampleRate } } : {})
+    };
+}
+
 export async function readAsset(entry) {
     if (!entry.imported) {
         const response = await fetch(entry.path.split('/').map(encodeURIComponent).join('/'));
@@ -317,4 +337,16 @@ export async function getImportedIrPaths() {
     } finally {
 
     }
+}
+
+export async function saveImportedAsset(path, data, audio) {
+    const parts = typeof path === 'string' ? path.split('/') : [];
+    if (parts.length < 2 || !folders.has(parts[0]) || parts.some(part => !part || part === '.' || part === '..' || part.includes('\\'))) throw new Error(`Invalid asset path: ${path}`);
+    if (audio && (!Number.isSafeInteger(audio.frames) || audio.frames <= 0 ||
+        !Number.isFinite(audio.sampleRate) || audio.sampleRate <= 0)) throw new Error(`Invalid audio metadata: ${path}`);
+    const db = await openDatabase();
+    const tx = db.transaction('files', 'readwrite');
+    const blob = new Blob([data]);
+    tx.objectStore('files').put(audio ? { blob, frames: audio.frames, sampleRate: audio.sampleRate } : blob, path);
+    await transactionDone(tx);
 }

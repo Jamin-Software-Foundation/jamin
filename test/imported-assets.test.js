@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 
 globalThis.self = globalThis;
-const { importAssets, mergeImportedAssets, readAsset, readAudioAsset } = await import('../imported-assets.js');
+const { importAssets, mergeImportedAssets, readAsset, readAudioAsset, readAssetForTransfer, saveImportedAsset } = await import('../imported-assets.js');
 
 const zip = entries => new File([fflate.zipSync(entries)], 'assets.zip');
 const tree = () => ({ name: 'assets', type: 'directory', children: [] });
@@ -54,4 +54,11 @@ test('converts WAV to Ogg and restores the original decoded loop length', async 
     const entry = (await mergeImportedAssets(tree())).list.USER_MODELING.list.LiveDrum.list.Beat.list['ARRA.ogg'];
     assert.equal(new TextDecoder().decode(new Uint8Array(await readAsset(entry), 0, 4)), 'OggS');
     assert.equal((await readAudioAsset(entry, context)).length, samples.length);
+    const transferred = await readAssetForTransfer(entry);
+    assert.deepEqual(transferred.audio, { frames: samples.length, sampleRate: 44100 });
+    await saveImportedAsset('USER_MODELING/LiveDrum/Other/ARRA.ogg', transferred.data, transferred.audio);
+    const received = (await mergeImportedAssets(tree())).list.USER_MODELING.list.LiveDrum.list.Other.list['ARRA.ogg'];
+    assert.equal((await readAudioAsset(received, context)).length, samples.length);
+    await assert.rejects(saveImportedAsset('USER_IR/../bad.ogg', transferred.data), /Invalid asset path/);
+    await assert.rejects(saveImportedAsset('USER_IR/bad.ogg', transferred.data, { frames: -1, sampleRate: 44100 }), /Invalid audio metadata/);
 });

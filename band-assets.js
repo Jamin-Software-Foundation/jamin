@@ -1,0 +1,45 @@
+import { getStyleAudioFolders } from './kshp-loader.js';
+import { readAsset } from './imported-assets.js';
+
+export function findBandAsset(root, path) {
+  let node = root;
+  for (const name of path.replace(/^assets\//, '').split('/')) node = node?.list?.[name];
+  return node;
+}
+
+export function listBandAssetFiles(root, path) {
+  const node = findBandAsset(root, path);
+  if (!node) return [];
+  const files = [];
+  function walk(entry) {
+    if (entry.type === 'file') files.push(entry);
+    else for (const child of entry.children || []) walk(child);
+  }
+  walk(node);
+  return files;
+}
+
+export async function styleBandAssetPaths(root, entry) {
+  const folders = getStyleAudioFolders(await readAsset(entry));
+  const paths = [entry.path.replace(/^assets\//, '')];
+  for (const [type, names] of [['LiveDrum', [folders.drum]], ['RealBass', folders.bass], ['RealChord', folders.chord]]) {
+    for (const name of names.filter(Boolean)) {
+      for (const file of listBandAssetFiles(root, `USER_MODELING/${type}/${name}`)) {
+        if (/\.(wav|ogg|flac)$/i.test(file.name)) paths.push(file.path.replace(/^assets\//, ''));
+      }
+    }
+  }
+  return [...new Set(paths)];
+}
+
+export function missingBandAssetPaths(root, paths) {
+  return paths.filter(path => {
+    if (findBandAsset(root, path)?.type === 'file') return false;
+    if (!path.startsWith('USER_MODELING/') || !/\.(wav|ogg|flac)$/i.test(path)) return true;
+    const slash = path.lastIndexOf('/');
+    const directory = findBandAsset(root, path.slice(0, slash));
+    const stem = path.slice(slash + 1).replace(/\.(wav|ogg|flac)$/i, '').toLowerCase();
+    return !directory?.children?.some(entry => entry.type === 'file' &&
+      /\.(wav|ogg|flac)$/i.test(entry.name) && entry.name.replace(/\.(wav|ogg|flac)$/i, '').toLowerCase() === stem);
+  });
+}

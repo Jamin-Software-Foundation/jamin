@@ -1,5 +1,5 @@
 import { createVoices } from './voices.js';
-import { importAssets, mergeImportedAssets, readAsset } from './imported-assets.js';
+import { importAssets, mergeImportedAssets, readAsset, readAssetForTransfer, saveImportedAsset } from './imported-assets.js';
 import { createStrumSeqBrowser } from './strumseq-browser.js';
 import { scanStyleFolderDeep, parseAndLoadKst } from './kshp-loader.js';
 import { initMidiAndKeyboard } from './midi-keyboard.js';
@@ -7,8 +7,9 @@ import { createArrangerPlayer } from './arranger-player.js';
 import { createCrkdBridge } from './crkd-bridge.js';
 import { initNeoUke } from './neouke-ble.js';
 import { initRigBridge } from './rig-bridge.js';
-import { initBandSession } from './band-session.js';
+import { initBandSession, missingAssetPaths } from './band-session.js';
 import { getBandMixerState, applyBandMixerState } from './band-mixer.js';
+import { findBandAsset, listBandAssetFiles, styleBandAssetPaths, missingBandAssetPaths } from './band-assets.js';
 
 let audioCtx = null, mixer = null, rootDirJson = null, selectedStyleInfo = null, rigBridge = null;
 let band = null;
@@ -219,6 +220,33 @@ band = initBandSession({
     strummer.stop();
     strummer.voice.setPadEnabled(!active);
   },
+  listBandAssets: async path => {
+    await ensureBandAssets();
+    return listBandAssetFiles(rootDirJson, path).map(entry => ({
+      path: entry.path.replace(/^assets\//, ''), read: () => readAssetForTransfer(entry)
+    }));
+  },
+  getBandAssetPaths: async kind => {
+    if (kind === 'transport' && selectedStyleInfo?.handle) {
+      await ensureBandAssets();
+      return styleBandAssetPaths(rootDirJson, selectedStyleInfo.handle);
+    }
+    if (kind === 'rig') {
+      const path = rigBridge.getRigState().cabinet?.irPath;
+      if (!path) return [];
+      await ensureBandAssets();
+      const entry = findBandAsset(rootDirJson, path);
+      if (!entry || entry.type !== 'file') throw new Error(`IR not found: ${path}`);
+      return [entry.path.replace(/^assets\//, '')];
+    }
+    return [];
+  },
+  findMissingAssets: async paths => {
+    await ensureBandAssets();
+    return missingBandAssetPaths(rootDirJson, paths);
+  },
+  storeBandAsset: saveImportedAsset,
+  onAssetsReceived: initializeAssets,
   getLeaderState: kind => {
     if (kind === 'voices') return voices.getState();
     if (kind === 'mixer') return getBandMixerState(mixerState);
@@ -256,7 +284,7 @@ band = initBandSession({
       if (state.voices.some(voice => voice.soundFont)) await ensureBandAssets();
       if (!isCurrent()) return;
       const missing = await voices.setState(state);
-      if (missing.length) throw new Error(`Missing ${missing.join(', ')}`);
+      if (missing.length) throw Object.assign(new Error(`Missing ${missing.join(', ')}`), { missing: missingAssetPaths(missing) });
       return;
     }
     if (typeof state.playing !== 'boolean' || !Number.isSafeInteger(state.playbackId) || state.playbackId < 0 ||

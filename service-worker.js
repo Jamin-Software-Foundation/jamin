@@ -1,8 +1,8 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.5';
+const CACHE_NAME = 'jamin-offline-v1.7';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js','./trystero-nostr.min.js',
-  './index.js', './band-session.js', './band-mixer.js', './arranger-player.js', './crkd-bridge.js', './crkd-gamepad.js',
+  './index.js', './band-session.js', './band-assets.js', './band-mixer.js', './arranger-player.js', './crkd-bridge.js', './crkd-gamepad.js',
   './crkd-strummer-engine.js', './dual-guitar-voice.js', './guitar-rig-ui.js',
   './guitar-voicing.js', './imported-assets.js', './ir-cabinet.js', './kshp-loader.js',
   './midi-keyboard.js', './neouke-ble.js', './offline.js', './registrations.js',
@@ -75,5 +75,16 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     return await cache.match(event.request, { ignoreSearch: true }) || fetch(event.request);
+  })());
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const client = clients.find(c => c.visibilityState === 'visible') || clients[0];
+    if (!client) return self.clients.openWindow(self.registration.scope);
+    client.postMessage({ source: 'jamin-notification', type: 'show-chat' });
+    return client.focus();
   })());
 });
