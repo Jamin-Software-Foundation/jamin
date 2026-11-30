@@ -24,6 +24,8 @@ flowchart TD
     App --> Rig["rig-bridge.js<br/>guitar rig, IRs, registrations"]
     App --> Neo["neouke-ble.js<br/>optional Bluetooth controller"]
     App --> SeqBrowser["strumseq-browser.js<br/>pattern selection"]
+    App --> Band["band-session.js<br/>roles, peer state, chat and voice"]
+    App --> BandMixer["band-mixer.js<br/>shared mixer state"]
 
     KST --> Assets
     SeqBrowser --> Assets
@@ -40,6 +42,7 @@ flowchart TD
     Rig --> GuitarRig["guitar-rig-ui.js"]
     Rig --> Registrations["registrations.js"]
     Rig --> Assets
+    Band --> Trystero["trystero-nostr.min.js<br/>peer connection and signaling"]
     GuitarRig --> Effects["xg-effects.js"]
     GuitarRig --> Cabinet["ir-cabinet.js"]
 
@@ -53,6 +56,8 @@ flowchart TD
     MIDI --> Arranger
     CRKD -->|"chords, transport, variations"| Arranger
     Neo -->|"chords and transport"| Arranger
+    App <-->|"state and callbacks"| Band
+    BandMixer -->|"validated mixer values"| Mixer
 
     ImportTool["generate-manifest.html<br/>asset manifest authoring"] -->|"scans assets/"| Manifest["manifest.json<br/>bundled asset tree"]
     SplitTool["sf2-splitter.html<br/>SoundFont chunk authoring"] -. "writes chunks" .-> VoiceAssets["assets/VOICES/&lt;name&gt;/part_NN"]
@@ -70,15 +75,16 @@ vendored synthesizer.
 | Area | Responsibility |
 | --- | --- |
 | `index.html`, `console-layout.js`, `index.css`, `console.css` | Static page, dynamic console layout, and presentation |
-| `index.js` | Creates shared audio/mixer state, connects feature modules, and handles asset/style selection |
+| `index.js`, `band-mixer.js` | Composition root for audio/mixer state, feature modules, and validated shared mixer values |
 | `imported-assets.js`, `manifest.json`, `assets/` | Built-in and imported asset tree; imported files are persisted in IndexedDB |
 | `kshp-loader.js`, `arranger-player.js` | Extract style metadata and audio-loop paths, then schedule accompaniment |
 | `voices.js`, `voice-ui.js`, `sf2-bank-scanner.js`, `spessasynth/` | SoundFont discovery, patch selection, voice settings, and AudioWorklet synthesis |
 | `crkd-*.js`, `dual-guitar-voice.js`, `guitar-voicing.js`, `strum-clock-runner.js`, `strumseq-*.js` | Gamepad mapping, guitar voicing, dual-voice performance, and sequenced strumming |
 | `midi-keyboard.js`, `neouke-ble.js` | MIDI, on-screen keyboard, and optional Bluetooth controller input |
 | `rig-bridge.js`, `guitar-rig-ui.js`, `xg-effects.js`, `ir-cabinet.js`, `registrations.js` | Guitar processing, impulse responses, and saved performance state |
+| `band-session.js`, `trystero-nostr.min.js` | Peer room, single-owner instrument roles, leader state, controller events, chat, and optional voice |
 | `offline.js`, `service-worker.js`, `web-manifest.json` | Installable web app metadata and offline caching |
-| `test/` | Node test suite for imported assets, gamepad input, and service-worker behavior |
+| `test/` | Node regression tests for assets, audio routing, arranger, band session/mixer, gamepad, and offline caching |
 | `generate-manifest.html`, `sf2-splitter.html`, `convert-wav-to-flac.ps1` | Asset preparation utilities; not loaded by the application |
 
 ## Core workflows
@@ -197,6 +203,49 @@ The optional guitar rig inserts effects and an IR cabinet into Voice 1's audio
 route while guitar mode is active; Voice 2 and arranger loops use their own
 mixer channels. Mixer state is shared with the hardware mute and registration
 controls.
+
+### Band session and synchronized playback
+
+Band mode uses Trystero for peer-to-peer room communication. The leader assigns
+the guitar and MIDI roles (one owner per role), then sends a registration
+snapshot to a joining member. The snapshot references assets by local path:
+each browser loads and renders its own SoundFonts, style loops, and impulse
+responses. Live leader state covers voices, transport, mixer, and rig settings;
+the role owner sends controller events to peers, which are rendered locally.
+Chat and optional microphone audio use separate room channels/streams.
+
+```mermaid
+sequenceDiagram
+    actor Leader
+    actor Member
+    participant LeaderApp as Leader browser
+    participant Room as Trystero peer room
+    participant MemberApp as Member browser
+    participant LocalAssets as Member-local assets
+    participant Renderer as Member audio engine
+
+    Leader->>LeaderApp: Create room and share invitation link
+    Member->>MemberApp: Open invitation link
+    MemberApp->>Room: Join room
+    Room-->>LeaderApp: Member connected
+    LeaderApp->>Room: Registration snapshot and role assignments
+    Room-->>MemberApp: Snapshot and assignments
+    MemberApp->>LocalAssets: Resolve style, voices, rig assets
+    LocalAssets-->>MemberApp: Load matching local assets
+    MemberApp->>Room: Ready
+    Room-->>LeaderApp: Ready
+    LeaderApp->>Room: Leader voices, transport, mixer, and rig state
+    Room-->>MemberApp: Shared state
+    Member->>Room: Assigned guitar or MIDI controller events
+    Room-->>LeaderApp: Controller events
+    Room-->>MemberApp: Controller events from other peers
+    LeaderApp->>Renderer: Render locally using local assets
+    MemberApp->>Renderer: Render locally using local assets
+```
+
+The room does not transfer styles, SoundFonts, registrations' asset contents,
+or cabinet impulse responses. Missing local assets are reported; network and
+independent audio clocks mean synchronized playback phase is approximate.
 
 ### Import and persistence
 
