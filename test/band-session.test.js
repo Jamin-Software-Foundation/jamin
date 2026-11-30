@@ -155,3 +155,36 @@ test('guest waits for leader settings, then pauses roles on leader disconnect', 
     await h.get('band-leave').dispatch('click');
   } finally { h.restore(); }
 });
+
+test('leader serves requested assets to members and members store leader files then reload', async () => {
+  const stored = [];
+  const leader = setup('', { listBandAssets: async path => path === 'VOICES/a.sf2' ? [{ path, read: async () => new Uint8Array([1, 2]).buffer }] : [] });
+  try {
+    await leader.get('btn-band').dispatch('click');
+    await leader.handlers['band-control']({ type: 'need', paths: ['VOICES/a.sf2', 'VOICES/../x', 'VOICES/b.sf2'] }, { peerId: 'm' });
+    await new Promise(resolve => setTimeout(resolve, 10));
+    const file = leader.sent.find(m => m.name === 'band-file');
+    assert.deepEqual(file.options, { target: 'm', metadata: { root: 'VOICES/a.sf2', path: 'VOICES/a.sf2' } });
+    assert.deepEqual(leader.sent.at(-1).data.unavailable, ['VOICES/../x', 'VOICES/b.sf2']);
+  } finally { leader.restore(); }
+  let reloaded = 0;
+  const member = setup('#band=room~leader', {
+    storeBandAsset: async (path, data) => stored.push([path, data]), onAssetsReceived: async () => { reloaded++; },
+    applyLeaderState: async () => { throw Object.assign(new Error('Missing'), { missing: ['VOICES/a.sf2'] }); }
+  });
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const from = { peerId: 'leader', roles: ['admin'] };
+    member.handlers.join(from);
+    await member.handlers['band-control']({ type: 'state', kind: 'voices', value: {} }, from);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(member.sent.find(m => m.data.type === 'need').data.paths, ['VOICES/a.sf2']);
+    await member.handlers['band-file'](new Uint8Array([9]), { peerId: 'intruder', metadata: { root: 'VOICES/a.sf2', path: 'VOICES/a.sf2' } });
+    await member.handlers['band-file'](new Uint8Array([9]), { peerId: 'leader', metadata: { root: 'VOICES/a.sf2', path: 'VOICES/../a.sf2' } });
+    assert.equal(stored.length, 0);
+    await member.handlers['band-file'](new Uint8Array([9]), { peerId: 'leader', metadata: { root: 'VOICES/a.sf2', path: 'VOICES/a.sf2' } });
+    await member.handlers['band-control']({ type: 'assets-done', unavailable: [] }, from);
+    assert.deepEqual(stored.map(([path]) => path), ['VOICES/a.sf2']);
+    assert.equal(reloaded, 1);
+  } finally { member.restore(); }
+});

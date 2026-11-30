@@ -318,3 +318,11 @@ export async function getImportedIrPaths() {
 
     }
 }
+
+export async function saveImportedAsset(path, data) {
+    if (!folders.has(path.split('/')[0])) throw new Error(`Invalid asset path: ${path}`);
+    const db = await openDatabase();
+    const tx = db.transaction('files', 'readwrite');
+    tx.objectStore('files').put(new Blob([data]), path);
+    await transactionDone(tx);
+}

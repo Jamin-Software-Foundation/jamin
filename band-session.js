@@ -3,13 +3,47 @@ import { joinRoom, roles } from './trystero-nostr.min.js';
 const APP_ID = 'jamin-software-foundation/jamin-band-v1';
 const ROLE_NAMES = { guitar: 'Guitar', midi: 'MIDI keyboard' };
 const STATE_KINDS = ['voices', 'transport', 'mixer', 'rig'];
+const MAX_ASSET_BYTES = 1024 ** 3;
+const ASSET_ROOTS = ['VOICES', 'USER_MODELING', 'USER_STYLE', 'USER_IR'];
 
-export function initBandSession({ guitar, midi, registrations, logger, syncRig = () => {}, setBandMode = () => {}, onLeaderLeave = () => {}, getLeaderState = () => null, applyLeaderState = async () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
+export function isSafeAssetPath(path) {
+  if (typeof path !== 'string' || !path || path.length > 400 || path.includes('\\') || path.startsWith('/')) return false;
+  const parts = path.split('/');
+  return parts.length > 1 && ASSET_ROOTS.includes(parts[0]) && parts.every(part => part && part !== '.' && part !== '..');
+}
+
+export function missingAssetPaths(missing) {
+  return (missing || []).map(item => /^Voice \d+: (.+)$/.exec(item)?.[1]).filter(Boolean).map(path => `VOICES/${path}`);
+}
+
+function chatNeedsAttention() {
+  if (typeof document === 'undefined') return false;
+  const panel = document.getElementById('band-browser');
+  const visible = panel && !panel.hidden && panel.style?.display !== 'none';
+  return document.hidden === true || document.hasFocus?.() === false || !visible;
+}
+
+async function showChatNotification(sender, text) {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || typeof navigator === 'undefined' || !navigator.serviceWorker) return;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.showNotification(`Jamin band chat: ${sender}`, {
+      body: text, tag: 'jamin-band-chat', renotify: true, icon: './icon-512x512.png', data: { type: 'band-chat' }
+    });
+  } catch { /* notifications are best-effort */ }
+}
+
+function requestNotificationPermission() {
+  if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+}
+
+export function initBandSession({ guitar, midi, registrations, logger, syncRig = () => {}, setBandMode = () => {}, onLeaderLeave = () => {}, getLeaderState = () => null, applyLeaderState = async () => {}, listBandAssets = async () => [], storeBandAsset = async () => {}, onAssetsReceived = async () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
   const $ = id => document.getElementById(id);
   const button = $('btn-band'), roleSelect = $('band-role'), status = $('band-status');
   const messages = $('band-messages'), micButton = $('band-mic');
   let room = null, self = null, leader = false, leaderPeer = null, assignments = {};
-  let action, performanceAction, chatAction, stream = null;
+  let action, performanceAction, chatAction, fileAction, stream = null;
+  let requestedAssets = new Set(), servingPeers = new Set(), lastRegistration = null, receivedAssets = 0;
   let session = 0, currentRole = '', lastGuitarOwner = null, lastMidiOwner = null;
   let ready = false;
   let latestGuitar = [];
@@ -78,6 +112,49 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
     render();
     send(action, { type: 'assignments', assignments });
   }
+  function requestAssets(paths) {
+    const wanted = [...new Set(paths || [])].filter(path => isSafeAssetPath(path) && !requestedAssets.has(path));
+    if (!wanted.length || leader || !leaderPeer || !action) return;
+    wanted.forEach(path => requestedAssets.add(path));
+    receivedAssets = 0;
+    report(`Requesting ${wanted.length} missing asset(s) from the band leader...`);
+    send(action, { type: 'need', paths: wanted }, { target: leaderPeer });
+  }
+  async function serveAssets(peerId, paths) {
+    if (servingPeers.has(peerId)) return;
+    servingPeers.add(peerId);
+    const joined = room;
+    const unavailable = [];
+    try {
+      for (const root of paths) {
+        if (!isSafeAssetPath(root)) { unavailable.push(String(root).slice(0, 400)); continue; }
+        let files = [];
+        try { files = await listBandAssets(root); } catch { /* reported as unavailable */ }
+        if (!files.length) { unavailable.push(root); continue; }
+        for (const file of files) {
+          if (room !== joined) return;
+          const data = new Uint8Array(await file.read());
+          await fileAction.send(data, { target: peerId, metadata: { root, path: file.path } });
+        }
+      }
+      if (room === joined) send(action, { type: 'assets-done', unavailable }, { target: peerId });
+    } catch (error) {
+      report(`Asset transfer failed: ${error.message}`);
+    } finally { servingPeers.delete(peerId); }
+  }
+  async function finishAssets(joined, token, unavailable) {
+    if (Array.isArray(unavailable) && unavailable.length) report(`Band leader does not have: ${unavailable.slice(0, 5).join(', ')}`);
+    if (!receivedAssets) return;
+    receivedAssets = 0;
+    try {
+      await onAssetsReceived();
+      if (room !== joined || session !== token) return;
+      if (lastRegistration) await registrations.applyRegistration(lastRegistration);
+      if (room !== joined || session !== token) return;
+      send(action, { type: 'ready' });
+      report('Missing assets received from the band leader.');
+    } catch (error) { report(`Could not load received assets: ${error.message}`); }
+  }
   async function leave() {
     const oldRoom = room;
     if (!oldRoom) return;
@@ -92,6 +169,7 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
     if (stream) { stream.getTracks().forEach(track => track.stop()); stream = null; }
     for (const audio of audioElements.values()) audio.remove();
     audioElements.clear();
+    requestedAssets = new Set(); servingPeers = new Set(); lastRegistration = null; receivedAssets = 0;
     assignments = {}; self = null; leaderPeer = null; leader = false; currentRole = ''; ready = false;
     latestGuitar = []; heldMidi.clear();
     button.textContent = 'Join room';
@@ -126,6 +204,13 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
       action = joined.makeAction('band-control');
       performanceAction = joined.makeAction('band-play');
       chatAction = joined.makeAction('band-chat');
+      fileAction = joined.makeAction('band-file');
+      fileAction.onMessage(async (data, { peerId, metadata }) => {
+        if (leader || peerId !== leaderPeer || !(data instanceof Uint8Array) || data.byteLength > MAX_ASSET_BYTES || !isSafeAssetPath(metadata?.path)) return;
+        if (!requestedAssets.has(metadata.root)) return;
+        try { await storeBandAsset(metadata.path, data); receivedAssets++; }
+        catch (error) { report(`Could not store ${metadata.path}: ${error.message}`); }
+      });
       joined.onError(error => report(`Band connection: ${error.message || error.code}`));
       action.onMessage(async (data, context) => {
         if (!data || typeof data !== 'object') return;
@@ -141,9 +226,11 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
             for (const [note, value] of heldMidi) send(performanceAction, { role: 'midi', bytes: [value.status, note, value.velocity], device: value.device }, { target: context.peerId });
           }
         }
+        if (leader && data.type === 'need' && Array.isArray(data.paths)) serveAssets(context.peerId, data.paths.slice(0, 50));
         if (leader && data.type === 'request' && typeof data.role === 'string') assign(context.peerId, data.role);
         if (!leader && context.roles?.includes('admin')) {
           leaderPeer = context.peerId;
+          if (data.type === 'assets-done') finishAssets(joined, token, data.unavailable);
           if (data.type === 'state' && STATE_KINDS.includes(data.kind)) {
             const receivedAt = Date.now();
             const revision = ++stateRevisions[data.kind];
@@ -152,7 +239,7 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
               const isCurrent = () => room === joined && leaderPeer === context.peerId && session === token && stateRevisions[data.kind] === revision;
               if (!isCurrent()) return;
               await applyLeaderState(data.kind, data.value, receivedAt, isCurrent);
-            }).catch(error => report(`Band ${data.kind} sync failed: ${error.message}`));
+            }).catch(error => { requestAssets(error.missing); report(`Band ${data.kind} sync failed: ${error.message}`); });
           }
           if ((data.type === 'assignments' || data.type === 'snapshot') && data.assignments && typeof data.assignments === 'object') {
             assignments = Object.fromEntries(Object.entries(data.assignments).filter(([, role]) => Object.hasOwn(ROLE_NAMES, role)));
@@ -160,8 +247,10 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
               ready = false;
               render();
               try {
+                lastRegistration = data.registration || null;
                 const missing = data.registration ? await registrations.applyRegistration(data.registration) : [];
                 if (room !== joined || leaderPeer !== context.peerId) return;
+                requestAssets(missingAssetPaths(missing));
                 ready = true;
                 send(action, { type: 'ready' });
                 report(missing?.length ? `Band settings loaded. Missing: ${missing.join(', ')}` : 'Connected to band leader. Choose a role.');
@@ -188,7 +277,9 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
         }
       });
       chatAction.onMessage((text, { peerId }) => {
-        if (typeof text === 'string' && text.length <= 500) line(`Member ${peerId.slice(0, 6)}: ${text}`);
+        if (typeof text !== 'string' || text.length > 500) return;
+        line(`Member ${peerId.slice(0, 6)}: ${text}`);
+        if (chatNeedsAttention()) showChatNotification(`Member ${peerId.slice(0, 6)}`, text);
       });
       joined.onPeerJoin(({ peerId, roles: peerRoles }) => {
         if (leader) {
@@ -241,6 +332,7 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
     }
   }
   button.addEventListener('click', async () => {
+    requestNotificationPermission();
     if (!room) return join(crypto.randomUUID(), true);
     if (!leader || !self) return;
     const url = new URL(location.href);
@@ -273,6 +365,7 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
     event.preventDefault();
     const input = $('band-message'), text = input.value.trim();
     if (!room || !text) return;
+    requestNotificationPermission();
     send(chatAction, text); line(`You: ${text}`); input.value = '';
   });
   micButton.addEventListener('click', async () => {
@@ -298,6 +391,9 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
       captured?.getTracks().forEach(track => track.stop());
       report(`Microphone failed: ${error.message}`);
     } finally { micButton.disabled = !room; }
+  });
+  if (typeof navigator !== 'undefined') navigator.serviceWorker?.addEventListener?.('message', event => {
+    if (event.data?.source === 'jamin-notification' && room) window.showBrowser('band');
   });
   const invited = new URLSearchParams(location.hash.slice(1)).get('band');
   if (invited) join(invited, false);
