@@ -37,7 +37,6 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null) {
           created = new WorkletSynthesizer(audio, {
             coreUrl: './spessasynth/spessasynth_core.js', fflateUrl: './spessasynth/fflate.js', stbVorbisUrl: './spessasynth/stb-vorbis.js'
           });
-          return voice.queue;
           await created.isReady;
         }
         const target = voice.synth || created;
@@ -66,6 +65,7 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null) {
         status(`Voice ${index + 1} SoundFont error: ${error.message}`);
       }
     });
+    return voice.queue;
   }
 
   const scanner = createSf2Scanner(voices, load, log);
