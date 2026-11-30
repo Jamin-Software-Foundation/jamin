@@ -1,5 +1,5 @@
 import { createVoices } from './voices.js';
-import { importAssets, mergeImportedAssets, readAsset, saveImportedAsset } from './imported-assets.js';
+import { importAssets, mergeImportedAssets, readAsset, readAssetForTransfer, saveImportedAsset } from './imported-assets.js';
 import { createStrumSeqBrowser } from './strumseq-browser.js';
 import { scanStyleFolderDeep, parseAndLoadKst } from './kshp-loader.js';
 import { initMidiAndKeyboard } from './midi-keyboard.js';
@@ -9,6 +9,7 @@ import { initNeoUke } from './neouke-ble.js';
 import { initRigBridge } from './rig-bridge.js';
 import { initBandSession, missingAssetPaths } from './band-session.js';
 import { getBandMixerState, applyBandMixerState } from './band-mixer.js';
+import { findBandAsset, listBandAssetFiles, styleBandAssetPaths, missingBandAssetPaths } from './band-assets.js';
 
 let audioCtx = null, mixer = null, rootDirJson = null, selectedStyleInfo = null, rigBridge = null;
 let band = null;
@@ -221,16 +222,28 @@ band = initBandSession({
   },
   listBandAssets: async path => {
     await ensureBandAssets();
-    let node = rootDirJson;
-    for (const name of path.split('/')) node = node?.list?.[name];
-    if (!node) return [];
-    const files = [];
-    const walk = entry => {
-      if (entry.type === 'file') files.push({ path: entry.path.replace(/^assets\//, ''), read: () => readAsset(entry) });
-      else for (const child of entry.children || []) walk(child);
-    };
-    walk(node);
-    return files;
+    return listBandAssetFiles(rootDirJson, path).map(entry => ({
+      path: entry.path.replace(/^assets\//, ''), read: () => readAssetForTransfer(entry)
+    }));
+  },
+  getBandAssetPaths: async kind => {
+    if (kind === 'transport' && selectedStyleInfo?.handle) {
+      await ensureBandAssets();
+      return styleBandAssetPaths(rootDirJson, selectedStyleInfo.handle);
+    }
+    if (kind === 'rig') {
+      const path = rigBridge.getRigState().cabinet?.irPath;
+      if (!path) return [];
+      await ensureBandAssets();
+      const entry = findBandAsset(rootDirJson, path);
+      if (!entry || entry.type !== 'file') throw new Error(`IR not found: ${path}`);
+      return [entry.path.replace(/^assets\//, '')];
+    }
+    return [];
+  },
+  findMissingAssets: async paths => {
+    await ensureBandAssets();
+    return missingBandAssetPaths(rootDirJson, paths);
   },
   storeBandAsset: saveImportedAsset,
   onAssetsReceived: initializeAssets,

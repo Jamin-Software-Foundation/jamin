@@ -40,6 +40,16 @@ export async function scanStyleFolderDeep(json, styleGroups, currentPath = '') {
   }
 }
 
+export function getStyleAudioFolders(buffer) {
+  const origin = findStringOffset(buffer, '/media/USBACK/USER_MODELING/LiveDrum/');
+  if (origin < 0) throw new Error('LiveDrum path not found in KST; format not supported.');
+  return {
+    drum: getStringFromBuffer(buffer, origin + 37),
+    bass: Array.of(0, 1, 2, 3).map(f => getStringFromBuffer(buffer, origin + 2542 + (f * 80))),
+    chord: Array.of(0, 1, 2, 3).map(f => getStringFromBuffer(buffer, origin + 3022 + (f * 80)))
+  };
+}
+
 export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onProgress = () => {}) {
   const view = new DataView(buffer);
   let extractedBpm = 120;
@@ -51,12 +61,7 @@ export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onP
     }
   }
 
-  const origin = findStringOffset(buffer, '/media/USBACK/USER_MODELING/LiveDrum/');
-  if (origin < 0) throw new Error('LiveDrum path not found in KST; format not supported.');
-
-  const drumFolder = getStringFromBuffer(buffer, origin + 37);
-  const bassFolder = Array.of(0, 1, 2, 3).map(f => getStringFromBuffer(buffer, origin + 2542 + (f * 80)));
-  const chordFolder = Array.of(0, 1, 2, 3).map(f => getStringFromBuffer(buffer, origin + 3022 + (f * 80)));
+  const { drum: drumFolder, bass: bassFolder, chord: chordFolder } = getStyleAudioFolders(buffer);
 
   document.getElementById('out-tempo').innerText = `${extractedBpm} BPM`;
   document.getElementById('style-tempo').textContent = `${extractedBpm} BPM`;

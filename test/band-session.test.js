@@ -27,7 +27,8 @@ function setup(hash = '', sync = {}) {
     makeAction(name) {
       return actions[name] = {
         send: async (data, options) => { sent.push({ name, data, options }); },
-        onMessage: fn => { handlers[name] = fn; }
+        onMessage: fn => { handlers[name] = fn; },
+        onReceive: fn => { handlers[`${name}-receive`] = fn; }
       };
     },
     onError: fn => { handlers.error = fn; },
@@ -83,6 +84,34 @@ test('leader arbitrates exclusive roles, routes only assigned performers, and re
     assert.equal(h.get('btn-reg-recall').disabled, false);
     assert.equal(h.band.active(), false);
   } finally { h.restore(); }
+});
+
+test('acknowledges audio only after storage and rejects unrequested paths', async () => {
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const stored = [];
+  const member = setup('#band=room~leader', {
+    findMissingAssets: async paths => paths,
+    storeBandAsset: async (...args) => { await pending; stored.push(args); }
+  });
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const from = { peerId: 'leader', roles: ['admin'] };
+    member.handlers.join(from);
+    await member.handlers['band-control']({ type: 'asset-inventory', paths: ['USER_IR/cab.ogg'] }, from);
+    const metadata = { id: '1', root: 'USER_IR/cab.ogg', path: 'USER_IR/cab.ogg', audio: { frames: 10, sampleRate: 44100 } };
+    const receive = member.handlers['band-file-receive'];
+    assert.equal(receive({ peerId: 'intruder', metadata, byteLength: 10 }), false);
+    assert.equal(receive({ peerId: 'leader', metadata: { ...metadata, path: 'USER_IR/other.ogg' }, byteLength: 10 }), false);
+    assert.equal(receive({ peerId: 'leader', metadata, byteLength: 10 }), true);
+    const writing = member.handlers['band-file'](new Uint8Array([1]), { peerId: 'leader', metadata });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(member.sent.some(m => m.data.type === 'asset-stored'), false);
+    release();
+    await writing;
+    assert.deepEqual(stored[0][2], metadata.audio);
+    assert.equal(member.sent.at(-1).data.type, 'asset-stored');
+  } finally { release(); member.restore(); }
 });
 
 test('leader publishes voice and transport state to late joiners and on changes', async () => {
@@ -164,7 +193,9 @@ test('leader serves requested assets to members and members store leader files t
     await leader.handlers['band-control']({ type: 'need', paths: ['VOICES/a.sf2', 'VOICES/../x', 'VOICES/b.sf2'] }, { peerId: 'm' });
     await new Promise(resolve => setTimeout(resolve, 10));
     const file = leader.sent.find(m => m.name === 'band-file');
-    assert.deepEqual(file.options, { target: 'm', metadata: { root: 'VOICES/a.sf2', path: 'VOICES/a.sf2' } });
+    assert.deepEqual(file.options, { target: 'm', metadata: { root: 'VOICES/a.sf2', path: 'VOICES/a.sf2', id: '1', audio: undefined } });
+    await leader.handlers['band-control']({ type: 'asset-stored', id: '1' }, { peerId: 'm' });
+    await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(leader.sent.at(-1).data.unavailable, ['VOICES/../x', 'VOICES/b.sf2']);
   } finally { leader.restore(); }
   let reloaded = 0;
@@ -182,9 +213,44 @@ test('leader serves requested assets to members and members store leader files t
     await member.handlers['band-file'](new Uint8Array([9]), { peerId: 'intruder', metadata: { root: 'VOICES/a.sf2', path: 'VOICES/a.sf2' } });
     await member.handlers['band-file'](new Uint8Array([9]), { peerId: 'leader', metadata: { root: 'VOICES/a.sf2', path: 'VOICES/../a.sf2' } });
     assert.equal(stored.length, 0);
-    await member.handlers['band-file'](new Uint8Array([9]), { peerId: 'leader', metadata: { root: 'VOICES/a.sf2', path: 'VOICES/a.sf2' } });
+    await member.handlers['band-file'](new Uint8Array([9]), { peerId: 'leader', metadata: { root: 'VOICES/a.sf2', path: 'VOICES/a.sf2', id: '1' } });
     await member.handlers['band-control']({ type: 'assets-done', unavailable: [] }, from);
     assert.deepEqual(stored.map(([path]) => path), ['VOICES/a.sf2']);
     assert.equal(reloaded, 1);
   } finally { member.restore(); }
+});
+
+test('style and IR inventory requests missing files and serializes overlapping transfers', async () => {
+  const member = setup('#band=room~leader', {
+    findMissingAssets: async paths => paths.filter(path => !path.endsWith('present.ogg'))
+  });
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const from = { peerId: 'leader', roles: ['admin'] };
+    member.handlers.join(from);
+    await member.handlers['band-control']({
+      type: 'asset-inventory',
+      paths: ['USER_IR/cab.ogg', 'USER_STYLE/Pop/a.kst', 'USER_MODELING/LiveDrum/Beat/present.ogg', 'USER_MODELING/RealBass/Bass/missing.ogg', 'USER_IR/../evil']
+    }, from);
+    assert.deepEqual(member.sent.find(m => m.data.type === 'need').data.paths,
+      ['USER_IR/cab.ogg', 'USER_STYLE/Pop/a.kst', 'USER_MODELING/RealBass/Bass/missing.ogg']);
+  } finally { member.restore(); }
+
+  const leader = setup('', {
+    listBandAssets: async path => [{ path, read: async () => ({ data: new Uint8Array([1]).buffer, audio: { frames: 10, sampleRate: 44100 } }) }]
+  });
+  try {
+    await leader.get('btn-band').dispatch('click');
+    await leader.handlers['band-control']({ type: 'need', paths: ['USER_IR/a.ogg'] }, { peerId: 'm' });
+    await leader.handlers['band-control']({ type: 'need', paths: ['USER_MODELING/LiveDrum/Beat/a.ogg'] }, { peerId: 'm' });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(leader.sent.filter(m => m.name === 'band-file').length, 1);
+    assert.deepEqual(leader.sent.find(m => m.name === 'band-file').options.metadata.audio, { frames: 10, sampleRate: 44100 });
+    await leader.handlers['band-control']({ type: 'asset-stored', id: '1' }, { peerId: 'm' });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(leader.sent.filter(m => m.name === 'band-file').length, 2);
+    await leader.handlers['band-control']({ type: 'asset-stored', id: '2' }, { peerId: 'm' });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(leader.sent.filter(m => m.data.type === 'assets-done').length, 2);
+  } finally { leader.restore(); }
 });
