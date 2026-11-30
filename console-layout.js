@@ -63,7 +63,7 @@
     move('btn-guitar', 'global-actions');
     move('btn-neouke', 'global-actions');	
     move('btn-midi-init', 'global-actions');	
-    move('btn-scan-sf2', 'global-actions');
+    //move('btn-scan-sf2', 'global-actions');
     move('btn-solo', 'global-actions');	
     old('global-actions').append(importButton, importInput);	
     move('txt-dir', 'global-status');
