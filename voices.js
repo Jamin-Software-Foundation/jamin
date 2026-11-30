@@ -37,6 +37,7 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null) {
           created = new WorkletSynthesizer(audio, {
             coreUrl: './spessasynth/spessasynth_core.js', fflateUrl: './spessasynth/fflate.js', stbVorbisUrl: './spessasynth/stb-vorbis.js'
           });
+          return voice.queue;
           await created.isReady;
         }
         const target = voice.synth || created;
@@ -118,8 +119,9 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null) {
       const clamped = Math.max(-12, Math.min(12, semitones));
       voices.forEach(v => { v.transpose = clamped; }); showSettings();
     },
-    setState(state) {
+    async setState(state) {
       const missing = [];
+      const loads = [];
       state.voices.forEach((saved, index) => {
         const voice = voices[index];
         ['octave', 'transpose', 'reverb', 'effect', 'lowFrequency', 'lowGain', 'highFrequency', 'highGain'].forEach(k => {
@@ -129,10 +131,12 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null) {
         if (!saved.soundFont) return;
         const item = scanner.getLastItems().find(c => c.path === saved.soundFont);
         const patch = item?.patches.find(c => c.key === saved.patch?.key && c.name === saved.patch?.name);
-        if (patch) load(index, item, patch);
+        if (patch) loads.push(load(index, item, patch));
         else missing.push(`Voice ${index + 1}: ${saved.soundFont}`);
       });
-      selected = state.selected === 1 ? 1 : 0; showSettings(); return missing;
+      selected = state.selected === 1 ? 1 : 0; showSettings();
+      await Promise.all(loads);
+      return missing;
     },
     noteOn(note, velocity) {
       for (const voice of voices) {

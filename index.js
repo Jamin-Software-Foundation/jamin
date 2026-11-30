@@ -7,8 +7,10 @@ import { createArrangerPlayer } from './arranger-player.js';
 import { createCrkdBridge } from './crkd-bridge.js';
 import { initNeoUke } from './neouke-ble.js';
 import { initRigBridge } from './rig-bridge.js';
+import { initBandSession } from './band-session.js';
 
 let audioCtx = null, mixer = null, rootDirJson = null, selectedStyleInfo = null, rigBridge = null;
+let band = null;
 let styleGroups = new Map();
 const styleView = { open: null }, noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const mixerState = Object.fromEntries(['drums', 'bass', 'chords', 'voice1', 'voice2', 'master'].map(n => [n, { volume: 1, muted: false }]));
@@ -59,7 +61,8 @@ const arranger = createArrangerPlayer({
   }
 });
 
-const { strummer, isGuitarEnabled } = createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs: () => rigBridge?.regs, logger });
+const guitar = createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs: () => rigBridge?.regs, logger, onGamepad: buttons => band?.sendGuitar(buttons) });
+const { strummer, isGuitarEnabled } = guitar;
 bridgeRef.strummer = strummer;
 const strumSeqBrowser = createStrumSeqBrowser('strumseq-browser', 'strumseq-status', xml => strummer.loadStrumSeqXML(xml, Boolean(selectedStyleInfo)), logger);
 
@@ -178,11 +181,12 @@ keyInput.addEventListener('change', () => { syncKeyToVoices(); if (arranger.getS
 
 window.setVariation = arranger.setVariation; window.setVariationLetter = arranger.setVarLetter; window.toggleAltVariation = arranger.toggleAlt;
 window.playFillX = () => arranger.playFill(Math.max(0, arranger.getState().currentVariation)); window.playBreakX = arranger.playBreak;
-initMidiAndKeyboard({ getAudio, voices, mixer: () => mixer, mixerState, logger, callbacks: { isGuitarEnabled, onTogglePlay: arranger.toggleStartEnd, onChordDetected: arranger.changeChord, onProgramChange: n => arranger.getState().isPlaying && n < 8 && arranger.setVariation(n) } });
+const midi = initMidiAndKeyboard({ getAudio, voices, mixer: () => mixer, mixerState, logger, canPlay: () => band?.canPlayMidi() ?? true, onMidi: (...args) => band?.sendMidi(...args), callbacks: { isGuitarEnabled: () => isGuitarEnabled() || band?.hasGuitar(), onTogglePlay: arranger.toggleStartEnd, onChordDetected: arranger.changeChord, onProgramChange: n => arranger.getState().isPlaying && n < 8 && arranger.setVariation(n) } });
 
 rigBridge = initRigBridge({
   getAudio, ensureMixer, getRootDir: () => rootDirJson, initializeAssets, voices, mixerState, mixerUpdaters,
   arranger, strummer, isGuitarEnabled, strumSeqBrowser, styleGroups,
-  getSelectedStyle: () => selectedStyleInfo, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger
+  getSelectedStyle: () => selectedStyleInfo, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger, canRecall: () => !band?.active()
 });
+band = initBandSession({ guitar: { ...guitar, getAudio }, midi, registrations: rigBridge.regs, syncRig: rigBridge.syncMode, logger });
 initNeoUke({ arranger, getRegs: () => rigBridge.regs, logger });

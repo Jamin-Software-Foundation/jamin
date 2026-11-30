@@ -1,7 +1,8 @@
 // registrations.js
-export function createRegistrationManager({ getState, applyState, voices, mixerState, mixerUpdaters, logger }) {
+export function createRegistrationManager({ getState, applyState, prepareState = async () => {}, voices, mixerState, mixerUpdaters, logger, canRecall = () => true }) {
   const regSelect = document.getElementById('reg-select');
   let recalling = false;
+  let lastRecalled = null;
 
   function refresh() {
     for (let n = 1; n <= 20; n++) {
@@ -29,20 +30,15 @@ export function createRegistrationManager({ getState, applyState, voices, mixerS
   }
 
   async function recall(n) {
+    if (!canRecall()) return logger('Registration recall is disabled during band mode.');
     if (recalling) return;
     const text = localStorage.getItem(`jamin-registration-${n}`);
     if (!text) return logger(`Registration ${n} is empty.`);
     recalling = true;
     try {
       const reg = JSON.parse(text);
-      for (const name of Object.keys(mixerState)) {
-        if (!reg.mixer?.[name]) continue;
-        mixerState[name].volume = Math.min(1, Math.max(0, Number(reg.mixer[name].volume) || 0));
-        mixerState[name].muted = Boolean(reg.mixer[name].muted);
-        mixerUpdaters[name]();
-      }
-      const missing = voices.setState(reg.voices);
-      await applyState(reg, n, missing);
+      await applyRegistration(reg, n);
+      lastRecalled = reg;
     } catch (err) {
       logger(`Registration ${n} error: ${err.message}`);
     } finally {
@@ -50,9 +46,22 @@ export function createRegistrationManager({ getState, applyState, voices, mixerS
     }
   }
 
+  async function applyRegistration(reg, n = 'from band leader') {
+      await prepareState(reg);
+      for (const name of Object.keys(mixerState)) {
+        if (!reg.mixer?.[name]) continue;
+        mixerState[name].volume = Math.min(1, Math.max(0, Number(reg.mixer[name].volume) || 0));
+        mixerState[name].muted = Boolean(reg.mixer[name].muted);
+        mixerUpdaters[name]();
+      }
+      const missing = await voices.setState(reg.voices);
+      await applyState(reg, n, missing);
+      return missing;
+  }
+
   document.getElementById('btn-reg-save').addEventListener('click', () => save(Number(regSelect.value)));
   document.getElementById('btn-reg-recall').addEventListener('click', () => recall(Number(regSelect.value)));
   refresh();
 
-  return { recall, isRecalling: () => recalling };
+  return { recall, applyRegistration, getLastRecalled: () => lastRecalled, isRecalling: () => recalling };
 }

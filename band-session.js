@@ -1,0 +1,298 @@
+import { joinRoom, roles } from './trystero-nostr.min.js';
+
+const APP_ID = 'jamin-software-foundation/jamin-band-v1';
+const ROLE_NAMES = { guitar: 'Guitar', midi: 'MIDI keyboard' };
+
+export function initBandSession({ guitar, midi, registrations, logger, syncRig = () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
+  const $ = id => document.getElementById(id);
+  const button = $('btn-band'), roleSelect = $('band-role'), status = $('band-status');
+  const messages = $('band-messages'), micButton = $('band-mic');
+  let room = null, self = null, leader = false, leaderPeer = null, assignments = {};
+  let action, performanceAction, chatAction, stream = null;
+  let session = 0, currentRole = '', lastGuitarOwner = null, lastMidiOwner = null;
+  let ready = false;
+  let latestGuitar = [];
+  const heldMidi = new Map();
+  const audioElements = new Map();
+
+  function report(message) { status.textContent = message; logger(message); }
+  function send(channel, data, options) {
+    channel.send(data, options).catch(error => report(`Band send failed: ${error.message}`));
+  }
+  function line(text) {
+    const item = document.createElement('div');
+    item.textContent = text;
+    messages.appendChild(item);
+    messages.scrollTop = messages.scrollHeight;
+  }
+  function render() {
+    const active = Boolean(room);
+    $('btn-reg-save').disabled = $('btn-reg-recall').disabled = active;
+    $('reg-select').disabled = active;
+    $('band-leave').disabled = !active;
+    $('band-message').disabled = !active;
+    $('band-chat').querySelector('button').disabled = !active;
+    micButton.disabled = !active;
+    $('band-sound').disabled = !active;
+    roleSelect.disabled = !active || !ready;
+    const mine = self ? assignments[self.peerId] || '' : '';
+    if (mine !== currentRole) {
+      guitar.setEnabled(false);
+      midi.disconnectMidi();
+      latestGuitar = [];
+      heldMidi.clear();
+      currentRole = mine;
+      syncRig();
+    }
+    roleSelect.value = mine;
+    for (const option of roleSelect.options) {
+      option.disabled = Boolean(option.value && Object.entries(assignments).some(([id, role]) => id !== self?.peerId && role === option.value));
+    }
+    $('btn-guitar').disabled = active && mine !== 'guitar';
+    $('btn-midi-init').disabled = active && mine !== 'midi';
+    const guitarOwner = Object.keys(assignments).find(id => assignments[id] === 'guitar') || null;
+    const midiOwner = Object.keys(assignments).find(id => assignments[id] === 'midi') || null;
+    if (lastGuitarOwner && lastGuitarOwner !== guitarOwner && lastGuitarOwner !== self?.peerId) {
+      guitar.strummer.stop();
+      guitar.strummer.gamepad.reset();
+    }
+    if (lastMidiOwner && lastMidiOwner !== midiOwner && lastMidiOwner !== self?.peerId) midi.clearActiveNotes();
+    lastGuitarOwner = guitarOwner;
+    lastMidiOwner = midiOwner;
+    $('band-members').textContent = Object.entries(assignments).map(([id, role]) =>
+      `${id === self?.peerId ? 'You' : `Member ${id.slice(0, 6)}`}: ${ROLE_NAMES[role]}`
+    ).join(' | ') || 'No instruments assigned.';
+  }
+  function assign(peerId, role) {
+    if (role && !Object.hasOwn(ROLE_NAMES, role)) return;
+    if (role && Object.entries(assignments).some(([id, value]) => id !== peerId && value === role)) {
+      if (peerId === self?.peerId) report(`${ROLE_NAMES[role]} is already in use.`);
+      else send(action, { type: 'denied', role }, { target: peerId });
+      return;
+    }
+    if (role) assignments[peerId] = role;
+    else delete assignments[peerId];
+    render();
+    send(action, { type: 'assignments', assignments });
+  }
+  async function leave() {
+    const oldRoom = room;
+    if (!oldRoom) return;
+    session++;
+    room = null;
+    guitar.setEnabled(false);
+    midi.disconnectMidi();
+    syncRig();
+    guitar.strummer.stop();
+    guitar.strummer.gamepad.reset();
+    if (stream) { stream.getTracks().forEach(track => track.stop()); stream = null; }
+    for (const audio of audioElements.values()) audio.remove();
+    audioElements.clear();
+    assignments = {}; self = null; leaderPeer = null; leader = false; currentRole = ''; ready = false;
+    latestGuitar = []; heldMidi.clear();
+    button.textContent = 'Join room';
+    button.disabled = false;
+    micButton.textContent = 'Enable microphone';
+    render();
+    const url = new URL(location.href);
+    const hash = new URLSearchParams(url.hash.slice(1));
+    hash.delete('band');
+    url.hash = hash.toString();
+    history.replaceState(null, '', url);
+    try { await oldRoom.leave(); } catch (error) { report(`Could not leave band: ${error.message}`); return; }
+    report('Left the band session.');
+  }
+  async function join(roomId, isLeader) {
+    if (room) return;
+    if (registrations.isRecalling()) return report('Wait for registration recall to finish before joining a band.');
+    const token = ++session;
+    button.disabled = true;
+    report('Joining band room...');
+    guitar.setEnabled(false);
+    midi.disconnectMidi();
+    try {
+      const joined = joinRoomFn({ appId: APP_ID, identity: 'none', use: [rolePlugin(isLeader ? { selfAsAdmin: true } : {})] }, roomId);
+      room = joined;
+      leader = isLeader;
+      ready = isLeader;
+      render();
+      action = joined.makeAction('band-control');
+      performanceAction = joined.makeAction('band-play');
+      chatAction = joined.makeAction('band-chat');
+      joined.onError(error => report(`Band connection: ${error.message || error.code}`));
+      action.onMessage(async (data, context) => {
+        if (!data || typeof data !== 'object') return;
+        if (data.type === 'ready') {
+          if (currentRole === 'guitar' && latestGuitar.length) send(performanceAction, { role: 'guitar', buttons: latestGuitar }, { target: context.peerId });
+          if (currentRole === 'midi') {
+            for (const [note, value] of heldMidi) send(performanceAction, { role: 'midi', bytes: [value.status, note, value.velocity], device: value.device }, { target: context.peerId });
+          }
+        }
+        if (leader && data.type === 'request' && typeof data.role === 'string') assign(context.peerId, data.role);
+        if (!leader && context.roles?.includes('admin')) {
+          leaderPeer = context.peerId;
+          if ((data.type === 'assignments' || data.type === 'snapshot') && data.assignments && typeof data.assignments === 'object') {
+            assignments = Object.fromEntries(Object.entries(data.assignments).filter(([, role]) => Object.hasOwn(ROLE_NAMES, role)));
+            if (data.type === 'snapshot') {
+              ready = false;
+              render();
+              try {
+                const missing = data.registration ? await registrations.applyRegistration(data.registration) : [];
+                if (room !== joined || leaderPeer !== context.peerId) return;
+                ready = true;
+                send(action, { type: 'ready' });
+                report(missing?.length ? `Band settings loaded. Missing: ${missing.join(', ')}` : 'Connected to band leader. Choose a role.');
+              } catch (error) {
+                report(`Band registration failed: ${error.message}`);
+              }
+            }
+            render();
+          } else if (data.type === 'denied') {
+            render();
+            report(`${ROLE_NAMES[data.role] || 'That role'} is already in use.`);
+          }
+        }
+      });
+      performanceAction.onMessage((data, { peerId }) => {
+        if (!ready || !data || assignments[peerId] !== data.role) return;
+        if (data.role === 'guitar' && Array.isArray(data.buttons) && data.buttons.length <= 32 && data.buttons.every(b => typeof b === 'boolean')) {
+          if (!data.buttons.length) { guitar.strummer.stop(); guitar.strummer.gamepad.reset(); return; }
+          guitar.strummer.setAudioContext(guitar.getAudio());
+          guitar.strummer.gamepad.update({ buttons: data.buttons.map(pressed => ({ pressed })) });
+        } else if (data.role === 'midi' && Array.isArray(data.bytes) && data.bytes.length === 3 &&
+          data.bytes.every((v, i) => Number.isInteger(v) && v >= 0 && v <= (i ? 127 : 255)) && typeof data.device === 'string') {
+          midi.routeMidi(...data.bytes, data.device.slice(0, 100));
+        }
+      });
+      chatAction.onMessage((text, { peerId }) => {
+        if (typeof text === 'string' && text.length <= 500) line(`Member ${peerId.slice(0, 6)}: ${text}`);
+      });
+      joined.onPeerJoin(({ peerId, roles: peerRoles }) => {
+        if (leader) {
+          const reg = registrations.getLastRecalled();
+          send(action, { type: 'snapshot', assignments, registration: reg }, { target: peerId });
+        } else if (peerRoles?.includes('admin')) {
+          leaderPeer = peerId;
+          report('Connected to band leader. Loading band settings...');
+          render();
+        }
+        if (!leader && ready) send(action, { type: 'ready' }, { target: peerId });
+        if (stream) joined.addStream(stream, { target: peerId }).catch(error => report(`Microphone sharing failed: ${error.message}`));
+        line(`Member ${peerId.slice(0, 6)} joined.`);
+      });
+      joined.onPeerLeave(({ peerId }) => {
+        audioElements.get(peerId)?.remove();
+        audioElements.delete(peerId);
+        if (assignments[peerId] === 'guitar') { guitar.strummer.stop(); guitar.strummer.gamepad.reset(); }
+        if (assignments[peerId] === 'midi') midi.clearActiveNotes();
+        if (leader) { delete assignments[peerId]; render(); send(action, { type: 'assignments', assignments }); }
+        else if (peerId === leaderPeer) {
+          leaderPeer = null; ready = false; assignments = {}; render();
+          report('Band leader disconnected; instrument roles are paused.');
+        }
+        line(`Member ${peerId.slice(0, 6)} left.`);
+      });
+      joined.onPeerStream((remote, { peerId }) => {
+        audioElements.get(peerId)?.remove();
+        const audio = document.createElement('audio');
+        audio.autoplay = true; audio.controls = true; audio.srcObject = remote;
+        audio.setAttribute('aria-label', `Voice from member ${peerId.slice(0, 6)}`);
+        $('band-audio').appendChild(audio);
+        audioElements.set(peerId, audio);
+        audio.play().catch(() => report('Press play on the member audio control to hear voice chat.'));
+      });
+      self = await joined.getSelf();
+      if (token !== session) return;
+      button.textContent = leader ? 'Invite' : 'In band';
+      button.disabled = !leader;
+      render();
+      report(leader ? 'Band room ready. Invite members and choose a role.' : 'Waiting for the band leader...');
+      window.showBrowser('band');
+    } catch (error) {
+      const message = `Could not join band: ${error.message}`;
+      if (room) await leave();
+      report(message);
+    } finally {
+      if (token === session) button.disabled = Boolean(room && !leader);
+    }
+  }
+  button.addEventListener('click', async () => {
+    if (!room) return join(crypto.randomUUID(), true);
+    if (!leader || !self) return;
+    const url = new URL(location.href);
+    const hash = new URLSearchParams(url.hash.slice(1));
+    hash.set('band', self.roomId);
+    url.hash = hash.toString();
+    try {
+      if (navigator.share) await navigator.share({ title: 'Join my Jamin band', url: url.href });
+      else if (navigator.clipboard) { await navigator.clipboard.writeText(url.href); report('Band invitation copied to clipboard.'); }
+      else { line(`Invite link: ${url.href}`); report('Copy the invitation from band chat.'); }
+    } catch (error) {
+      if (error.name !== 'AbortError') { line(`Invite link: ${url.href}`); report(`Share failed: ${error.message}. Copy the link from chat.`); }
+    }
+  });
+  roleSelect.addEventListener('change', () => {
+    const role = roleSelect.value;
+    roleSelect.value = currentRole;
+    if (leader) assign(self.peerId, role);
+    else if (leaderPeer) send(action, { type: 'request', role }, { target: leaderPeer });
+  });
+  $('band-leave').addEventListener('click', leave);
+  $('band-sound').addEventListener('click', async () => {
+    try {
+      await guitar.getAudio().resume();
+      for (const audio of audioElements.values()) await audio.play();
+      report('Band sound enabled.');
+    } catch (error) { report(`Could not enable band sound: ${error.message}`); }
+  });
+  $('band-chat').addEventListener('submit', event => {
+    event.preventDefault();
+    const input = $('band-message'), text = input.value.trim();
+    if (!room || !text) return;
+    send(chatAction, text); line(`You: ${text}`); input.value = '';
+  });
+  micButton.addEventListener('click', async () => {
+    if (!room) return;
+    if (stream) {
+      const old = stream; stream = null;
+      old.getTracks().forEach(track => track.stop());
+      try { await room.removeStream(old); } catch (error) { report(`Microphone removal failed: ${error.message}`); }
+      micButton.textContent = 'Enable microphone';
+      return;
+    }
+    micButton.disabled = true;
+    const joined = room;
+    let captured;
+    try {
+      captured = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      if (room !== joined) { captured.getTracks().forEach(track => track.stop()); return; }
+      await joined.addStream(captured);
+      if (room !== joined) { captured.getTracks().forEach(track => track.stop()); return; }
+      stream = captured;
+      micButton.textContent = 'Disable microphone';
+    } catch (error) {
+      captured?.getTracks().forEach(track => track.stop());
+      report(`Microphone failed: ${error.message}`);
+    } finally { micButton.disabled = !room; }
+  });
+  const invited = new URLSearchParams(location.hash.slice(1)).get('band');
+  if (invited) join(invited, false);
+  return {
+    active: () => Boolean(room),
+    hasGuitar: () => Boolean(room && Object.values(assignments).includes('guitar')),
+    canPlayMidi: () => !room || currentRole === 'midi',
+    sendGuitar: buttons => {
+      if (room && currentRole === 'guitar') {
+        latestGuitar = buttons;
+        send(performanceAction, { role: 'guitar', buttons });
+      }
+    },
+    sendMidi: (status, note, velocity, device) => {
+      if (room && currentRole === 'midi') {
+        if ((status & 0xf0) === 0x90 && velocity > 0) heldMidi.set(note, { status, velocity, device });
+        else if ((status & 0xf0) === 0x80 || ((status & 0xf0) === 0x90 && velocity === 0)) heldMidi.delete(note);
+        send(performanceAction, { role: 'midi', bytes: [status, note ?? 0, velocity ?? 0], device });
+      }
+    }
+  };
+}

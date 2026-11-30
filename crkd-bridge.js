@@ -4,7 +4,7 @@ import { crkdProfile } from './crkd-gamepad.js';
 
 const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
-export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger }) {
+export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger, onGamepad = () => {} }) {
   const keyInput = document.getElementById('ctrl-key');
   const guitarBtn = document.getElementById('btn-guitar');
   const guitarStatus = document.getElementById('guitar-status');
@@ -20,6 +20,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
   let guitarEnabled = false;
   let guitarIndex = null;
   let guitarFrame = null;
+  let lastButtons = '';
 
   const strummer = new CRKDStrummerEngine({
     voices,
@@ -114,12 +115,19 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
       const ctx = getAudio();
       if (ctx && strummer.clock.audioCtx !== ctx) strummer.setAudioContext(ctx);
       strummer.gamepad.update(pad);
+      const buttons = pad.buttons.map(button => Boolean(button.pressed));
+      const signature = buttons.map(Number).join('');
+      if (signature !== lastButtons) { lastButtons = signature; onGamepad(buttons); }
+    } else if (lastButtons) {
+      lastButtons = '';
+      onGamepad([]);
     }
     guitarFrame = requestAnimationFrame(pollGuitar);
   }
 
-  guitarBtn.addEventListener('click', () => {
-    guitarEnabled = !guitarEnabled;
+  function setEnabled(enabled) {
+    if (guitarEnabled === enabled) return;
+    guitarEnabled = enabled;
     if (guitarEnabled) {
       pollGuitar();
     } else {
@@ -127,11 +135,14 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
       strummer.stop();
       strummer.gamepad.reset();
       guitarIndex = null;
+      lastButtons = '';
+      onGamepad([]);
       guitarStatus.textContent = 'Guitar off';
     }
     guitarBtn.textContent = guitarEnabled ? 'Guitar On' : 'Guitar Off';
     guitarBtn.classList.toggle('active', guitarEnabled);
-  });
+  }
+  guitarBtn.addEventListener('click', () => setEnabled(!guitarEnabled));
 
-  return { strummer, isGuitarEnabled: () => guitarEnabled };
+  return { strummer, isGuitarEnabled: () => guitarEnabled, setEnabled };
 }

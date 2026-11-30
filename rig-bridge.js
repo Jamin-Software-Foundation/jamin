@@ -5,7 +5,7 @@ import { createRegistrationManager } from './registrations.js';
 export function initRigBridge({
   getAudio, ensureMixer, getRootDir, initializeAssets, voices, mixerState, mixerUpdaters,
   arranger, strummer, isGuitarEnabled, strumSeqBrowser, styleGroups,
-  getSelectedStyle, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger
+  getSelectedStyle, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger, canRecall
 }) {
   const rig = createGuitarRig(getAudio, ensureMixer, async (irPath) => {
     const fileName = irPath.split('/').pop();
@@ -47,7 +47,10 @@ export function initRigBridge({
   })();
 
   const regs = createRegistrationManager({
-    voices, mixerState, mixerUpdaters, logger,
+    voices, mixerState, mixerUpdaters, logger, canRecall,
+    prepareState: async reg => {
+      if ((reg.style || reg.voices?.voices?.some(voice => voice.soundFont)) && !getRootDir()) await initializeAssets();
+    },
     getState: () => ({
       selectedStyleInfo: getSelectedStyle(),
       key: keyInput.value,
@@ -97,6 +100,6 @@ export function initRigBridge({
     }
   });
 
-  return { attachVoice1Synth: rig.attachVoice1Synth, scanManifestIRs, syncTempo: rig.syncTempo, regs };
+  return { attachVoice1Synth: rig.attachVoice1Synth, scanManifestIRs, syncTempo: rig.syncTempo, syncMode, regs };
    
 }
