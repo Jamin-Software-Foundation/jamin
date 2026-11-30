@@ -7,6 +7,66 @@ directly from its source files; it has no build step.
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the module dependency map, data
 storage boundaries, and Mermaid diagrams of the main workflows.
 
+## How the application fits together
+
+Jamin is one static browser application, not a set of independently deployed
+projects. `index.js` composes its feature modules; the browser loads source
+files directly, and audio, imported assets, and band playback are handled
+locally by each member's browser.
+
+```mermaid
+flowchart LR
+    Page["index.html<br/>DOM and import map"] --> Layout["console-layout.js<br/>performance UI"]
+    Page --> App["index.js<br/>composition root"]
+    Layout --> App
+
+    App --> Assets["manifest + imported-assets.js"]
+    Assets --> Style["kshp-loader.js<br/>style and loop loading"]
+    Style --> Arranger["arranger-player.js"]
+    App --> Inputs["MIDI / CRKD gamepad / NeoUke"]
+    Inputs --> Arranger
+    Inputs --> Synth["voices.js + SpessaSynth"]
+    Arranger --> Mixer["Web Audio mixer"]
+    Synth --> Mixer
+    Rig["guitar rig + IR cabinet"] --> Mixer
+    App --> Band["band-session.js"]
+    Band <-->|"state, controls, chat, voice"| Peers["other browsers"]
+    Band -. "local assets and rendering" .-> Arranger
+    Band -. "local assets and rendering" .-> Synth
+
+    Page --> Offline["offline.js"]
+    Offline --> Worker["service-worker.js"]
+    Worker --> Cache["app shell + manifest assets"]
+```
+
+### From assets to playback
+
+```mermaid
+sequenceDiagram
+    actor Performer
+    participant App as index.js
+    participant Assets as manifest + IndexedDB
+    participant Loader as kshp-loader.js
+    participant Player as arranger-player.js
+    participant Input as MIDI / guitar controls
+    participant Audio as Web Audio mixer
+
+    Performer->>App: Turn assets on
+    App->>Assets: Load manifest and overlay imports
+    Assets-->>App: Merged asset tree
+    Performer->>App: Select a KST style
+    App->>Loader: Parse style and load referenced loops
+    Loader->>Assets: Read style and audio files
+    Assets-->>Loader: Asset data
+    Loader-->>App: Tempo and decoded loop buffers
+    App->>Player: Set style data
+    Performer->>Input: Start, change chord, or select variation
+    Input->>Player: Arranger commands
+    Player->>Audio: Schedule quantized accompaniment
+    Input->>Audio: SoundFont notes and guitar processing
+    Audio-->>Performer: Mixed browser audio output
+```
+
 ## Run and test
 
 Serve the repository root over localhost or HTTPS, then open it in a
