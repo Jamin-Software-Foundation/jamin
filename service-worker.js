@@ -1,7 +1,7 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.1';
+const CACHE_NAME = 'jamin-offline-v1.2';
 const SHELL = [
-  './', './index.html', './index.css', './console.css', './console-layout.js',
+  './', './index.html', './index.css', './console.css', './console-layout.js','./trystero-nostr.min.js',
   './index.js', './arranger-player.js', './crkd-bridge.js', './crkd-gamepad.js',
   './crkd-strummer-engine.js', './dual-guitar-voice.js', './guitar-rig-ui.js',
   './guitar-voicing.js', './imported-assets.js', './ir-cabinet.js', './kshp-loader.js',
