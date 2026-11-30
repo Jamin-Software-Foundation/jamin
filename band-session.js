@@ -2,6 +2,7 @@ import { joinRoom, roles } from './trystero-nostr.min.js';
 
 const APP_ID = 'jamin-software-foundation/jamin-band-v1';
 const ROLE_NAMES = { guitar: 'Guitar', midi: 'MIDI keyboard' };
+const STATE_KINDS = ['voices', 'transport', 'mixer', 'rig'];
 
 export function initBandSession({ guitar, midi, registrations, logger, syncRig = () => {}, setBandMode = () => {}, onLeaderLeave = () => {}, getLeaderState = () => null, applyLeaderState = async () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
   const $ = id => document.getElementById(id);
@@ -109,8 +110,8 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
     if (room) return;
     if (registrations.isRecalling()) return report('Wait for registration recall to finish before joining a band.');
     const token = ++session;
-    stateQueues = { voices: Promise.resolve(), transport: Promise.resolve() };
-    stateRevisions = { voices: 0, transport: 0 };
+    stateQueues = Object.fromEntries(STATE_KINDS.map(kind => [kind, Promise.resolve()]));
+    stateRevisions = Object.fromEntries(STATE_KINDS.map(kind => [kind, 0]));
     button.disabled = true;
     report('Joining band room...');
     guitar.setEnabled(false);
@@ -130,7 +131,7 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
         if (!data || typeof data !== 'object') return;
         if (data.type === 'ready') {
           if (leader) {
-            for (const kind of ['voices', 'transport']) {
+            for (const kind of STATE_KINDS) {
               const value = getLeaderState(kind);
               if (value) send(action, { type: 'state', kind, value }, { target: context.peerId });
             }
@@ -143,7 +144,7 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
         if (leader && data.type === 'request' && typeof data.role === 'string') assign(context.peerId, data.role);
         if (!leader && context.roles?.includes('admin')) {
           leaderPeer = context.peerId;
-          if (data.type === 'state' && ['voices', 'transport'].includes(data.kind)) {
+          if (data.type === 'state' && STATE_KINDS.includes(data.kind)) {
             const receivedAt = Date.now();
             const revision = ++stateRevisions[data.kind];
             stateQueues[data.kind] = stateQueues[data.kind].then(async () => {

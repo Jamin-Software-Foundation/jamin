@@ -5,7 +5,7 @@ import { createRegistrationManager } from './registrations.js';
 export function initRigBridge({
   getAudio, ensureMixer, getRootDir, initializeAssets, voices, mixerState, mixerUpdaters,
   arranger, strummer, isGuitarEnabled, strumSeqBrowser, styleGroups,
-  getSelectedStyle, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger, canRecall, getBandGuitar = () => null
+  getSelectedStyle, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger, canRecall, getBandGuitar = () => null, onRigChange = () => {}
 }) {
   const rig = createGuitarRig(getAudio, ensureMixer, async (irPath) => {
     const fileName = irPath.split('/').pop();
@@ -13,7 +13,7 @@ export function initRigBridge({
     const entry = dir?.list?.[fileName] || { path: irPath, imported: !irPath.startsWith('assets/') };
     const buffer = await readAudioAsset(entry, getAudio());
     rig.getCabinet().setAudioBuffer(buffer, irPath);
-  });
+  }, onRigChange, logger);
 
   function syncMode() {
     const midiActive = document.getElementById('btn-midi-init')?.classList.contains('active');
@@ -101,6 +101,6 @@ export function initRigBridge({
     }
   });
 
-  return { attachVoice1Synth: rig.attachVoice1Synth, scanManifestIRs, syncTempo: rig.syncTempo, syncMode, regs };
+  return { attachVoice1Synth: rig.attachVoice1Synth, scanManifestIRs, syncTempo: rig.syncTempo, syncMode, getRigState: rig.getState, setRigState: rig.setState, regs };
    
 }

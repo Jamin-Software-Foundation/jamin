@@ -4,7 +4,7 @@ const LAUNCHKEY_CC = { 21: 'drums', 22: 'bass', 23: 'chords', 24: 'voice1', 25: 
 const GENERIC_CC = { 12: 'drums', 13: 'bass', 14: 'chords', 16: 'voice1', 17: 'voice2', 15: 'master', ...LAUNCHKEY_CC };
 const VOICE_GAIN_BOOST = 2.8;
 
-export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callbacks, logger, onMidi = () => {}, canPlay = () => true, getVoiceIndex = () => null }) {
+export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callbacks, logger, onMidi = () => {}, onMixerChange = () => {}, canPlay = () => true, getVoiceIndex = () => null }) {
   const activeNotes = new Map();
   let chordTimer = null;
   let selectedDeviceId = 'all';
@@ -65,6 +65,7 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
       const boost = (name === 'voice1' || name === 'voice2') ? VOICE_GAIN_BOOST : 1;
       m[name].gain.setValueAtTime(mixerState[name].muted ? 0 : val * boost, audio.currentTime);
     }
+    onMixerChange();
   }
 
   function routeMidi(status, note, velocity, deviceName = '') {

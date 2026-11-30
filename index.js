@@ -8,6 +8,7 @@ import { createCrkdBridge } from './crkd-bridge.js';
 import { initNeoUke } from './neouke-ble.js';
 import { initRigBridge } from './rig-bridge.js';
 import { initBandSession } from './band-session.js';
+import { getBandMixerState, applyBandMixerState } from './band-mixer.js';
 
 let audioCtx = null, mixer = null, rootDirJson = null, selectedStyleInfo = null, rigBridge = null;
 let band = null;
@@ -35,10 +36,16 @@ for (const n of Object.keys(mixerState)) {
     document.getElementById(`level-${n}`).textContent = `${Math.round(mixerState[n].volume * 100)}%`;
     mute.setAttribute('aria-pressed', String(mixerState[n].muted));
     if (mixer) mixer[n].gain.setValueAtTime(getChannelGain(n), audioCtx.currentTime);
+    if (band?.active() && bridgeRef.strummer) {
+      if (['drums', 'bass', 'chords'].includes(n)) bridgeRef.strummer.trackMutes[n] = mixerState[n].muted;
+      if (n === 'voice1' && bridgeRef.strummer.voice.mutes.guitar !== mixerState[n].muted) {
+        bridgeRef.strummer.voice.setVoiceMute('guitar', mixerState[n].muted, false);
+      }
+    }
   };
   mixerUpdaters[n] = () => { slider.value = Math.round(mixerState[n].volume * 100); update(); };
-  slider.addEventListener('input', () => { mixerState[n].volume = Number(slider.value) / 100; update(); });
-  mute.addEventListener('click', () => { mixerState[n].muted = !mixerState[n].muted; update(); });
+  slider.addEventListener('input', () => { mixerState[n].volume = Number(slider.value) / 100; update(); band?.publishState('mixer'); });
+  mute.addEventListener('click', () => { mixerState[n].muted = !mixerState[n].muted; update(); band?.publishState('mixer'); });
 }
 
 function logger(msg) {
@@ -61,7 +68,7 @@ const arranger = createArrangerPlayer({
   }
 });
 
-const guitar = createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs: () => rigBridge?.regs, logger, onGamepad: buttons => band?.sendGuitar(buttons), canControlTransport: () => !band?.active() || band.isLeader() });
+const guitar = createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs: () => rigBridge?.regs, logger, onGamepad: buttons => band?.sendGuitar(buttons), onMixerChange: () => band?.publishState('mixer'), canControlTransport: () => !band?.active() || band.isLeader() });
 const { strummer, isGuitarEnabled } = guitar;
 bridgeRef.strummer = strummer;
 const strumSeqBrowser = createStrumSeqBrowser('strumseq-browser', 'strumseq-status', xml => strummer.loadStrumSeqXML(xml, Boolean(selectedStyleInfo)), logger);
@@ -186,13 +193,14 @@ keyInput.addEventListener('change', () => { syncKeyToVoices(); if (arranger.getS
 
 window.setVariation = arranger.setVariation; window.setVariationLetter = arranger.setVarLetter; window.toggleAltVariation = arranger.toggleAlt;
 window.playFillX = () => arranger.playFill(Math.max(0, arranger.getState().currentVariation)); window.playBreakX = arranger.playBreak;
-const midi = initMidiAndKeyboard({ getAudio, voices, mixer: () => mixer, mixerState, logger, canPlay: () => band?.canPlayMidi() ?? true, getVoiceIndex: () => band?.active() ? 1 : null, onMidi: (...args) => band?.sendMidi(...args), callbacks: { isGuitarEnabled: () => isGuitarEnabled() || band?.hasGuitar(), onTogglePlay: () => { if (canControlTransport()) arranger.toggleStartEnd(); }, onChordDetected: arranger.changeChord, onProgramChange: n => arranger.getState().isPlaying && n < 8 && arranger.setVariation(n) } });
+const midi = initMidiAndKeyboard({ getAudio, voices, mixer: () => mixer, mixerState, logger, canPlay: () => band?.canPlayMidi() ?? true, getVoiceIndex: () => band?.active() ? 1 : null, onMidi: (...args) => band?.sendMidi(...args), onMixerChange: () => band?.publishState('mixer'), callbacks: { isGuitarEnabled: () => isGuitarEnabled() || band?.hasGuitar(), onTogglePlay: () => { if (canControlTransport()) arranger.toggleStartEnd(); }, onChordDetected: arranger.changeChord, onProgramChange: n => arranger.getState().isPlaying && n < 8 && arranger.setVariation(n) } });
 
 rigBridge = initRigBridge({
   getAudio, ensureMixer, getRootDir: () => rootDirJson, initializeAssets, voices, mixerState, mixerUpdaters,
   arranger, strummer, isGuitarEnabled, strumSeqBrowser, styleGroups,
   getSelectedStyle: () => selectedStyleInfo, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger, canRecall: () => !band?.active(),
-  getBandGuitar: () => band?.active() ? band.hasGuitar() : null
+  getBandGuitar: () => band?.active() ? band.hasGuitar() : null,
+  onRigChange: () => band?.publishState('rig')
 });
 let syncedPlayback = null;
 let bandAssetsPromise = null;
@@ -213,6 +221,8 @@ band = initBandSession({
   },
   getLeaderState: kind => {
     if (kind === 'voices') return voices.getState();
+    if (kind === 'mixer') return getBandMixerState(mixerState);
+    if (kind === 'rig') return rigBridge.getRigState();
     const state = arranger.getState();
     return {
       style: selectedStyleInfo ? { path: selectedStyleInfo.path, name: selectedStyleInfo.name } : null,
@@ -223,6 +233,24 @@ band = initBandSession({
   },
   applyLeaderState: async (kind, state, receivedAt, isCurrent) => {
     if (!state || typeof state !== 'object') throw new Error('Invalid leader state.');
+    if (kind === 'mixer') {
+      applyBandMixerState(state, mixerState, mixerUpdaters);
+      return;
+    }
+    if (kind === 'rig') {
+      if (!Array.isArray(state.chain) || state.chain.length !== 5 ||
+        state.chain.some(pedal => !pedal || typeof pedal.id !== 'string' ||
+          !Number.isFinite(pedal.v1) || pedal.v1 < 0 || pedal.v1 > 127 ||
+          !Number.isFinite(pedal.v2) || pedal.v2 < 0 || pedal.v2 > 127 ||
+          typeof pedal.active !== 'boolean') ||
+        (state.cabinet !== null && (!state.cabinet || typeof state.cabinet !== 'object' ||
+          (state.cabinet.irPath !== null && typeof state.cabinet.irPath !== 'string') ||
+          !Number.isFinite(state.cabinet.level) || state.cabinet.level < 0 || state.cabinet.level > 2 ||
+          !Number.isFinite(state.cabinet.room) || state.cabinet.room < 0 || state.cabinet.room > 1 ||
+          typeof state.cabinet.enabled !== 'boolean'))) throw new Error('Invalid guitar rig settings.');
+      await rigBridge.setRigState(state);
+      return;
+    }
     if (kind === 'voices') {
       if (!Array.isArray(state.voices) || state.voices.length !== 2) throw new Error('Invalid voice settings.');
       if (state.voices.some(voice => voice.soundFont)) await ensureBandAssets();

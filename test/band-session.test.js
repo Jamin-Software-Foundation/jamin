@@ -90,9 +90,25 @@ test('leader publishes voice and transport state to late joiners and on changes'
   try {
     await h.get('btn-band').dispatch('click');
     h.handlers['band-control']({ type: 'ready' }, { peerId: 'newcomer' });
-    assert.deepEqual(h.sent.filter(message => message.data.type === 'state').map(message => message.data.kind), ['voices', 'transport']);
+    assert.deepEqual(h.sent.filter(message => message.data.type === 'state').map(message => message.data.kind), ['voices', 'transport', 'mixer', 'rig']);
     h.band.publishState('transport');
     assert.equal(h.sent.at(-1).data.value.playing, true);
+    await h.get('band-leave').dispatch('click');
+  } finally { h.restore(); }
+});
+
+test('mixer and rig changes are accepted only from the leader', async () => {
+  const applied = [];
+  const h = setup('#band=room~leader', { applyLeaderState: async (kind, value) => applied.push([kind, value]) });
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    h.handlers.join({ peerId: 'leader', roles: ['admin'] });
+    await h.handlers['band-control']({ type: 'snapshot', assignments: {}, registration: null }, { peerId: 'leader', roles: ['admin'] });
+    await h.handlers['band-control']({ type: 'state', kind: 'mixer', value: 'forged' }, { peerId: 'intruder', roles: [] });
+    await h.handlers['band-control']({ type: 'state', kind: 'mixer', value: 'mix' }, { peerId: 'leader', roles: ['admin'] });
+    await h.handlers['band-control']({ type: 'state', kind: 'rig', value: 'effects' }, { peerId: 'leader', roles: ['admin'] });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(applied, [['mixer', 'mix'], ['rig', 'effects']]);
     await h.get('band-leave').dispatch('click');
   } finally { h.restore(); }
 });

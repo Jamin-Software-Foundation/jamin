@@ -1,7 +1,7 @@
 import { DEFAULT_PEDALS, SUBDIV_LABELS, getSubdivIndex, createPedalChain } from './xg-effects.js';
 import { createIRCabinet } from './ir-cabinet.js';
 
-export function createGuitarRig(getAudio, ensureMixer, onLoadIrPath) {
+export function createGuitarRig(getAudio, ensureMixer, onLoadIrPath, onChange = () => {}, logger = console.error) {
   let chain = null, cabinet = null, voice1Synth = null, rigActive = false, lastBpm = 120;
   const pedals = structuredClone(DEFAULT_PEDALS);
   const host = document.getElementById('rig-browser');
@@ -48,13 +48,14 @@ export function createGuitarRig(getAudio, ensureMixer, onLoadIrPath) {
         <div style="text-align:center;"><webaudio-knob class="k2" draggable="false" min="0" max="127" step="1" value="${pedal.v2}" width="32" height="32" diameter="32" colors="#f4f4f5;#18181b;#38bdf8"></webaudio-knob><div class="l2-txt" style="font-size:0.58rem;">${l2Init}</div></div>
       </div>
       <webaudio-switch draggable="false" type="toggle" value="${pedal.active ? 1 : 0}" width="24" height="24" colors="#22c55e;#18181b;#f4f4f5"></webaudio-switch>`;
-    el.querySelector('.k1').addEventListener('input', e => { pedal.v1 = +e.target.value; sync(); });
+    el.querySelector('.k1').addEventListener('input', e => { pedal.v1 = +e.target.value; sync(); onChange(); });
     el.querySelector('.k2').addEventListener('input', e => {
       pedal.v2 = +e.target.value;
       if (pedal.id === 'delay') updateDelayLabel(el, pedal.v2);
       sync();
+      onChange();
     });
-    el.querySelector('webaudio-switch').addEventListener('change', e => { pedal.active = !!e.target.value; sync(); });
+    el.querySelector('webaudio-switch').addEventListener('change', e => { pedal.active = !!e.target.value; sync(); onChange(); });
     el.addEventListener('dragstart', e => {
       e.stopPropagation(); window.getSelection()?.removeAllRanges(); e.dataTransfer.setData('text/plain', pedal.id);
       const ghost = Object.assign(document.createElement('div'), { textContent: pedal.name });
@@ -71,7 +72,7 @@ export function createGuitarRig(getAudio, ensureMixer, onLoadIrPath) {
       const dragged = host.querySelector(`.pedal[data-id="${e.dataTransfer.getData('text/plain')}"]`);
       const existing = slot.querySelector('.pedal');
       if (existing && existing !== dragged) dragged.parentElement.appendChild(existing);
-      slot.appendChild(dragged); sync();
+      slot.appendChild(dragged); sync(); onChange();
     });
   });
 
@@ -96,13 +97,23 @@ export function createGuitarRig(getAudio, ensureMixer, onLoadIrPath) {
   host.querySelector('#rig-ir-file').addEventListener('change', async e => {
     const file = e.target.files?.at(0);
     if (!file) return;
-    ensureAudioNodes();
-    await cabinet.loadBuffer(await file.arrayBuffer(), file.name);
+    try {
+      ensureAudioNodes();
+      await cabinet.loadBuffer(await file.arrayBuffer(), file.name);
+      onChange();
+    } catch (error) { logger(`IR load failed: ${error.message}`); }
   });
-  host.querySelector('#rig-ir-select').addEventListener('change', async e => { if (e.target.value && onLoadIrPath) { ensureAudioNodes(); await onLoadIrPath(e.target.value); } });
-  host.querySelector('#cab-level').addEventListener('input', e => cabinet?.setLevel(e.target.value));
-  host.querySelector('#room-reverb').addEventListener('input', e => cabinet?.setRoom(e.target.value));
-  host.querySelector('#cab-bypass').addEventListener('change', e => cabinet?.setBypass(e.target.value));
+  host.querySelector('#rig-ir-select').addEventListener('change', async e => {
+    try {
+      ensureAudioNodes();
+      if (e.target.value && onLoadIrPath) await onLoadIrPath(e.target.value);
+      else cabinet.clearIR();
+      onChange();
+    } catch (error) { logger(`IR load failed: ${error.message}`); }
+  });
+  host.querySelector('#cab-level').addEventListener('input', e => { ensureAudioNodes(); cabinet.setLevel(e.target.value); onChange(); });
+  host.querySelector('#room-reverb').addEventListener('input', e => { ensureAudioNodes(); cabinet.setRoom(e.target.value); onChange(); });
+  host.querySelector('#cab-bypass').addEventListener('change', e => { ensureAudioNodes(); cabinet.setBypass(e.target.value); onChange(); });
 
   return {
     attachVoice1Synth(s) { voice1Synth = s; updateRouting(); },
@@ -137,7 +148,17 @@ export function createGuitarRig(getAudio, ensureMixer, onLoadIrPath) {
         host.querySelector('#cab-level').value = state.cabinet.level ?? 1;
         host.querySelector('#room-reverb').value = state.cabinet.room ?? 0.25;
         host.querySelector('#cab-bypass').value = state.cabinet.enabled ? 1 : 0;
-        if (state.cabinet.irPath && onLoadIrPath) { host.querySelector('#rig-ir-select').value = state.cabinet.irPath; await onLoadIrPath(state.cabinet.irPath); }
+        if (state.cabinet.irPath && cabinet.getState().irPath !== state.cabinet.irPath && onLoadIrPath) {
+          await onLoadIrPath(state.cabinet.irPath);
+        } else if (!state.cabinet.irPath) cabinet.clearIR();
+        host.querySelector('#rig-ir-select').value = state.cabinet.irPath || '';
+      } else if (cabinet) {
+        cabinet.clearIR();
+        cabinet.setState({ level: 1, room: 0.25, enabled: true });
+        host.querySelector('#cab-level').value = 1;
+        host.querySelector('#room-reverb').value = 0.25;
+        host.querySelector('#cab-bypass').value = 1;
+        host.querySelector('#rig-ir-select').value = '';
       }
       sync();
     }

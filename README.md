@@ -171,6 +171,10 @@ Each member renders styles locally and sees a running beat counter. Style
 transport is controlled by the leader, including controller shortcuts. Matching
 local assets are required; missing assets are reported rather than transferred.
 Playback phase is approximate and can differ with network and loading delays.
+The leader's voice settings, synth effects, guitar pedalboard and cabinet, and
+all mixer levels and mutes are also shared live. Cabinet impulse responses must
+be available at the same local asset path on each device; files are not sent
+through the room.
 
 Use **Enable sound** if the browser blocks audio playback. **Enable microphone**
 explicitly requests microphone access and shares voice audio; disable it or

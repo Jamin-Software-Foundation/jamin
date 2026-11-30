@@ -120,11 +120,12 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null, on
     }),
     transposeBoth(step) {
       if (voices.some(v => v.transpose + step < -12 || v.transpose + step > 12)) return false;
-      voices.forEach(v => { v.transpose += step; }); showSettings(); return true;
+      voices.forEach(v => { v.transpose += step; }); showSettings(); onChange(); return true;
     },
     setTransposeBoth(semitones) {
       const clamped = Math.max(-12, Math.min(12, semitones));
-      voices.forEach(v => { v.transpose = clamped; }); showSettings();
+      if (voices.every(v => v.transpose === clamped)) return;
+      voices.forEach(v => { v.transpose = clamped; }); showSettings(); onChange();
     },
     async setState(state) {
       const missing = [];
@@ -187,9 +188,12 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null, on
     setVoiceReverb(index, amount) {
       const voice = voices.at(index);
       if (!voice) return;
-      voice.reverb = Math.max(0, Math.min(127, Math.round(amount)));
+      const reverb = Math.max(0, Math.min(127, Math.round(amount)));
+      if (voice.reverb === reverb) return;
+      voice.reverb = reverb;
       if (voice.synth) voice.synth.controllerChange(voice.channel, 91, voice.reverb);
       if (selected === index) showSettings();
+      onChange();
     }
   };
 }

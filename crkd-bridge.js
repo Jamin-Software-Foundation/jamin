@@ -4,7 +4,7 @@ import { crkdProfile } from './crkd-gamepad.js';
 
 const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
-export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger, onGamepad = () => {}, canControlTransport = () => true }) {
+export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger, onGamepad = () => {}, onMixerChange = () => {}, canControlTransport = () => true }) {
   const keyInput = document.getElementById('ctrl-key');
   const guitarBtn = document.getElementById('btn-guitar');
   const guitarStatus = document.getElementById('guitar-status');
@@ -64,6 +64,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
       if (mixerState[track]) {
         mixerState[track].muted = isMuted;
         mixerUpdaters[track]?.();
+        onMixerChange();
       }
     },
     onStateChange: (state) => {

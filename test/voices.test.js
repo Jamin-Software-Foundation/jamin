@@ -7,10 +7,13 @@ const source = (await readFile(new URL('../voices.js', import.meta.url), 'utf8')
   .replace('export function createVoices', 'function createVoices');
 
 function setup() {
-  const elements = new Map(), pending = [], synths = [];
+  const elements = new Map(), pending = [], synths = [], effects = [];
   const document = {
     getElementById(id) {
-      if (!elements.has(id)) elements.set(id, { textContent: '', addEventListener() {} });
+      if (!elements.has(id)) elements.set(id, {
+        textContent: '', value: '', handlers: {},
+        addEventListener(type, handler) { this.handlers[type] = handler; }
+      });
       return elements.get(id);
     }
   };
@@ -34,10 +37,12 @@ function setup() {
   const createVoices = new Function(
     'WorkletSynthesizer', 'createSf2Scanner', 'VOICE_FIELDS', 'initVoiceSettingsUI',
     'renderVoiceSettings', 'applyVoiceEffects', 'document', `${source}\nreturn createVoices;`
-  )(Synth, createScanner, {}, () => {}, () => {}, () => {}, document);
+  )(Synth, createScanner, { 'effect-type': 'effect', 'eq-low-gain': 'lowGain' }, () => {}, () => {},
+    (voice, isVoice1) => effects.push({ effect: voice.effect, lowGain: voice.lowGain, isVoice1 }), document);
   const audio = { audioWorklet: { addModule: async () => {} } };
-  const voices = createVoices(() => audio, () => ({ voice1: {}, voice2: {} }), () => {});
-  return { voices, item, patch, pending, synths, select: (...args) => selectPatch(...args) };
+  let changes = 0;
+  const voices = createVoices(() => audio, () => ({ voice1: {}, voice2: {} }), () => {}, null, () => changes++);
+  return { voices, item, patch, pending, synths, document, effects, changes: () => changes, select: (...args) => selectPatch(...args) };
 }
 
 test('selecting a patch initializes both voices and waits for synth readiness', async () => {
@@ -49,6 +54,24 @@ test('selecting a patch initializes both voices and waits for synth readiness', 
   h.pending.forEach(resolve => resolve());
   await Promise.all(loads);
   assert.deepEqual(h.voices.getState().voices.map(v => v.patch?.name), ['Piano', 'Piano']);
+});
+
+test('voice effect edits publish and leader snapshots apply to the selected voice', async () => {
+  const h = setup();
+  const effect = h.document.getElementById('effect-type');
+  effect.value = '293';
+  effect.handlers.input();
+  const eq = h.document.getElementById('eq-low-gain');
+  eq.value = '4';
+  eq.handlers.input();
+  assert.equal(h.changes(), 2);
+  assert.equal(h.voices.getState().voices[0].effect, '293');
+  assert.equal(h.voices.getState().voices[0].lowGain, '4');
+  const state = h.voices.getState();
+  state.voices[1].effect = 'symphonic';
+  state.voices[1].lowGain = '-3';
+  await h.voices.setState(state);
+  assert.ok(h.effects.some(value => value.effect === 'symphonic' && value.lowGain === '-3' && !value.isVoice1));
 });
 
 test('MIDI voice routing isolates Voice 2 while solo mode keeps both voices', async () => {
