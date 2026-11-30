@@ -101,6 +101,12 @@ export function createIRCabinet(audioCtx, destinationNode) {
       currentIrPath = path;
       updateRouting();
     },	
+    clearIR() {
+      convolver.buffer = null;
+      hasIR = false;
+      currentIrPath = null;
+      updateRouting();
+    },
     setBypass(en) { isEnabled = Boolean(en); updateRouting(); },
     setLevel(v) { levelGain.gain.value = parseFloat(v); },
     setRoom(v) { roomMix.gain.value = parseFloat(v); },

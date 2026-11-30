@@ -2,7 +2,7 @@ import { WorkletSynthesizer } from './spessasynth/spessasynth_lib.js';
 import { createSf2Scanner } from './sf2-bank-scanner.js';
 import { VOICE_FIELDS, initVoiceSettingsUI, renderVoiceSettings, applyVoiceEffects } from './voice-ui.js';
 
-export function createVoices(getAudio, getMixer, log, onVoice1Created = null) {
+export function createVoices(getAudio, getMixer, log, onVoice1Created = null, onChange = () => {}) {
   const voices = Array.of(0, 1).map((idx) => ({
     synth: null, request: 0, queue: Promise.resolve(), file: null, patch: null, channel: 0,
     octave: 0, transpose: 0, reverb: idx === 0 ? 8 : 55, effect: '0',
@@ -60,11 +60,13 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null) {
         scanner.render();
         status(`Voice ${index + 1}: ${patch.name} (${item.path})`);
         showSettings();
+        onChange();
       } catch (error) {
         if (created && created !== voice.synth) created.destroy();
         status(`Voice ${index + 1} SoundFont error: ${error.message}`);
       }
     });
+    return voice.queue;
   }
 
   const scanner = createSf2Scanner(voices, load, log);
@@ -76,9 +78,15 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null) {
       if (key === 'reverb' && voice.synth) voice.synth.controllerChange(voice.channel, 91, voice.reverb);
       else if (key !== 'octave' && key !== 'transpose') applyVoiceEffects(voice, selected === 0);
       showSettings();
+      onChange();
     });
   }
-  Array.of(0, 1).forEach(idx => $(`select-voice${idx + 1}`).addEventListener('click', () => { selected = idx; showSettings(); }));
+  Array.of(0, 1).forEach(idx => $(`select-voice${idx + 1}`).addEventListener('click', () => {
+    if (selected === idx) return;
+    selected = idx;
+    showSettings();
+    onChange();
+  }));
 
   $('sf2-input').addEventListener('change', async event => {
     const file = event.target.files?.at(0);
@@ -112,30 +120,43 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null) {
     }),
     transposeBoth(step) {
       if (voices.some(v => v.transpose + step < -12 || v.transpose + step > 12)) return false;
-      voices.forEach(v => { v.transpose += step; }); showSettings(); return true;
+      voices.forEach(v => { v.transpose += step; }); showSettings(); onChange(); return true;
     },
     setTransposeBoth(semitones) {
       const clamped = Math.max(-12, Math.min(12, semitones));
-      voices.forEach(v => { v.transpose = clamped; }); showSettings();
+      if (voices.every(v => v.transpose === clamped)) return;
+      voices.forEach(v => { v.transpose = clamped; }); showSettings(); onChange();
     },
-    setState(state) {
+    async setState(state) {
       const missing = [];
+      const loads = [];
       state.voices.forEach((saved, index) => {
         const voice = voices[index];
         ['octave', 'transpose', 'reverb', 'effect', 'lowFrequency', 'lowGain', 'highFrequency', 'highGain'].forEach(k => {
           if (saved[k] !== undefined) voice[k] = saved[k];
         });
         applyVoiceEffects(voice, index === 0);
-        if (!saved.soundFont) return;
+        if (!saved.soundFont) {
+          if (voice.synth) release(voice);
+          voice.file = null;
+          voice.patch = null;
+          $(`voice${index + 1}-name`).textContent = 'NO VOICE SELECTED';
+          return;
+        }
         const item = scanner.getLastItems().find(c => c.path === saved.soundFont);
         const patch = item?.patches.find(c => c.key === saved.patch?.key && c.name === saved.patch?.name);
-        if (patch) load(index, item, patch);
+        if (patch && (voice.file !== item || voice.patch !== patch)) loads.push(load(index, item, patch));
+        else if (patch) applyVoiceEffects(voice, index === 0);
         else missing.push(`Voice ${index + 1}: ${saved.soundFont}`);
       });
-      selected = state.selected === 1 ? 1 : 0; showSettings(); return missing;
+      selected = state.selected === 1 ? 1 : 0; showSettings();
+      await Promise.all(loads);
+      scanner.render();
+      return missing;
     },
-    noteOn(note, velocity) {
-      for (const voice of voices) {
+    noteOn(note, velocity, voiceIndex = null) {
+      for (const [index, voice] of voices.entries()) {
+        if (voiceIndex !== null && index !== voiceIndex) continue;
         if (!voice.synth || !voice.patch) continue;
         const pitch = note + voice.octave * 12 + voice.transpose;
         if (pitch < 0 || pitch > 127) continue;
@@ -144,8 +165,9 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null) {
         voice.notes.set(note, { note: pitch, channel: voice.channel });
       }
     },
-    noteOff(note) {
-      for (const voice of voices) {
+    noteOff(note, voiceIndex = null) {
+      for (const [index, voice] of voices.entries()) {
+        if (voiceIndex !== null && index !== voiceIndex) continue;
         const played = voice.notes.get(note);
         if (!played) continue;
         voice.synth.noteOff(played.channel, played.note); voice.notes.delete(note);
@@ -166,9 +188,12 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null) {
     setVoiceReverb(index, amount) {
       const voice = voices.at(index);
       if (!voice) return;
-      voice.reverb = Math.max(0, Math.min(127, Math.round(amount)));
+      const reverb = Math.max(0, Math.min(127, Math.round(amount)));
+      if (voice.reverb === reverb) return;
+      voice.reverb = reverb;
       if (voice.synth) voice.synth.controllerChange(voice.channel, 91, voice.reverb);
       if (selected === index) showSettings();
+      onChange();
     }
   };
 }

@@ -7,8 +7,11 @@ import { createArrangerPlayer } from './arranger-player.js';
 import { createCrkdBridge } from './crkd-bridge.js';
 import { initNeoUke } from './neouke-ble.js';
 import { initRigBridge } from './rig-bridge.js';
+import { initBandSession } from './band-session.js';
+import { getBandMixerState, applyBandMixerState } from './band-mixer.js';
 
 let audioCtx = null, mixer = null, rootDirJson = null, selectedStyleInfo = null, rigBridge = null;
+let band = null;
 let styleGroups = new Map();
 const styleView = { open: null }, noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const mixerState = Object.fromEntries(['drums', 'bass', 'chords', 'voice1', 'voice2', 'master'].map(n => [n, { volume: 1, muted: false }]));
@@ -33,10 +36,16 @@ for (const n of Object.keys(mixerState)) {
     document.getElementById(`level-${n}`).textContent = `${Math.round(mixerState[n].volume * 100)}%`;
     mute.setAttribute('aria-pressed', String(mixerState[n].muted));
     if (mixer) mixer[n].gain.setValueAtTime(getChannelGain(n), audioCtx.currentTime);
+    if (band?.active() && bridgeRef.strummer) {
+      if (['drums', 'bass', 'chords'].includes(n)) bridgeRef.strummer.trackMutes[n] = mixerState[n].muted;
+      if (n === 'voice1' && bridgeRef.strummer.voice.mutes.guitar !== mixerState[n].muted) {
+        bridgeRef.strummer.voice.setVoiceMute('guitar', mixerState[n].muted, false);
+      }
+    }
   };
   mixerUpdaters[n] = () => { slider.value = Math.round(mixerState[n].volume * 100); update(); };
-  slider.addEventListener('input', () => { mixerState[n].volume = Number(slider.value) / 100; update(); });
-  mute.addEventListener('click', () => { mixerState[n].muted = !mixerState[n].muted; update(); });
+  slider.addEventListener('input', () => { mixerState[n].volume = Number(slider.value) / 100; update(); band?.publishState('mixer'); });
+  mute.addEventListener('click', () => { mixerState[n].muted = !mixerState[n].muted; update(); band?.publishState('mixer'); });
 }
 
 function logger(msg) {
@@ -46,12 +55,12 @@ function logger(msg) {
   document.getElementById('engine-status').textContent = msg;
 }
 
-const voices = createVoices(getAudio, ensureMixer, logger, (s) => rigBridge?.attachVoice1Synth(s));
+const voices = createVoices(getAudio, ensureMixer, logger, (s) => rigBridge?.attachVoice1Synth(s), () => band?.publishState('voices'));
 const tempoInput = document.getElementById('ctrl-tempo'), keyInput = document.getElementById('ctrl-key');
 const bridgeRef = { strummer: null };
 
 const arranger = createArrangerPlayer({
-  getAudio, ensureMixer, logger,
+  getAudio, ensureMixer, logger, onTransport: () => band?.publishState('transport'),
   strummer: {
     set externalClockLocked(v) { if (bridgeRef.strummer) bridgeRef.strummer.externalClockLocked = v; },
     clock: { get isRunning() { return Boolean(bridgeRef.strummer?.clock.isRunning); }, get barStartTimeSec() { return bridgeRef.strummer?.clock.barStartTimeSec ?? null; }, set bpm(v) { if (bridgeRef.strummer) bridgeRef.strummer.clock.bpm = v; } },
@@ -59,7 +68,8 @@ const arranger = createArrangerPlayer({
   }
 });
 
-const { strummer, isGuitarEnabled } = createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs: () => rigBridge?.regs, logger });
+const guitar = createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs: () => rigBridge?.regs, logger, onGamepad: buttons => band?.sendGuitar(buttons), onMixerChange: () => band?.publishState('mixer'), canControlTransport: () => !band?.active() || band.isLeader() });
+const { strummer, isGuitarEnabled } = guitar;
 bridgeRef.strummer = strummer;
 const strumSeqBrowser = createStrumSeqBrowser('strumseq-browser', 'strumseq-status', xml => strummer.loadStrumSeqXML(xml, Boolean(selectedStyleInfo)), logger);
 
@@ -82,10 +92,11 @@ function renderStyles() {
   window.renderTwoLevel(document.getElementById('kst-items'), styleView, groups, 'No KST styles found.');
 }
 
-let styleLoadToken = 0;
+let styleLoadToken = 0, styleLoaded = false;
 
 async function selectStyle(entry, genre) {
   const token = ++styleLoadToken;
+  styleLoaded = false;
   if (arranger.getState().isPlaying) arranger.stopImmediate();
   arranger.setStyleData(120, { drums: {}, bass: {}, chords: {} });
 
@@ -116,11 +127,13 @@ async function selectStyle(entry, genre) {
     );
     if (token !== styleLoadToken) return;
     arranger.setStyleData(loaded.tempo, loaded.loopAudioBuffers);
+    styleLoaded = true;
     const effectiveBpm = Math.ceil(loaded.tempo * Math.pow(2, Number(tempoInput.value) / 12));
     rigBridge?.syncTempo(effectiveBpm);
 
     playBtn.disabled = false;
     playBtn.style.background = '#ff3d00';
+    band?.publishState('transport');
   } catch (err) {
     if (token === styleLoadToken) logger(`Error loading style: ${err.message}`);
     throw err;
@@ -162,9 +175,10 @@ document.getElementById('import-input').addEventListener('change', async e => {
   }
 });
 
-document.querySelectorAll('.intro-choice').forEach(b => b.addEventListener('click', () => { arranger.setIntroEnding(Number(b.dataset.intro)); document.querySelectorAll('.intro-choice').forEach(c => c.setAttribute('aria-pressed', String(c === b))); }));
-document.getElementById('btn-play').addEventListener('click', arranger.toggleStartEnd);
-document.getElementById('btn-stop').addEventListener('click', arranger.stopImmediate);
+document.querySelectorAll('.intro-choice').forEach(b => b.addEventListener('click', () => { arranger.setIntroEnding(Number(b.dataset.intro)); document.querySelectorAll('.intro-choice').forEach(c => c.setAttribute('aria-pressed', String(c === b))); band?.publishState('transport'); }));
+const canControlTransport = () => !band?.active() || band.isLeader();
+document.getElementById('btn-play').addEventListener('click', () => { if (canControlTransport()) arranger.toggleStartEnd(); else logger('Only the band leader controls style playback.'); });
+document.getElementById('btn-stop').addEventListener('click', () => { if (canControlTransport()) arranger.stopImmediate(); else logger('Only the band leader controls style playback.'); });
 document.getElementById('btn-solo').addEventListener('click', () => document.getElementById('btn-solo').classList.toggle('active', arranger.toggleSolo()));
 tempoInput.addEventListener('input', e => { 
 	const s = arranger.getState(); 
@@ -173,16 +187,123 @@ tempoInput.addEventListener('input', e => {
 	strummer.clock.bpm = bpm; 
 	rigBridge?.syncTempo(bpm);
 	if (s.isPlaying) arranger.restart(); 
+	else band?.publishState('transport');
 });
-keyInput.addEventListener('change', () => { syncKeyToVoices(); if (arranger.getState().isPlaying) arranger.restart(); });
+keyInput.addEventListener('change', () => { syncKeyToVoices(); if (arranger.getState().isPlaying) arranger.restart(); else band?.publishState('transport'); });
 
 window.setVariation = arranger.setVariation; window.setVariationLetter = arranger.setVarLetter; window.toggleAltVariation = arranger.toggleAlt;
 window.playFillX = () => arranger.playFill(Math.max(0, arranger.getState().currentVariation)); window.playBreakX = arranger.playBreak;
-initMidiAndKeyboard({ getAudio, voices, mixer: () => mixer, mixerState, logger, callbacks: { isGuitarEnabled, onTogglePlay: arranger.toggleStartEnd, onChordDetected: arranger.changeChord, onProgramChange: n => arranger.getState().isPlaying && n < 8 && arranger.setVariation(n) } });
+const midi = initMidiAndKeyboard({ getAudio, voices, mixer: () => mixer, mixerState, logger, canPlay: () => band?.canPlayMidi() ?? true, getVoiceIndex: () => band?.active() ? 1 : null, onMidi: (...args) => band?.sendMidi(...args), onMixerChange: () => band?.publishState('mixer'), callbacks: { isGuitarEnabled: () => isGuitarEnabled() || band?.hasGuitar(), onTogglePlay: () => { if (canControlTransport()) arranger.toggleStartEnd(); }, onChordDetected: arranger.changeChord, onProgramChange: n => arranger.getState().isPlaying && n < 8 && arranger.setVariation(n) } });
 
 rigBridge = initRigBridge({
   getAudio, ensureMixer, getRootDir: () => rootDirJson, initializeAssets, voices, mixerState, mixerUpdaters,
   arranger, strummer, isGuitarEnabled, strumSeqBrowser, styleGroups,
-  getSelectedStyle: () => selectedStyleInfo, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger
+  getSelectedStyle: () => selectedStyleInfo, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger, canRecall: () => !band?.active(),
+  getBandGuitar: () => band?.active() ? band.hasGuitar() : null,
+  onRigChange: () => band?.publishState('rig')
+});
+let syncedPlayback = null;
+let bandAssetsPromise = null;
+async function ensureBandAssets() {
+  if (bandAssetsPromise) return bandAssetsPromise;
+  if (rootDirJson) return;
+  bandAssetsPromise = initializeAssets();
+  try { await bandAssetsPromise; } finally { bandAssetsPromise = null; }
+}
+band = initBandSession({
+  guitar: { ...guitar, getAudio }, midi, registrations: rigBridge.regs, syncRig: rigBridge.syncMode, logger,
+  onLeaderLeave: () => { if (arranger.getState().isPlaying) arranger.stopImmediate(); },
+  setBandMode: active => {
+    syncedPlayback = null;
+    midi.clearActiveNotes();
+    strummer.stop();
+    strummer.voice.setPadEnabled(!active);
+  },
+  getLeaderState: kind => {
+    if (kind === 'voices') return voices.getState();
+    if (kind === 'mixer') return getBandMixerState(mixerState);
+    if (kind === 'rig') return rigBridge.getRigState();
+    const state = arranger.getState();
+    return {
+      style: selectedStyleInfo ? { path: selectedStyleInfo.path, name: selectedStyleInfo.name } : null,
+      key: keyInput.value, tempoShift: Number(tempoInput.value),
+      introEnding: state.introEnding, playing: state.isPlaying,
+      position: arranger.getPlaybackPosition(), playbackId: arranger.getPlaybackId()
+    };
+  },
+  applyLeaderState: async (kind, state, receivedAt, isCurrent) => {
+    if (!state || typeof state !== 'object') throw new Error('Invalid leader state.');
+    if (kind === 'mixer') {
+      applyBandMixerState(state, mixerState, mixerUpdaters);
+      return;
+    }
+    if (kind === 'rig') {
+      if (!Array.isArray(state.chain) || state.chain.length !== 5 ||
+        state.chain.some(pedal => !pedal || typeof pedal.id !== 'string' ||
+          !Number.isFinite(pedal.v1) || pedal.v1 < 0 || pedal.v1 > 127 ||
+          !Number.isFinite(pedal.v2) || pedal.v2 < 0 || pedal.v2 > 127 ||
+          typeof pedal.active !== 'boolean') ||
+        (state.cabinet !== null && (!state.cabinet || typeof state.cabinet !== 'object' ||
+          (state.cabinet.irPath !== null && typeof state.cabinet.irPath !== 'string') ||
+          !Number.isFinite(state.cabinet.level) || state.cabinet.level < 0 || state.cabinet.level > 2 ||
+          !Number.isFinite(state.cabinet.room) || state.cabinet.room < 0 || state.cabinet.room > 1 ||
+          typeof state.cabinet.enabled !== 'boolean'))) throw new Error('Invalid guitar rig settings.');
+      await rigBridge.setRigState(state);
+      return;
+    }
+    if (kind === 'voices') {
+      if (!Array.isArray(state.voices) || state.voices.length !== 2) throw new Error('Invalid voice settings.');
+      if (state.voices.some(voice => voice.soundFont)) await ensureBandAssets();
+      if (!isCurrent()) return;
+      const missing = await voices.setState(state);
+      if (missing.length) throw new Error(`Missing ${missing.join(', ')}`);
+      return;
+    }
+    if (typeof state.playing !== 'boolean' || !Number.isSafeInteger(state.playbackId) || state.playbackId < 0 ||
+      !Number.isFinite(state.position) || state.position < 0 ||
+      !noteNames.includes(state.key) || !Number.isFinite(state.tempoShift) || state.tempoShift < -6 || state.tempoShift > 6 ||
+      !Number.isInteger(state.introEnding) || state.introEnding < 0 || state.introEnding > 2) throw new Error('Invalid style playback state.');
+    const keyChanged = keyInput.value !== state.key;
+    const tempoChanged = Number(tempoInput.value) !== state.tempoShift;
+    keyInput.value = state.key;
+    tempoInput.value = state.tempoShift;
+    if (keyChanged) syncKeyToVoices();
+    arranger.setIntroEnding(state.introEnding);
+    document.querySelectorAll('.intro-choice').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.intro) === state.introEnding)));
+    let styleChanged = false;
+    if (state.style) {
+      if (typeof state.style.path !== 'string' || typeof state.style.name !== 'string') throw new Error('Invalid style selection.');
+      await ensureBandAssets();
+      if (!isCurrent()) return;
+      if (!styleLoaded || selectedStyleInfo?.path !== state.style.path || selectedStyleInfo?.name !== state.style.name) {
+        styleChanged = true;
+        const entry = styleGroups.get(state.style.path)?.find(item => item.name === state.style.name);
+        if (!entry) throw new Error(`Missing style: ${state.style.path}/${state.style.name}`);
+        await selectStyle(entry, state.style.path);
+        if (!isCurrent()) return;
+      }
+    } else {
+      if (state.playing) throw new Error('Leader has not selected a style.');
+      if (selectedStyleInfo) {
+        ++styleLoadToken;
+        if (arranger.getState().isPlaying) arranger.stopImmediate();
+        selectedStyleInfo = null;
+        styleLoaded = false;
+        arranger.setStyleData(120, { drums: {}, bass: {}, chords: {} });
+        document.getElementById('style-name').textContent = 'SELECT A STYLE';
+        document.getElementById('style-category').textContent = 'No category';
+        document.getElementById('btn-play').disabled = true;
+        renderStyles();
+      }
+    }
+    const bpm = Math.ceil(arranger.getState().tempo * Math.pow(2, state.tempoShift / 12));
+    document.getElementById('style-tempo').textContent = `${bpm} BPM`;
+    rigBridge.syncTempo(bpm);
+    if (!state.playing || !arranger.getState().isPlaying || syncedPlayback !== state.playbackId || styleChanged || keyChanged || tempoChanged) {
+      const elapsed = state.position + Math.max(0, (Date.now() - receivedAt) / 1000);
+      arranger.syncPlayback(state.playing, elapsed);
+    }
+    syncedPlayback = state.playing ? state.playbackId : null;
+  }
 });
 initNeoUke({ arranger, getRegs: () => rigBridge.regs, logger });

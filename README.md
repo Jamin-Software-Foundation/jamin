@@ -146,3 +146,43 @@ browser and subject to its storage quota and site-data clearing.
 The Vorbis encoder is vendored from `@audio/encode-ogg`; its license is in
 `vendor/encode-ogg/LICENSE`. Run `npm install` and `npm test` for the import
 regression tests; the app itself does not require an install or build step.
+
+## Band mode
+
+Recall the desired registration before starting a band. Press **Join room**,
+then **Invite** to share the link. Open **Global** to see band chat and choose
+either guitar controller or MIDI keyboard; each role can be held by only one
+member. Enable the corresponding controller using its Global button. Select
+**Listening** to release a role, and use **Leave band** to end the session.
+The leader must remain connected to assign roles.
+
+Members opening an invitation join automatically. The leader's last recalled
+registration is applied to joining members; save and recall are unavailable
+during a session, including controller shortcuts. Registrations reference local
+assets rather than transferring them: each member must have the same styles,
+SoundFonts, IRs and strum patterns installed. Missing assets are reported in
+the status. Changes made after recalling a registration are not synchronized as
+part of that registration.
+
+In band mode guitar uses Voice 1 and MIDI uses Voice 2; the guitar's Voice 2
+pad is disabled until leaving the session. The leader's voice choices, style
+selection and start/stop state are shared with members, including late joiners.
+Each member renders styles locally and sees a running beat counter. Style
+transport is controlled by the leader, including controller shortcuts. Matching
+local assets are required; missing assets are reported rather than transferred.
+Playback phase is approximate and can differ with network and loading delays.
+The leader's voice settings, synth effects, guitar pedalboard and cabinet, and
+all mixer levels and mutes are also shared live. Cabinet impulse responses must
+be available at the same local asset path on each device; files are not sent
+through the room.
+
+Use **Enable sound** if the browser blocks audio playback. **Enable microphone**
+explicitly requests microphone access and shares voice audio; disable it or
+leave to stop capture. Chat messages and voice are sent peer-to-peer. Treat
+invitation links as private: anyone with the link can attempt to join.
+
+Band mode requires HTTPS or localhost, Internet access to Nostr signaling
+relays, and browsers able to establish WebRTC connections. Firewall/NAT
+restrictions may prevent connections. Controller events are rendered locally
+on each device; network latency, audio hardware latency, and independent
+arranger clocks can affect timing, so simultaneous playback is not guaranteed.

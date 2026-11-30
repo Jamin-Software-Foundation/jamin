@@ -4,11 +4,12 @@ const LAUNCHKEY_CC = { 21: 'drums', 22: 'bass', 23: 'chords', 24: 'voice1', 25: 
 const GENERIC_CC = { 12: 'drums', 13: 'bass', 14: 'chords', 16: 'voice1', 17: 'voice2', 15: 'master', ...LAUNCHKEY_CC };
 const VOICE_GAIN_BOOST = 2.8;
 
-export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callbacks, logger }) {
+export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callbacks, logger, onMidi = () => {}, onMixerChange = () => {}, canPlay = () => true, getVoiceIndex = () => null }) {
   const activeNotes = new Map();
   let chordTimer = null;
   let selectedDeviceId = 'all';
   let midiAccess = null;
+  let midiRequest = 0;
 
   function updateKeyVisual(note, state) {
     const el = document.getElementById(`note-${note}`);
@@ -17,10 +18,11 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
     if (state === 'melody' || state === 'chord') el.classList.add(`active-${state}`);
   }
 
-  function clearActiveNotes() {
+  function clearActiveNotes(sendReleases = false) {
     for (const note of activeNotes.keys()) {
       voices.noteOff(note);
       updateKeyVisual(note, 'off');
+      if (sendReleases) onMidi(128, note, 0, '');
     }
     activeNotes.clear();
   }
@@ -63,6 +65,7 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
       const boost = (name === 'voice1' || name === 'voice2') ? VOICE_GAIN_BOOST : 1;
       m[name].gain.setValueAtTime(mixerState[name].muted ? 0 : val * boost, audio.currentTime);
     }
+    onMixerChange();
   }
 
   function routeMidi(status, note, velocity, deviceName = '') {
@@ -76,7 +79,7 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
       if (audio?.state === 'suspended') audio.resume();
       activeNotes.set(note, performance.now());
       updateKeyVisual(note, 'melody');
-      voices.noteOn(note, velocity);
+      voices.noteOn(note, velocity, getVoiceIndex());
       clearTimeout(chordTimer);
       chordTimer = setTimeout(analyzeHarmony, 15);
     } else if (type === 128 || (type === 144 && velocity === 0)) {
@@ -112,8 +115,8 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
     div.id = `note-${n}`;
     div.className = name.includes('#') ? 'key black' : 'key';
     div.innerText = `${name}${Math.floor(n / 12) - 1}`;
-    div.onpointerdown = e => { div.setPointerCapture(e.pointerId); routeMidi(144, n, 100); };
-    div.onpointerup = div.onpointercancel = () => routeMidi(128, n, 0);
+    div.onpointerdown = e => { if (!canPlay()) return; div.setPointerCapture(e.pointerId); localMidi(144, n, 100); };
+    div.onpointerup = div.onpointercancel = () => { if (canPlay()) localMidi(128, n, 0); };
     kbd.appendChild(div);
   }
 
@@ -122,7 +125,7 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
     midiSelect.disabled = true;
     midiSelect.addEventListener('change', () => {
       selectedDeviceId = midiSelect.value;
-      clearActiveNotes();
+      clearActiveNotes(true);
       const label = midiSelect.options[midiSelect.selectedIndex]?.textContent || selectedDeviceId;
       logger(`MIDI input target: ${label}`);
     });
@@ -134,7 +137,8 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
   midiBtn.setAttribute('aria-pressed', 'false');
 
   function disconnectMidi() {
-    clearActiveNotes();
+    midiRequest++;
+    clearActiveNotes(true);
     if (midiAccess) {
       midiAccess.onstatechange = null;
       for (const input of midiAccess.inputs.values()) {
@@ -158,12 +162,20 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
     logger('MIDI OFF.');
   }
 
+  function localMidi(status, note, velocity, deviceName = '') {
+    if (!canPlay()) return;
+    routeMidi(status, note, velocity, deviceName);
+    onMidi(status, note, velocity, deviceName);
+  }
+
   midiBtn.addEventListener('click', async () => {
     if (midiAccess) return disconnectMidi();
     if (!navigator.requestMIDIAccess) return logger('Web MIDI not supported in this browser.');
 
+    const request = ++midiRequest;
     try {
       const access = await navigator.requestMIDIAccess();
+      if (request !== midiRequest) return;
       midiAccess = access;
 
       const syncDevices = () => {
@@ -174,7 +186,7 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
             connectedInputs.push(input);
             input.onmidimessage = e => {
               if (selectedDeviceId === 'all' || selectedDeviceId === input.id) {
-                routeMidi(e.data.at(0), e.data.at(1), e.data.at(2), input.name || '');
+                localMidi(e.data.at(0), e.data.at(1), e.data.at(2), input.name || '');
               }
             };
           } else {
@@ -203,7 +215,7 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
       };
 
       access.onstatechange = e => {
-        clearActiveNotes();
+        clearActiveNotes(true);
         syncDevices();
         if (e?.port?.type === 'input') {
           const stateText = e.port.state === 'connected' ? 'connected' : 'disconnected';
@@ -214,8 +226,10 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
       syncDevices();
       logger('MIDI ON.');
     } catch (err) {
+      if (request !== midiRequest) return;
       midiAccess = null;
       logger(`MIDI init failed: ${err.message}`);
     }
   });
+  return { routeMidi, clearActiveNotes, disconnectMidi };
 }

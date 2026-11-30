@@ -5,7 +5,7 @@ import { createRegistrationManager } from './registrations.js';
 export function initRigBridge({
   getAudio, ensureMixer, getRootDir, initializeAssets, voices, mixerState, mixerUpdaters,
   arranger, strummer, isGuitarEnabled, strumSeqBrowser, styleGroups,
-  getSelectedStyle, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger
+  getSelectedStyle, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger, canRecall, getBandGuitar = () => null, onRigChange = () => {}
 }) {
   const rig = createGuitarRig(getAudio, ensureMixer, async (irPath) => {
     const fileName = irPath.split('/').pop();
@@ -13,11 +13,12 @@ export function initRigBridge({
     const entry = dir?.list?.[fileName] || { path: irPath, imported: !irPath.startsWith('assets/') };
     const buffer = await readAudioAsset(entry, getAudio());
     rig.getCabinet().setAudioBuffer(buffer, irPath);
-  });
+  }, onRigChange, logger);
 
   function syncMode() {
     const midiActive = document.getElementById('btn-midi-init')?.classList.contains('active');
-    rig.setActive(isGuitarEnabled() && !midiActive);
+    const bandGuitar = getBandGuitar();
+    rig.setActive(bandGuitar === null ? isGuitarEnabled() && !midiActive : bandGuitar);
   }
 
   ['btn-guitar', 'btn-midi-init'].forEach(id => {
@@ -47,7 +48,10 @@ export function initRigBridge({
   })();
 
   const regs = createRegistrationManager({
-    voices, mixerState, mixerUpdaters, logger,
+    voices, mixerState, mixerUpdaters, logger, canRecall,
+    prepareState: async reg => {
+      if ((reg.style || reg.voices?.voices?.some(voice => voice.soundFont)) && !getRootDir()) await initializeAssets();
+    },
     getState: () => ({
       selectedStyleInfo: getSelectedStyle(),
       key: keyInput.value,
@@ -97,6 +101,6 @@ export function initRigBridge({
     }
   });
 
-  return { attachVoice1Synth: rig.attachVoice1Synth, scanManifestIRs, syncTempo: rig.syncTempo, regs };
+  return { attachVoice1Synth: rig.attachVoice1Synth, scanManifestIRs, syncTempo: rig.syncTempo, syncMode, getRigState: rig.getState, setRigState: rig.setState, regs };
    
 }

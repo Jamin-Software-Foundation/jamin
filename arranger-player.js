@@ -4,12 +4,13 @@ const variations = ['ARRA', 'ARRB', 'ARRC', 'ARRD', 'ARRA_1', 'ARRB_1', 'ARRC_1'
 const fills = ['FILA', 'FILB', 'FILC', 'FILD'], breaks = ['BRKA', 'BRKB', 'BRKC', 'BRKD'];
 const intros = ['INT1', 'INT2', 'INT3'], endings = ['END1', 'END2', 'END3'];
 
-export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger }) {
+export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, onTransport = () => {} }) {
   let loopAudioBuffers = { drums: {}, bass: {}, chords: {} };
   let activeSources = [], tempo = 120, isPlaying = false, endingScheduled = false;
   let barDuration = null, barStartTime = null, currentVariation = 0, altVariation = false;
   let introEnding = 2, currentDrumKey = null, beatCounter = null, soloActive = false;
   let currentChordRoot = 0, currentBassRoot = 0, currentChordType = 'Maj', variationRequested = false;
+  let playbackId = 0;
 
   const tempoInput = document.getElementById('ctrl-tempo'), keyInput = document.getElementById('ctrl-key');
   const getRate = () => Math.pow(2, parseInt(tempoInput.value, 10) / 12);
@@ -63,7 +64,8 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger }
     logger(`Playing drum ${fillKey}.`);
   }
 
-  function startChannels() {
+  function startChannels(elapsed = 0, synchronize = false) {
+    playbackId++;
     const audio = getAudio(), rate = getRate();
     const bpm = Math.ceil(tempo * rate);
     const keyIdx = (noteNames.indexOf(keyInput.value) - parseInt(tempoInput.value, 10) + 12) % 12;
@@ -75,40 +77,44 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger }
 
     // If the guitar .strumseq loop is already running, snap the audio style's Beat 1
     // onto the exact next bar downbeat of the running strum clock
-    if (strummer.clock.isRunning && strummer.clock.barStartTimeSec !== null) {
+    if (!synchronize && strummer.clock.isRunning && strummer.clock.barStartTimeSec !== null) {
       strummer.clock.bpm = bpm;
       const strumBarStart = strummer.clock.barStartTimeSec;
       const barsElapsed = Math.floor((now + 0.02 - strumBarStart) / barDuration) + 1;
       startTime = strumBarStart + Math.max(1, barsElapsed) * barDuration;
     } else {
       strummer.clock.bpm = bpm;
-      strummer.syncBarStart(startTime);
+      strummer.syncBarStart(startTime - elapsed);
     }
 
     strummer.externalClockLocked = true;
 	strummer.setVariationIndex?.(0);	
 	
-    barStartTime = startTime;
+    barStartTime = startTime - elapsed;
     currentVariation = -1;
     altVariation = false;
     currentDrumKey = intros[introEnding];
     endingScheduled = false;
 
     if (loopAudioBuffers.drums[currentDrumKey]) {
-      activeSources.push(triggerLoopNode('drums', loopAudioBuffers.drums[currentDrumKey], rate, startTime, 0.1));
+      const buffer = loopAudioBuffers.drums[currentDrumKey];
+      activeSources.push(triggerLoopNode('drums', buffer, rate, startTime, 0.1, elapsed * rate % buffer.duration));
     }
     if (loopAudioBuffers.bass[`0_BIN_MAJ_${key}`]) {
-      activeSources.push(triggerLoopNode('bass', loopAudioBuffers.bass[`0_BIN_MAJ_${key}`], rate, startTime, 0.1));
+      const buffer = loopAudioBuffers.bass[`0_BIN_MAJ_${key}`];
+      activeSources.push(triggerLoopNode('bass', buffer, rate, startTime, 0.1, elapsed * rate % buffer.duration));
     }
     if (loopAudioBuffers.chords[`0_IN_MAJ_${key}`]) {
-      activeSources.push(triggerLoopNode('chords', loopAudioBuffers.chords[`0_IN_MAJ_${key}`], rate, startTime, 0.1));
+      const buffer = loopAudioBuffers.chords[`0_IN_MAJ_${key}`];
+      activeSources.push(triggerLoopNode('chords', buffer, rate, startTime, 0.1, elapsed * rate % buffer.duration));
     }
 
     beatCounter?.setBpm(bpm);
-    beatCounter?.start(startTime);
+    beatCounter?.start(barStartTime);
   }
 
   function stopImmediate() {
+    const wasPlaying = isPlaying;
     activeSources.forEach(s => { try { s.stop(); } catch {} });
     activeSources = [];
     endingScheduled = false;
@@ -117,6 +123,7 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger }
     beatCounter?.stop();
     strummer.externalClockLocked = false;
     strummer.stop();
+    if (wasPlaying) onTransport();
   }
 
 
@@ -136,6 +143,7 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger }
       audio.resume(); isPlaying = true;
       document.querySelector('#btn-play').innerHTML = 'END';
       startChannels();
+      onTransport();
     }
   }
 
@@ -224,7 +232,18 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger }
       beatCounter = new BeatCounterWidget('#beat-counter-container', getAudio(), { bpm: effectiveBpm, beatsPerBar: 4 });
     },	  
     toggleStartEnd, stopImmediate, changeChord, setVariation,
-    restart: () => { stopImmediate(); isPlaying = true; document.querySelector('#btn-play').innerHTML = 'END'; startChannels(); },
+    restart: () => { stopImmediate(); isPlaying = true; document.querySelector('#btn-play').innerHTML = 'END'; startChannels(); onTransport(); },
+    syncPlayback(playing, elapsed = 0) {
+      if (isPlaying) stopImmediate();
+      if (!playing) return;
+      const audio = getAudio();
+      audio.resume().catch(error => logger(`Audio playback blocked: ${error.message}`));
+      isPlaying = true;
+      document.querySelector('#btn-play').innerHTML = 'END';
+      startChannels(Math.max(0, elapsed), true);
+    },
+    getPlaybackPosition: () => isPlaying && barStartTime !== null ? Math.max(0, getAudio().currentTime - barStartTime) : 0,
+    getPlaybackId: () => playbackId,
     requestVariation: () => { variationRequested = true; },
     setIntroEnding: (idx) => { introEnding = idx; },
     toggleSolo: () => { soloActive = !soloActive; return soloActive; },

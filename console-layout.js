@@ -8,7 +8,7 @@
     consoleElement.innerHTML = `
         <div class="topline"><span>JAMIN</span><span>A WEB AUDIO LIVE MUSIC ARRANGER</span></div>
         <div class="console-grid">
-            <section class="panel-head" id="head-global"><small>System</small><strong>GLOBAL</strong><select id="reg-select" aria-label="Registration"></select></section>
+            <section class="panel-head browse-head" id="head-global" data-browse="band" tabindex="0" role="button"><small>System / Band chat</small><strong>GLOBAL</strong><select id="reg-select" aria-label="Registration"></select></section>
             <section class="panel-head browse-head" data-browse="style" tabindex="0" role="button"><small>Style / <span id="style-category">No category</span></small><strong id="style-name">SELECT A STYLE</strong><span id="style-tempo"></span> <span id="style-chord"></span></section>
             <section class="panel-head teal browse-head" data-browse="voice1" tabindex="0" role="button"><small>SoundFont / Voice 1</small><strong id="voice1-name">NO VOICE SELECTED</strong></section>
             <section class="panel-head browse-head" data-browse="voice2" tabindex="0" role="button"><small>SoundFont / Voice 2</small><strong id="voice2-name">NO VOICE SELECTED</strong></section>
@@ -31,6 +31,16 @@
 				</div>
 				<div class="patch-list" id="voice2-browser" hidden></div>
 				<div id="rig-browser" hidden></div>				
+                <div id="band-browser" hidden>
+                    <p id="band-status" role="status">Not in a band session.</p>
+                    <label for="band-role">Your role</label>
+                    <select id="band-role" disabled><option value="">Listening</option><option value="guitar">Guitar controller</option><option value="midi">MIDI keyboard</option></select>
+                    <p id="band-members"></p>
+                    <div class="band-controls"><button id="band-sound" disabled>Enable sound</button><button id="band-mic" disabled>Enable microphone</button><button id="band-leave" disabled>Leave band</button></div>
+                    <div id="band-audio"></div>
+                    <div id="band-messages" role="log" aria-live="polite"></div>
+                    <form id="band-chat"><label for="band-message">Message</label><input id="band-message" maxlength="500" autocomplete="off" disabled><button disabled>Send</button></form>
+                </div>
 				<div id="style-inspect"></div>
 			</section>
             <section class="panel-body side-right voice-settings"><div class="voice-tools"><button id="select-voice1" class="selected">Voice 1</button><button id="select-voice2">Voice 2</button></div>
@@ -94,6 +104,12 @@
         button.textContent = text;
         old('global-actions').appendChild(button);
     }
+    const bandButton = document.createElement('button');
+    bandButton.id = 'btn-band';
+    bandButton.textContent = 'Join room';
+    old('global-actions').appendChild(bandButton);
+    old('reg-select').addEventListener('click', event => event.stopPropagation());
+    old('reg-select').addEventListener('keydown', event => event.stopPropagation());
     for (let i = 1; i <= 20; i++) old('reg-select').add(new Option(`Reg ${i}`, i));
 	
     const midiSelect = document.createElement('select');
@@ -129,8 +145,8 @@
         for (const item of open.items) add(item.label, item.selected ? 'selected' : '', item.onClick, item.title);
     };
 
-	const browserViews = { style: 'style-browser', voice1: 'voice1-split', voice2: 'voice2-browser', rig: 'rig-browser'};	
-    const browserTitles = { style: 'Styles', voice1: 'Voice 1', voice2: 'Voice 2', rig: 'Guitar Pedalboard & IR Cabinet' };
+	const browserViews = { style: 'style-browser', voice1: 'voice1-split', voice2: 'voice2-browser', rig: 'rig-browser', band: 'band-browser'};
+    const browserTitles = { style: 'Styles', voice1: 'Voice 1', voice2: 'Voice 2', rig: 'Guitar Pedalboard & IR Cabinet', band: 'Band chat' };
     window.showBrowser = view => {
         for (const [name, id] of Object.entries(browserViews)) {
 			old(id).hidden = name !== view;
