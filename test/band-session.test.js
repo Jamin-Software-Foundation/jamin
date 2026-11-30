@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initBandSession } from '../band-session.js';
 
+globalThis.self = globalThis;
+const { missingStyleAssetPaths } = await import('../band-assets.js');
+
 function setup(hash = '', sync = {}) {
   class Element {
     constructor(id) {
@@ -151,6 +154,7 @@ test('guest applies only leader state without blocking transport on voice loadin
       applied.push([kind, value]);
     }
   });
+
   try {
     await new Promise(resolve => setTimeout(resolve, 0));
     h.handlers.join({ peerId: 'leader', roles: ['admin'] });
@@ -164,6 +168,39 @@ test('guest applies only leader state without blocking transport on voice loadin
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(applied, [['transport', 'start'], ['voices', 'piano']]);
     await h.get('band-leave').dispatch('click');
+  } finally { h.restore(); }
+});
+
+test('guest requests a missing style from transport state and retries after receiving it', async () => {
+  const style = { path: 'Root', name: 'Example.kst', assetPath: 'USER_STYLE/Root/Example.kst' };
+  let available = false, applied = 0;
+  const h = setup('#band=room~leader', {
+    applyLeaderState: async (kind, value) => {
+      if (kind !== 'transport') return;
+      if (!available) throw Object.assign(new Error('Missing style'), { missing: missingStyleAssetPaths(value.style) });
+      applied++;
+    },
+    storeBandAsset: async (path, data) => {
+      assert.equal(path, style.assetPath);
+      assert.deepEqual(data, new Uint8Array([1, 2]));
+      available = true;
+    }
+  });
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const from = { peerId: 'leader', roles: ['admin'] };
+    h.handlers.join(from);
+    await h.handlers['band-control']({ type: 'state', kind: 'transport', value: { style } }, from);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(h.sent.find(m => m.data.type === 'need').data.paths, [style.assetPath]);
+    const metadata = { id: '1', root: style.assetPath, path: style.assetPath };
+    assert.equal(h.handlers['band-file-receive']({ peerId: 'leader', metadata, byteLength: 2 }), true);
+    await h.handlers['band-file'](new Uint8Array([1, 2]), { peerId: 'leader', metadata });
+    await h.handlers['band-control']({ type: 'assets-done', unavailable: [] }, from);
+    assert.ok(h.sent.some(m => m.data.type === 'ready'));
+    await h.handlers['band-control']({ type: 'state', kind: 'transport', value: { style } }, from);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(applied, 1);
   } finally { h.restore(); }
 });
 
