@@ -212,7 +212,7 @@ async function ensureBandAssets() {
   try { await bandAssetsPromise; } finally { bandAssetsPromise = null; }
 }
 band = initBandSession({
-  guitar: { ...guitar, getAudio }, midi, registrations: rigBridge.regs, syncRig: rigBridge.syncMode, logger,
+  guitar: { ...guitar, getAudio }, midi, registrations: rigBridge.regs, syncRig: rigBridge.syncMode, logger, getAudioMaster: () => ensureMixer().master,
   onLeaderLeave: () => { if (arranger.getState().isPlaying) arranger.stopImmediate(); },
   setBandMode: active => {
     syncedPlayback = null;
@@ -259,7 +259,7 @@ band = initBandSession({
       position: arranger.getPlaybackPosition(), playbackId: arranger.getPlaybackId()
     };
   },
-  applyLeaderState: async (kind, state, receivedAt, isCurrent) => {
+  applyLeaderState: async (kind, state, receivedAt, isCurrent, oneWayLatency = 0) => {
     if (!state || typeof state !== 'object') throw new Error('Invalid leader state.');
     if (kind === 'mixer') {
       applyBandMixerState(state, mixerState, mixerUpdaters);
@@ -328,7 +328,7 @@ band = initBandSession({
     document.getElementById('style-tempo').textContent = `${bpm} BPM`;
     rigBridge.syncTempo(bpm);
     if (!state.playing || !arranger.getState().isPlaying || syncedPlayback !== state.playbackId || styleChanged || keyChanged || tempoChanged) {
-      const elapsed = state.position + Math.max(0, (Date.now() - receivedAt) / 1000);
+      const elapsed = state.position + oneWayLatency + Math.max(0, (Date.now() - receivedAt) / 1000);
       arranger.syncPlayback(state.playing, elapsed);
     }
     syncedPlayback = state.playing ? state.playbackId : null;

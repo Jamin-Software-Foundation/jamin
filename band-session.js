@@ -1,4 +1,5 @@
 import { joinRoom, roles } from './trystero-nostr.min.js';
+import { createBandAudio } from './band-audio.js';
 
 const APP_ID = 'jamin-software-foundation/jamin-band-v1';
 const ROLE_NAMES = { guitar: 'Guitar', midi: 'MIDI keyboard' };
@@ -37,12 +38,12 @@ function requestNotificationPermission() {
   if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
 }
 
-export function initBandSession({ guitar, midi, registrations, logger, syncRig = () => {}, setBandMode = () => {}, onLeaderLeave = () => {}, getLeaderState = () => null, applyLeaderState = async () => {}, listBandAssets = async () => [], getBandAssetPaths = async () => [], findMissingAssets = async () => [], storeBandAsset = async () => {}, onAssetsReceived = async () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
+export function initBandSession({ guitar, midi, registrations, logger, getAudioMaster = () => guitar.getAudio().destination, syncRig = () => {}, setBandMode = () => {}, onLeaderLeave = () => {}, getLeaderState = () => null, applyLeaderState = async () => {}, listBandAssets = async () => [], getBandAssetPaths = async () => [], findMissingAssets = async () => [], storeBandAsset = async () => {}, onAssetsReceived = async () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
   const $ = id => document.getElementById(id);
   const button = $('btn-band'), roleSelect = $('band-role'), status = $('band-status');
-  const messages = $('band-messages'), micButton = $('band-mic');
+  const messages = $('band-messages'), micButton = $('band-mic'), inputButton = $('band-input-enable');
   let room = null, self = null, leader = false, leaderPeer = null, assignments = {};
-  let action, performanceAction, chatAction, fileAction, stream = null;
+  let action, performanceAction, chatAction, fileAction, voiceStream = null;
   let requestedAssets = new Set(), servingPeers = new Map(), lastRegistration = null, receivedAssets = 0;
   let assetWrites = Promise.resolve(), assetFinishes = Promise.resolve(), assetSequence = 0, inventoryRevisions = {};
   const assetAcks = new Map();
@@ -50,10 +51,15 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
   let ready = false;
   let latestGuitar = [];
   const heldMidi = new Map();
-  const audioElements = new Map();
+  const voiceElements = new Map();
   let stateQueues = {}, stateRevisions = {};
 
   function report(message) { status.textContent = message; logger(message); }
+  const bandAudio = createBandAudio({
+    getAudio: guitar.getAudio, getMaster: getAudioMaster, report,
+    onInputStopped: () => { inputButton.textContent = 'Enable external input'; },
+    container: $('band-audio'), localContainer: $('band-local-audio'), deviceSelect: $('band-input')
+  });
   function send(channel, data, options) {
     channel.send(data, options).catch(error => report(`Band send failed: ${error.message}`));
   }
@@ -71,6 +77,9 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
     $('band-message').disabled = !active;
     $('band-chat').querySelector('button').disabled = !active;
     micButton.disabled = !active;
+    inputButton.disabled = !active;
+    $('band-local-audio').hidden = !active;
+    $('band-input').disabled = !active;
     $('band-sound').disabled = !active;
     roleSelect.disabled = !active || !ready;
     const mine = self ? assignments[self.peerId] || '' : '';
@@ -202,9 +211,10 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
     syncRig();
     guitar.strummer.stop();
     guitar.strummer.gamepad.reset();
-    if (stream) { stream.getTracks().forEach(track => track.stop()); stream = null; }
-    for (const audio of audioElements.values()) audio.remove();
-    audioElements.clear();
+    bandAudio.leave();
+    if (voiceStream) { voiceStream.getTracks().forEach(track => track.stop()); voiceStream = null; }
+    for (const audio of voiceElements.values()) audio.remove();
+    voiceElements.clear();
     requestedAssets = new Set(); servingPeers = new Map(); lastRegistration = null; receivedAssets = 0;
     assetWrites = Promise.resolve(); assetFinishes = Promise.resolve(); inventoryRevisions = {};
     for (const ack of assetAcks.values()) ack.reject(new Error('Band session ended.'));
@@ -213,7 +223,8 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
     latestGuitar = []; heldMidi.clear();
     button.textContent = 'Join room';
     button.disabled = false;
-    micButton.textContent = 'Enable microphone';
+    micButton.textContent = 'Enable voice microphone';
+    inputButton.textContent = 'Enable external input';
     render();
     const url = new URL(location.href);
     const hash = new URLSearchParams(url.hash.slice(1));
@@ -236,6 +247,7 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
     try {
       const joined = joinRoomFn({ appId: APP_ID, identity: 'none', use: [rolePlugin(isLeader ? { selfAsAdmin: true } : {})] }, roomId);
       room = joined;
+      bandAudio.join(joined);
       leader = isLeader;
       ready = isLeader;
       setBandMode(true);
@@ -310,7 +322,9 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
               if (room !== joined || leaderPeer !== context.peerId) return;
               const isCurrent = () => room === joined && leaderPeer === context.peerId && session === token && stateRevisions[data.kind] === revision;
               if (!isCurrent()) return;
-              await applyLeaderState(data.kind, data.value, receivedAt, isCurrent);
+              if (data.kind === 'transport') await bandAudio.waitForLatency(context.peerId);
+              if (!isCurrent()) return;
+              await applyLeaderState(data.kind, data.value, receivedAt, isCurrent, bandAudio.oneWayLatency(context.peerId));
             }).catch(error => { requestAssets(error.missing); report(`Band ${data.kind} sync failed: ${error.message}`); });
           }
           if ((data.type === 'assignments' || data.type === 'snapshot') && data.assignments && typeof data.assignments === 'object') {
@@ -368,7 +382,8 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
           render();
         }
         if (!leader && ready) send(action, { type: 'ready' }, { target: peerId });
-        if (stream) joined.addStream(stream, { target: peerId }).catch(error => report(`Microphone sharing failed: ${error.message}`));
+        bandAudio.addPeer(peerId);
+        if (voiceStream) joined.addStream(voiceStream, { target: peerId }).catch(error => report(`Voice sharing failed: ${error.message}`));
         line(`Member ${peerId.slice(0, 6)} joined.`);
       });
       joined.onPeerLeave(({ peerId }) => {
@@ -378,8 +393,9 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
             ack.reject(new Error('Band member disconnected.'));
           }
         }
-        audioElements.get(peerId)?.remove();
-        audioElements.delete(peerId);
+        bandAudio.removePeer(peerId);
+        voiceElements.get(peerId)?.remove();
+        voiceElements.delete(peerId);
         if (assignments[peerId] === 'guitar') { guitar.strummer.stop(); guitar.strummer.gamepad.reset(); }
         if (assignments[peerId] === 'midi') midi.clearActiveNotes();
         if (leader) { delete assignments[peerId]; render(); send(action, { type: 'assignments', assignments }); }
@@ -391,13 +407,13 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
         line(`Member ${peerId.slice(0, 6)} left.`);
       });
       joined.onPeerStream((remote, { peerId }) => {
-        audioElements.get(peerId)?.remove();
+        voiceElements.get(peerId)?.remove();
         const audio = document.createElement('audio');
         audio.autoplay = true; audio.controls = true; audio.srcObject = remote;
         audio.setAttribute('aria-label', `Voice from member ${peerId.slice(0, 6)}`);
-        $('band-audio').appendChild(audio);
-        audioElements.set(peerId, audio);
-        audio.play().catch(() => report('Press play on the member audio control to hear voice chat.'));
+        $('band-voice').appendChild(audio);
+        voiceElements.set(peerId, audio);
+        audio.play().catch(() => report('Press play on the member voice control to hear voice chat.'));
       });
       self = await joined.getSelf();
       if (token !== session) return;
@@ -440,7 +456,7 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
   $('band-sound').addEventListener('click', async () => {
     try {
       await guitar.getAudio().resume();
-      for (const audio of audioElements.values()) await audio.play();
+      for (const audio of voiceElements.values()) await audio.play();
       report('Band sound enabled.');
     } catch (error) { report(`Could not enable band sound: ${error.message}`); }
   });
@@ -453,11 +469,11 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
   });
   micButton.addEventListener('click', async () => {
     if (!room) return;
-    if (stream) {
-      const old = stream; stream = null;
+    if (voiceStream) {
+      const old = voiceStream; voiceStream = null;
       old.getTracks().forEach(track => track.stop());
-      try { await room.removeStream(old); } catch (error) { report(`Microphone removal failed: ${error.message}`); }
-      micButton.textContent = 'Enable microphone';
+      try { await room.removeStream(old); } catch (error) { report(`Voice microphone removal failed: ${error.message}`); }
+      micButton.textContent = 'Enable voice microphone';
       return;
     }
     micButton.disabled = true;
@@ -468,12 +484,45 @@ export function initBandSession({ guitar, midi, registrations, logger, syncRig =
       if (room !== joined) { captured.getTracks().forEach(track => track.stop()); return; }
       await joined.addStream(captured);
       if (room !== joined) { captured.getTracks().forEach(track => track.stop()); return; }
-      stream = captured;
-      micButton.textContent = 'Disable microphone';
+      voiceStream = captured;
+      captured.getAudioTracks().forEach(track => track.addEventListener('ended', () => {
+        if (voiceStream === captured) {
+          voiceStream = null;
+          micButton.textContent = 'Enable voice microphone';
+          report('Voice microphone disconnected.');
+        }
+      }));
+      micButton.textContent = 'Disable voice microphone';
     } catch (error) {
       captured?.getTracks().forEach(track => track.stop());
-      report(`Microphone failed: ${error.message}`);
+      report(`Voice microphone failed: ${error.message}`);
     } finally { micButton.disabled = !room; }
+  });
+  inputButton.addEventListener('click', async () => {
+    if (!room) return;
+    if (bandAudio.inputActive()) {
+      bandAudio.stopInput();
+      inputButton.textContent = 'Enable external input';
+      return;
+    }
+    inputButton.disabled = true;
+    $('band-input').disabled = true;
+    try {
+      if (await bandAudio.startInput()) inputButton.textContent = 'Disable external input';
+    } catch (error) {
+      report(`Audio input failed: ${error.message}`);
+    } finally { inputButton.disabled = $('band-input').disabled = !room; }
+  });
+  $('band-input').addEventListener('change', async () => {
+    if (!bandAudio.inputActive()) return;
+    inputButton.disabled = true;
+    $('band-input').disabled = true;
+    try {
+      if (await bandAudio.startInput()) inputButton.textContent = 'Disable external input';
+    } catch (error) {
+      inputButton.textContent = 'Enable external input';
+      report(`Audio input failed: ${error.message}`);
+    } finally { inputButton.disabled = $('band-input').disabled = !room; }
   });
   if (typeof navigator !== 'undefined') navigator.serviceWorker?.addEventListener?.('message', event => {
     if (event.data?.source === 'jamin-notification' && room) window.showBrowser('band');

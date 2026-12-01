@@ -212,7 +212,12 @@ snapshot to a joining member. The snapshot references assets by local path:
 each browser loads and renders its own SoundFonts, style loops, and impulse
 responses. Live leader state covers voices, transport, mixer, and rig settings;
 the role owner sends controller events to peers, which are rendered locally.
-Chat and optional microphone audio use separate room channels/streams.
+Chat uses a room action and optional voice uses a WebRTC media stream. External
+input is captured with an AudioWorklet and sent as mono PCM over negotiated,
+unordered, unreliable data channels on direct Trystero peer connections. A
+local monitor gain connects to the master mixer, while up to three remote
+input gains have independent local controls. Round-trip pings estimate one-way
+network delay for leader transport synchronization.
 
 ```mermaid
 sequenceDiagram
@@ -243,9 +248,10 @@ sequenceDiagram
     MemberApp->>Renderer: Render locally using local assets
 ```
 
-The room does not transfer styles, SoundFonts, registrations' asset contents,
-or cabinet impulse responses. Missing local assets are reported; network and
-independent audio clocks mean synchronized playback phase is approximate.
+Missing style, SoundFont and cabinet assets may be transferred from the leader.
+Network jitter, asymmetric paths, audio device latency and independent audio
+clocks mean synchronized playback phase is approximate; input monitoring does
+not eliminate the delay heard by a musician.
 
 ### Import and persistence
 

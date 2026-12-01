@@ -79,3 +79,6 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 #band-chat, .band-controls { display: flex; align-items: center; gap: 5px; }
 #band-chat input { flex: 1; min-width: 0; }
 #band-members { overflow-wrap: anywhere; }
+.band-audio-track { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+.band-audio-track input { width: 100px; }
+#band-local-audio:not([hidden]) { display: flex; flex: 1; min-width: 0; }

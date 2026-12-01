@@ -14,6 +14,7 @@ function setup(hash = '', sync = {}) {
     addEventListener(type, fn) { this.handlers[type] = fn; }
     dispatch(type, event = {}) { return this.handlers[type]?.({ preventDefault() {}, ...event }); }
     appendChild(child) { this.children.push(child); }
+    append(...children) { this.children.push(...children); }
     querySelector() { return this.submit ||= new Element('submit'); }
     setAttribute() {}
     remove() {}
@@ -46,14 +47,60 @@ function setup(hash = '', sync = {}) {
   const received = [], releases = [];
   const guitar = {
     setEnabled: value => releases.push(['guitar', value]),
-    getAudio: () => ({ resume: async () => {} }),
+    getAudio: () => ({ resume: async () => {}, createGain: () => ({ gain: {}, connect() {}, disconnect() {} }) }),
     strummer: { stop: () => releases.push(['stop']), gamepad: { reset() {}, update: pad => received.push(pad) }, setAudioContext() {} }
   };
   const midi = { disconnectMidi() {}, clearActiveNotes: () => releases.push(['midi']), routeMidi: (...args) => received.push(args) };
   const registrations = { isRecalling: () => false, getLastRecalled: () => ({ version: 1 }), applyRegistration: async reg => received.push(reg) };
   const band = initBandSession({ guitar, midi, registrations, logger() {}, joinRoomFn: () => fakeRoom, rolePlugin: () => ({}), ...sync });
-  return { get, handlers, sent, band, received, releases, restore: () => Object.assign(globalThis, old) };
+  return { get, handlers, sent, band, fakeRoom, received, releases, restore: () => Object.assign(globalThis, old) };
 }
+
+test('voice microphone remains a separate optional WebRTC stream', async () => {
+  const h = setup(), original = globalThis.navigator;
+  const track = { stopped: false, stop() { this.stopped = true; }, addEventListener() {} };
+  const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
+  const added = [], removed = [];
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
+    mediaDevices: { getUserMedia: async () => stream }
+  } });
+  h.fakeRoom.addStream = async (...args) => added.push(args);
+  h.fakeRoom.removeStream = async value => removed.push(value);
+  try {
+    await h.get('btn-band').dispatch('click');
+    assert.equal(added.length, 0);
+    await h.get('band-mic').dispatch('click');
+    assert.equal(added[0][0], stream);
+    h.handlers.join({ peerId: 'other', roles: [] });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(added[1], [stream, { target: 'other' }]);
+    await h.get('band-mic').dispatch('click');
+    assert.deepEqual(removed, [stream]);
+    assert.equal(track.stopped, true);
+    await h.get('band-leave').dispatch('click');
+  } finally {
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: original });
+    h.restore();
+  }
+});
+
+test('transport state waits briefly for the leader latency measurement', async () => {
+  const applied = [];
+  const h = setup('#band=room~leader', { applyLeaderState: async (...args) => applied.push(args) });
+  h.fakeRoom.getPeers = () => ({ leader: { connection: {
+    createDataChannel: () => ({ close() {}, bufferedAmount: 0 })
+  } } });
+  h.fakeRoom.ping = async () => 80;
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const leader = { peerId: 'leader', roles: ['admin'] };
+    h.handlers.join(leader);
+    await h.handlers['band-control']({ type: 'state', kind: 'transport', value: {} }, leader);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(applied[0][4], 0.04);
+    await h.get('band-leave').dispatch('click');
+  } finally { h.restore(); }
+});
 
 test('leader arbitrates exclusive roles, routes only assigned performers, and releases on disconnect', async () => {
   const h = setup();

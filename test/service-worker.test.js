@@ -41,20 +41,22 @@ function harness({ failPath } = {}) {
         }
         return new Response('asset', { status: url.includes(failPath || '\0') ? 404 : 200 });
     };
-    vm.runInNewContext(source, { self, caches, fetch, URL, encodeURIComponent });
+    const cacheName = vm.runInNewContext(`${source}\nCACHE_NAME;`, { self, caches, fetch, URL, encodeURIComponent });
     const run = async type => {
         let result;
         listeners[type]({ waitUntil: promise => { result = promise; } });
         return result;
     };
-    return { listeners, stores, messages, requests, caches, run };
+    return { listeners, stores, messages, requests, caches, run, cacheName };
 }
 
 test('precache includes every deployed manifest asset and serves it offline under a subpath', async () => {
     const h = harness();
     await h.run('install');
-    const cached = h.stores.get('jamin-offline-v1');
+    const cached = h.stores.get(h.cacheName);
     assert.ok(cached);
+    assert.ok(cached.has(scope + 'band-audio.js'));
+    assert.ok(cached.has(scope + 'band-audio-worklet.js'));
     for (const url of cached.keys()) {
         const path = decodeURIComponent(new URL(url).pathname.slice('/jamin/'.length)) || 'index.html';
         await access(resolve(fileURLToPath(new URL('..', import.meta.url)), path));
@@ -81,7 +83,7 @@ test('precache includes every deployed manifest asset and serves it offline unde
 test('failed downloads discard the incomplete cache and report the failing file', async () => {
     const h = harness({ failPath: 'index.css' });
     await assert.rejects(h.run('install'), /index.css: HTTP 404/);
-    assert.equal(h.stores.has('jamin-offline-v1'), false);
+    assert.equal(h.stores.has(h.cacheName), false);
     assert.match(h.messages.at(-1).message, /index.css: HTTP 404/);
 });
 
@@ -89,7 +91,7 @@ test('activation removes only previous Jamin caches', async () => {
     const h = harness();
     await h.caches.open('jamin-offline-v0');
     await h.caches.open('another-app');
-    await h.caches.open('jamin-offline-v1');
+    await h.caches.open(h.cacheName);
     await h.run('activate');
-    assert.deepEqual([...h.stores.keys()], ['another-app', 'jamin-offline-v1']);
+    assert.deepEqual([...h.stores.keys()], ['another-app', h.cacheName]);
 });

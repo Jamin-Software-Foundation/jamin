@@ -230,17 +230,35 @@ pad is disabled until leaving the session. The leader's voice choices, style
 selection and start/stop state are shared with members, including late joiners.
 Each member renders styles locally and sees a running beat counter. Style
 transport is controlled by the leader, including controller shortcuts.
-Playback phase is approximate and can differ with network and loading delays.
+Members estimate one-way network delay from round-trip measurements when
+starting or resynchronizing local loops with the leader. Playback phase remains
+approximate: asymmetric connections, jitter, device latency and clock drift
+are not eliminated.
 The leader's voice settings, synth effects, guitar pedalboard and cabinet, and
 all mixer levels and mutes are also shared live.
 
-Use **Enable sound** if the browser blocks audio playback. **Enable microphone**
-explicitly requests microphone access and shares voice audio; disable it or
-leave to stop capture. Chat messages and voice are sent peer-to-peer. Treat
-invitation links as private: anyone with the link can attempt to join.
+Use **Enable sound** if the browser blocks audio playback. **Enable voice
+microphone** shares voice over a separate WebRTC media stream. To share an
+instrument or other external input, select an audio input and choose **Enable
+external input**. Each member can control the volume and mute of up to three
+remote input tracks in the band panel; the local input monitor is in the
+mixer and starts muted to prevent feedback. These controls affect only local
+monitoring, not what is sent to others. Disable either input or leave to stop
+its capture. Browsers may show only the default device until input permission
+is granted; the device list refreshes after enabling input.
+
+External input is downmixed to mono and sent as uncompressed floating-point PCM
+over unordered, unreliable WebRTC data channels on direct Trystero peer
+connections. Packets may be dropped rather than delayed; use a fast, stable
+network and headphones. The displayed latency is round-trip network time, not
+total microphone-to-speaker latency. Musicians must compensate for the
+remaining audio and network delay themselves. Chat, voice, and external audio
+are peer-to-peer. Treat invitation links as private: anyone with the link can
+attempt to join.
 
 Band mode requires HTTPS or localhost, Internet access to Nostr signaling
-relays, and browsers able to establish WebRTC connections. Firewall/NAT
+relays, AudioWorklet for external inputs, and browsers able to establish direct
+WebRTC connections. Firewall/NAT
 restrictions may prevent connections. Controller events are rendered locally
 on each device; network latency, audio hardware latency, and independent
 arranger clocks can affect timing, so simultaneous playback is not guaranteed.

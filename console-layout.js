@@ -36,8 +36,10 @@
                     <label for="band-role">Your role</label>
                     <select id="band-role" disabled><option value="">Listening</option><option value="guitar">Guitar controller</option><option value="midi">MIDI keyboard</option></select>
                     <p id="band-members"></p>
-                    <div class="band-controls"><button id="band-sound" disabled>Enable sound</button><button id="band-mic" disabled>Enable microphone</button><button id="band-leave" disabled>Leave band</button></div>
+                    <div class="band-controls"><button id="band-sound" disabled>Enable sound</button><button id="band-mic" disabled>Enable voice microphone</button><button id="band-input-enable" disabled>Enable external input</button><button id="band-leave" disabled>Leave band</button></div>
+                    <label for="band-input">Audio input device</label><select id="band-input" disabled><option value="">Default audio input</option></select>
                     <div id="band-audio"></div>
+                    <div id="band-voice"></div>
                     <div id="band-messages" role="log" aria-live="polite"></div>
                     <form id="band-chat"><label for="band-message">Message</label><input id="band-message" maxlength="500" autocomplete="off" disabled><button disabled>Send</button></form>
                 </div>
@@ -45,7 +47,7 @@
 			</section>
             <section class="panel-body side-right voice-settings"><div class="voice-tools"><button id="select-voice1" class="selected">Voice 1</button><button id="select-voice2">Voice 2</button></div>
                 <div id="voice-controls"></div><div id="effect-controls"></div></section>
-            <section class="mixer" id="console-mixer"><span class="mixer-title">MIXER</span></section>
+            <section class="mixer" id="console-mixer"><span class="mixer-title">MIXER</span><div id="band-local-audio" hidden></div></section>
         </div>
         <nav class="toolbar" aria-label="Style performance controls" id="performance"></nav>
         <details style="display:none"><summary>Keyboard and diagnostics</summary><div id="diagnostics"></div></details>`;
