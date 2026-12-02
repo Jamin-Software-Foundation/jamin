@@ -24,8 +24,20 @@ flowchart TD
     App --> Rig["rig-bridge.js<br/>guitar rig, IRs, registrations"]
     App --> Neo["neouke-ble.js<br/>optional Bluetooth controller"]
     App --> SeqBrowser["strumseq-browser.js<br/>pattern selection"]
-    App --> Band["band-session.js<br/>roles, peer state, chat and voice"]
+    App --> Band["band-session.js<br/>room lifecycle &amp; public API"]
     App --> BandMixer["band-mixer.js<br/>shared mixer state"]
+    Band --> BandUI["band-ui.js<br/>chat, invites, voice mic/speakers"]
+    Band --> BandProto["band-protocol.js<br/>control &amp; snapshot handler"]
+    Band --> BandPerf["band-performance.js<br/>MIDI/guitar &amp; state sync"]
+    Band --> BandAssets["band-asset-sync.js<br/>chunked IndexedDB transfers"]
+    Band --> BandAudio["band-audio-io.js<br/>PCM framing &amp; RTT clock"]
+    BandAudio --> BandCap["band-audio-capture.js<br/>mediaDevices + AudioWorklet"]
+    BandAudio --> BandRem["band-audio-remotes.js<br/>3 remote slots + jitter playback"]
+    Band --> Trystero["trystero-nostr.min.js<br/>peer connection and signaling"]
+    BandCap -->|"Ext In track"| Mixer
+    BandRem -->|"Remote 1–3 tracks"| Mixer
+    BandAudio -. "one-way RTT/2 offset" .-> Arranger
+
 
     KST --> Assets
     SeqBrowser --> Assets
@@ -82,10 +94,13 @@ vendored synthesizer.
 | `crkd-*.js`, `dual-guitar-voice.js`, `guitar-voicing.js`, `strum-clock-runner.js`, `strumseq-*.js` | Gamepad mapping, guitar voicing, dual-voice performance, and sequenced strumming |
 | `midi-keyboard.js`, `neouke-ble.js` | MIDI, on-screen keyboard, and optional Bluetooth controller input |
 | `rig-bridge.js`, `guitar-rig-ui.js`, `xg-effects.js`, `ir-cabinet.js`, `registrations.js` | Guitar processing, impulse responses, and saved performance state |
-| `band-session.js`, `trystero-nostr.min.js` | Peer room, single-owner instrument roles, leader state, controller events, chat, and optional voice |
+| `band-session.js`, `band-ui.js`, `band-protocol.js`, `band-performance.js`, `trystero-nostr.min.js` | Peer room lifecycle, single-owner instrument roles, leader state, controller events, chat, and WebRTC voice |
+| `band-asset-sync.js`, `band-assets.js` | Missing asset discovery and chunked peer-to-peer transfers into IndexedDB |
+| `band-audio-io.js`, `band-audio-capture.js`, `band-audio-remotes.js` | External instrument capture via `AudioWorklet`, unordered/unreliable PCM data channels, 3 remote stream mixers, and RTT latency compensation |
 | `offline.js`, `service-worker.js`, `web-manifest.json` | Installable web app metadata and offline caching |
 | `test/` | Node regression tests for assets, audio routing, arranger, band session/mixer, gamepad, and offline caching |
 | `generate-manifest.html`, `sf2-splitter.html`, `convert-wav-to-flac.ps1` | Asset preparation utilities; not loaded by the application |
+
 
 ## Core workflows
 
@@ -204,15 +219,56 @@ route while guitar mode is active; Voice 2 and arranger loops use their own
 mixer channels. Mixer state is shared with the hardware mute and registration
 controls.
 
+
 ### Band session and synchronized playback
 
-Band mode uses Trystero for peer-to-peer room communication. The leader assigns
-the guitar and MIDI roles (one owner per role), then sends a registration
-snapshot to a joining member. The snapshot references assets by local path:
-each browser loads and renders its own SoundFonts, style loops, and impulse
-responses. Live leader state covers voices, transport, mixer, and rig settings;
-the role owner sends controller events to peers, which are rendered locally.
-Chat and optional microphone audio use separate room channels/streams.
+```mermaid
+flowchart TB
+    subgraph Local["Local Browser"]
+        Index["index.js"] --> Session["band-session.js<br/>room lifecycle &amp; public API"]
+        Session --> UI["band-ui.js<br/>chat, invites, voice mic/speakers"]
+        Session --> Protocol["band-protocol.js<br/>control &amp; snapshot handler"]
+        Session --> Perf["band-performance.js<br/>MIDI/guitar &amp; state sync"]
+        Session --> AssetSync["band-asset-sync.js<br/>chunked IndexedDB transfers"]
+        Session --> AudioIO["band-audio-io.js<br/>PCM framing &amp; RTT clock"]
+
+        AudioIO --> Capture["band-audio-capture.js<br/>mediaDevices + AudioWorklet"]
+        AudioIO --> Remotes["band-audio-remotes.js<br/>3 remote slots + jitter playback"]
+
+        ExtMic["External Instrument<br/>(Audio Interface)"] --> Capture
+        Capture -->|"Ext In Gain"| Mixer["Web Audio Master Mixer"]
+        Remotes -->|"Remote 1–3 Gains"| Mixer
+        Arranger["arranger-player.js"] --> Mixer
+        AudioIO -. "one-way RTT/2 offset" .-> Arranger
+    end
+
+    subgraph Network["Trystero / WebRTC Peers"]
+        CtrlCh["band-control / play / chat / file<br/>(reliable data channels)"]
+        VoiceCh["WebRTC MediaStream<br/>(voice chat)"]
+        PcmCh["band-pcm<br/>(unordered, unreliable data channel)"]
+    end
+
+    Protocol <--> CtrlCh
+    Perf <--> CtrlCh
+    AssetSync <--> CtrlCh
+    UI <--> VoiceCh
+    AudioIO <--> PcmCh
+```
+
+Band mode uses Trystero for peer-to-peer room communication. `band-session.js`
+coordinates five focused modules: `band-ui.js` (chat, invites, and WebRTC voice
+streams), `band-protocol.js` (room snapshots and role assignments),
+`band-performance.js` (controller events and leader state), `band-asset-sync.js`
+(on-demand transfers of missing SoundFonts, style loops, and IRs into
+IndexedDB), and `band-audio-io.js` (low-latency external instrument audio).
+
+Each member can select a local audio input device via `band-audio-capture.js`,
+which mounts a local **Ext In** mixer channel and streams raw mono PCM frames
+over an unordered, unreliable WebRTC data channel (`band-pcm`). `band-audio-remotes.js`
+renders up to three remote instrument mixer slots with volume, mute, and RTT
+latency readouts, while `band-audio-io.js` feeds one-way network latency (`RTT / 2`)
+into `arranger-player.js` to align local style loop playback with incoming audio.
+
 
 ```mermaid
 sequenceDiagram
@@ -221,8 +277,8 @@ sequenceDiagram
     participant LeaderApp as Leader browser
     participant Room as Trystero peer room
     participant MemberApp as Member browser
-    participant LocalAssets as Member-local assets
-    participant Renderer as Member audio engine
+    participant LocalAssets as Member IndexedDB & assets
+    participant Renderer as Member audio & arranger
 
     Leader->>LeaderApp: Create room and share invitation link
     Member->>MemberApp: Open invitation link
@@ -230,21 +286,35 @@ sequenceDiagram
     Room-->>LeaderApp: Member connected
     LeaderApp->>Room: Registration snapshot and role assignments
     Room-->>MemberApp: Snapshot and assignments
-    MemberApp->>LocalAssets: Resolve style, voices, rig assets
-    LocalAssets-->>MemberApp: Load matching local assets
+
+    MemberApp->>LocalAssets: Check style, voices, and IR assets
+    opt Missing local assets
+        MemberApp->>Room: Request missing asset paths (band-control)
+        LeaderApp->>Room: Stream chunked files (band-file)
+        Room-->>MemberApp: Store in IndexedDB & load assets
+    end
+
     MemberApp->>Room: Ready
     Room-->>LeaderApp: Ready
     LeaderApp->>Room: Leader voices, transport, mixer, and rig state
     Room-->>MemberApp: Shared state
-    Member->>Room: Assigned guitar or MIDI controller events
-    Room-->>LeaderApp: Controller events
-    Room-->>MemberApp: Controller events from other peers
-    LeaderApp->>Renderer: Render locally using local assets
-    MemberApp->>Renderer: Render locally using local assets
+
+    par Low-latency audio & RTT sync
+        LeaderApp->>Room: Uncompressed mono PCM + RTT pings (band-pcm)
+        Room-->>MemberApp: Jitter-buffered playback & RTT/2 latency
+        MemberApp->>Renderer: Sync loop playback phase with RTT/2 offset
+    and Controller events & voice
+        Member->>Room: Assigned guitar or MIDI controller events (band-play)
+        Room-->>LeaderApp: Controller events
+        Room-->>MemberApp: Controller events from other peers
+        LeaderApp->>Renderer: Render locally using local assets
+        MemberApp->>Renderer: Render locally using local assets
+    end
+
 ```
 
-The room does not transfer styles, SoundFonts, registrations' asset contents,
-or cabinet impulse responses. Missing local assets are reported; network and
+The room does transfer styles, SoundFonts, registrations' asset contents,
+and cabinet impulse responses. Missing local assets are reported; network and
 independent audio clocks mean synchronized playback phase is approximate.
 
 ### Import and persistence

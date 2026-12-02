@@ -79,3 +79,68 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 #band-chat, .band-controls { display: flex; align-items: center; gap: 5px; }
 #band-chat input { flex: 1; min-width: 0; }
 #band-members { overflow-wrap: anywhere; }
+.band-remote-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 6px 0; }
+.band-remote-slot { background: #d7e4e2; border: 1px solid #92a7a6; border-radius: 4px; padding: 6px; text-align: center; }
+.band-remote-slot.inactive { opacity: 0.55; }
+.band-remote-slot label, .band-remote-slot output { display: block; font-size: 11px; font-weight: bold; }
+.band-remote-slot small { display: block; font-size: 10px; color: #37504e; margin-bottom: 4px; }
+.band-remote-slot input[type="range"] { width: 100%; margin: 4px 0; }
+.band-remote-slot button { width: 100%; min-height: 26px; font-size: 10px; }
+
+/* Anchor mixer and performance toolbar to the bottom of the viewport */
+html, body {
+  height: 100%;
+  overflow: hidden;
+}
+
+.console {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 16px);
+  min-height: 0;
+}
+
+.console-grid {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.side-left,
+.side-right {
+  align-self: stretch;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.browser-area {
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.browser-area .style-list,
+.browser-area .patch-list {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.mixer {
+  grid-column: 2 / 5;
+  grid-row: 3;
+}
+
+.toolbar {
+  flex-shrink: 0;
+}
+
+@media (max-width: 800px) {
+  body {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+}
+

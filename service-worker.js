@@ -12,7 +12,9 @@ const SHELL = [
   './icon-1024x1024.png', './icon-512x512.png', './icon-297x288.png',
   './spessasynth/fflate.js', './spessasynth/spessasynth_core.js',
   './spessasynth/spessasynth_lib.js', './spessasynth/spessasynth_processor.min.js',
-  './spessasynth/stb-vorbis.js', './vendor/encode-ogg/ogg-encode.js'
+  './spessasynth/stb-vorbis.js', './vendor/encode-ogg/ogg-encode.js', 
+  './band-audio-io.js', './band-audio-capture.js', './band-audio-remotes.js', 
+  './band-ui.js', './band-asset-sync.js', './band-performance.js', './band-protocol.js'
 ];
 
 async function notify(message) {

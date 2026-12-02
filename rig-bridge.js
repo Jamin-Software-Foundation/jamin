@@ -70,6 +70,10 @@ export function initRigBridge({
       if (noteNames.includes(reg.performance.key)) keyInput.value = reg.performance.key;
       syncKeyToVoices();
       tempoInput.value = reg.performance.tempoShift || 0;
+	  const step = Number(tempoInput.value);
+	  document.getElementById('lbl-tempo').textContent = `Tempo Shift Step: ${step > 0 ? `+${step}` : step}`;
+	  tempoInput.dispatchEvent(new Event('input'));
+
       arranger.applyState(reg.performance);
       if (reg.style) {
         if (styleGroups.size === 0 && initializeAssets) await initializeAssets();

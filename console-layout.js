@@ -33,9 +33,18 @@
 				<div id="rig-browser" hidden></div>				
                 <div id="band-browser" hidden>
                     <p id="band-status" role="status">Not in a band session.</p>
-                    <label for="band-role">Your role</label>
-                    <select id="band-role" disabled><option value="">Listening</option><option value="guitar">Guitar controller</option><option value="midi">MIDI keyboard</option></select>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
+                        <div>
+                            <label for="band-role">Your role</label>
+                            <select id="band-role" disabled><option value="">Listening</option><option value="guitar">Guitar controller</option><option value="midi">MIDI keyboard</option></select>
+                        </div>
+                        <div style="flex:1; min-width:180px;">
+                            <label for="band-ext-input">External instrument input</label>
+							<select id="band-ext-input" disabled><option value="">Select device</option></select>
+                        </div>
+                    </div>
                     <p id="band-members"></p>
+                    <div id="band-remote-streams" class="band-remote-grid"></div>
                     <div class="band-controls"><button id="band-sound" disabled>Enable sound</button><button id="band-mic" disabled>Enable microphone</button><button id="band-leave" disabled>Leave band</button></div>
                     <div id="band-audio"></div>
                     <div id="band-messages" role="log" aria-live="polite"></div>

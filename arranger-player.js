@@ -41,7 +41,7 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
     const now = getAudio().currentTime;
     const boundary = barStartTime + (Math.floor((now - barStartTime) / barDuration) + 1) * barDuration;
     const rate = getRate();
-    const fadeTime = Math.min(0.02, (boundary - now) / 2);
+    const fadeTime = Math.min(0.02, Math.max(0.005, (boundary - now) / 2));
 
     activeSources.filter(s => s.loopType === 'drums').forEach(src => {
       if (src.startTime > now) {
@@ -50,7 +50,7 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
         src.gainNode.gain.cancelScheduledValues(now);
         src.gainNode.gain.setValueAtTime(src.gainNode.gain.value, now);
         src.gainNode.gain.linearRampToValueAtTime(0, now + fadeTime);
-        src.stop(now + fadeTime);
+        src.stop(now + fadeTime + 0.005);
       }
     });
     activeSources = activeSources.filter(s => s.loopType !== 'drums' || s.startTime <= now);
@@ -58,11 +58,18 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
     const remaining = (boundary - now) * rate;
     const offset = (fillBuf.duration - remaining % fillBuf.duration) % fillBuf.duration;
     const fillNode = triggerLoopNode('drums', fillBuf, rate, now, fadeTime, offset, false);
-    fillNode.stop(boundary);
+    const fillEndFade = Math.min(0.015, Math.max(0, (boundary - now) / 2));
+    if (fillEndFade > 0) {
+      fillNode.gainNode.gain.setValueAtTime(1, boundary - fillEndFade);
+      fillNode.gainNode.gain.linearRampToValueAtTime(0, boundary);
+    }
+    fillNode.stop(boundary + 0.005);
+
     activeSources.push(fillNode);
-    activeSources.push(triggerLoopNode('drums', targetBuf, rate, boundary, 0, 0, true));
+    activeSources.push(triggerLoopNode('drums', targetBuf, rate, boundary, 0.01, 0, true));
     logger(`Playing drum ${fillKey}.`);
   }
+
 
   function startChannels(elapsed = 0, synchronize = false) {
     playbackId++;
@@ -115,7 +122,26 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
 
   function stopImmediate() {
     const wasPlaying = isPlaying;
-    activeSources.forEach(s => { try { s.stop(); } catch {} });
+    const audio = getAudio();
+    const now = audio ? audio.currentTime : 0;
+    const fadeTime = 0.3; // 300ms anti-pop fade-out
+
+    activeSources.forEach(s => {
+      try {
+        if (audio && s.gainNode) {
+          if (s.startTime > now) {
+            s.stop(now);
+          } else {
+            s.gainNode.gain.cancelScheduledValues(now);
+            s.gainNode.gain.setValueAtTime(s.gainNode.gain.value, now);
+            s.gainNode.gain.linearRampToValueAtTime(0, now + fadeTime);
+            s.stop(now + fadeTime);
+          }
+        } else {
+          s.stop();
+        }
+      } catch {}
+    });
     activeSources = [];
     endingScheduled = false;
     isPlaying = false;
@@ -133,19 +159,41 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
     if (isPlaying) {
       if (endingScheduled) return;
       endingScheduled = true;
-      const startTime = barStartTime + (Math.floor((audio.currentTime - barStartTime) / barDuration) + 1) * barDuration;
-      activeSources.forEach(s => s.stop(startTime)); activeSources = [];
+      const now = audio.currentTime;
+      const startTime = barStartTime + (Math.floor((now - barStartTime) / barDuration) + 1) * barDuration;
+      const fadeTime = Math.min(0.02, Math.max(0, (startTime - now) / 2));
+
+      activeSources.forEach(s => {
+        try {
+          if (s.startTime >= startTime) {
+            s.stop(now);
+          } else if (s.gainNode && fadeTime > 0) {
+            const rampStart = Math.max(now, startTime - fadeTime);
+            s.gainNode.gain.cancelScheduledValues(rampStart);
+            s.gainNode.gain.setValueAtTime(s.gainNode.gain.value, rampStart);
+            s.gainNode.gain.linearRampToValueAtTime(0, startTime);
+            s.stop(startTime);
+          } else {
+            s.stop(startTime);
+          }
+        } catch {}
+      });
+      activeSources = [];
+
       const endBuf = loopAudioBuffers.drums[endings[introEnding]];
       if (!endBuf) return stopImmediate();
-      const node = triggerLoopNode('drums', endBuf, getRate(), startTime, 0.05, 0, false);
-      activeSources.push(node); node.onended = () => setTimeout(stopImmediate);
+      const node = triggerLoopNode('drums', endBuf, getRate(), startTime, 0.015, 0, false);
+      activeSources.push(node);
+      node.onended = () => setTimeout(stopImmediate);
     } else {
-      audio.resume(); isPlaying = true;
+      audio.resume();
+      isPlaying = true;
       document.querySelector('#btn-play').innerHTML = 'END';
       startChannels();
       onTransport();
     }
   }
+
 
   function changeChord(type, root, bass) {
     const key = noteNames.indexOf(keyInput.value);
@@ -157,15 +205,29 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
 
     const dType = soloActive ? 'Maj' : type, dRoot = soloActive ? 0 : root, dBass = soloActive ? 0 : bass;
     const rate = getRate(), now = getAudio().currentTime, v = Math.max(0, currentVariation) % 4;
+    const fadeTime = 0.04; // 40ms equal-power-like crossfade
+
     activeSources = activeSources.map(old => {
       if (old.loopType === 'drums') return old;
       const idx = (key - parseInt(tempoInput.value, 10) + (old.loopType === 'bass' ? dBass : dRoot) + 24) % 12;
-      const k = old.loopType === 'bass' ? `${v}_B${dType === 'Min' || dType === 'Min7' ? 'MIN' : 'MAJ'}_${noteNames[idx]}` : `${v}_${dType === 'Sus2' || dType === 'Sus4' ? 'SUS' : dType.toUpperCase()}_${noteNames[idx]}`;
+      const k = old.loopType === 'bass'
+        ? `${v}_B${dType === 'Min' || dType === 'Min7' ? 'MIN' : 'MAJ'}_${noteNames[idx]}`
+        : `${v}_${dType === 'Sus2' || dType === 'Sus4' ? 'SUS' : dType.toUpperCase()}_${noteNames[idx]}`;
       const buf = loopAudioBuffers[old.loopType][k];
       if (!buf) return old;
+
+      if (old.startTime > now) {
+        try { old.stop(now); } catch {}
+        return triggerLoopNode(old.loopType, buf, rate, old.startTime, fadeTime, 0);
+      }
+
       const offset = ((now - barStartTime) * rate % buf.duration + buf.duration) % buf.duration;
-      old.gainNode.gain.linearRampToValueAtTime(0, now + 0.08); old.stop(now + 0.1);
-      return triggerLoopNode(old.loopType, buf, rate, now, 0.08, offset);
+      old.gainNode.gain.cancelScheduledValues(now);
+      old.gainNode.gain.setValueAtTime(old.gainNode.gain.value, now);
+      old.gainNode.gain.linearRampToValueAtTime(0, now + fadeTime);
+      old.stop(now + fadeTime + 0.005);
+
+      return triggerLoopNode(old.loopType, buf, rate, now, fadeTime, offset);
     });
   }
 
@@ -174,7 +236,6 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
     altVariation = varNo >= 4;
     strummer.setVariationIndex?.(varNo);
 
-    // Always update the UI Variation buttons (VAR 1-4 / VAR 1-8) even when playing solo guitar
     document.querySelectorAll('.btn-var').forEach((b, i) => b.classList.toggle('active', i === currentVariation % 4));
     const altBtn = document.getElementById('btn-arr-x');
     if (altBtn) {
@@ -193,7 +254,7 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
     const now = getAudio().currentTime;
     const boundary = barStartTime + (Math.floor((now - barStartTime) / barDuration) + 1) * barDuration;
     const rate = getRate();
-    const fadeTime = Math.min(0.02, (boundary - now) / 2);
+    const fadeTime = Math.min(0.02, Math.max(0.005, (boundary - now) / 2));
 
     activeSources.filter(s => s.loopType === 'drums').forEach(src => {
       if (src.startTime > now) {
@@ -202,9 +263,13 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
         src.gainNode.gain.cancelScheduledValues(now);
         src.gainNode.gain.setValueAtTime(src.gainNode.gain.value, now);
         src.gainNode.gain.linearRampToValueAtTime(0, now + fadeTime);
-        src.stop(now + fadeTime);
+        src.stop(now + fadeTime + 0.005);
       } else {
-        src.stop(boundary);
+        const rampStart = Math.max(now, boundary - fadeTime);
+        src.gainNode.gain.cancelScheduledValues(rampStart);
+        src.gainNode.gain.setValueAtTime(src.gainNode.gain.value, rampStart);
+        src.gainNode.gain.linearRampToValueAtTime(0, boundary);
+        src.stop(boundary + 0.005);
       }
     });
     activeSources = activeSources.filter(s => s.loopType !== 'drums' || s.startTime <= now);
@@ -213,15 +278,21 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
       const remaining = (boundary - now) * rate;
       const offset = (fillBuf.duration - remaining % fillBuf.duration) % fillBuf.duration;
       const fillNode = triggerLoopNode('drums', fillBuf, rate, now, fadeTime, offset, false);
-      fillNode.stop(boundary);
+      const fillEndFade = Math.min(0.015, Math.max(0, (boundary - now) / 2));
+      if (fillEndFade > 0) {
+        fillNode.gainNode.gain.setValueAtTime(1, boundary - fillEndFade);
+        fillNode.gainNode.gain.linearRampToValueAtTime(0, boundary);
+      }
+      fillNode.stop(boundary + 0.005);
       activeSources.push(fillNode);
     }
 
-    activeSources.push(triggerLoopNode('drums', targetBuf, rate, boundary, 0, 0, true));
+    activeSources.push(triggerLoopNode('drums', targetBuf, rate, boundary, 0.01, 0, true));
     currentDrumKey = target;
     variationRequested = true;
     changeChord(currentChordType, currentChordRoot, currentBassRoot);
   }
+
 
   return {
     setStyleData(newTempo, buffers) {

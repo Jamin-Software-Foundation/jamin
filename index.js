@@ -182,13 +182,32 @@ document.getElementById('btn-play').addEventListener('click', () => { if (canCon
 document.getElementById('btn-stop').addEventListener('click', () => { if (canControlTransport()) arranger.stopImmediate(); else logger('Only the band leader controls style playback.'); });
 document.getElementById('btn-solo').addEventListener('click', () => document.getElementById('btn-solo').classList.toggle('active', arranger.toggleSolo()));
 tempoInput.addEventListener('input', e => { 
-	const s = arranger.getState(); 
-	const bpm = Math.ceil(s.tempo * Math.pow(2, e.target.value / 12)); 
-	document.getElementById('style-tempo').textContent = `${bpm} BPM`; 
-	strummer.clock.bpm = bpm; 
-	rigBridge?.syncTempo(bpm);
-	if (s.isPlaying) arranger.restart(); 
-	else band?.publishState('transport');
+	const lblTempo = document.getElementById('lbl-tempo');
+	lblTempo.style.cursor = 'pointer';
+	lblTempo.title = 'Click to reset tempo shift to 0';
+
+	function renderTempoLabel() {
+		const step = Number(tempoInput.value);
+		lblTempo.textContent = `Tempo Shift Step: ${step > 0 ? `+${step}` : step}`;
+	}
+
+	tempoInput.addEventListener('input', e => {
+		renderTempoLabel();
+		const s = arranger.getState();
+		const bpm = Math.ceil(s.tempo * Math.pow(2, Number(e.target.value) / 12));
+		document.getElementById('style-tempo').textContent = `${bpm} BPM`;
+		strummer.clock.bpm = bpm;
+		rigBridge?.syncTempo(bpm);
+		if (s.isPlaying) arranger.restart();
+		else band?.publishState('transport');
+	});
+
+	lblTempo.addEventListener('click', () => {
+		if (Number(tempoInput.value) === 0) return;
+		tempoInput.value = '0';
+		tempoInput.dispatchEvent(new Event('input', { bubbles: true }));
+	});
+
 });
 keyInput.addEventListener('change', () => { syncKeyToVoices(); if (arranger.getState().isPlaying) arranger.restart(); else band?.publishState('transport'); });
 
@@ -212,7 +231,7 @@ async function ensureBandAssets() {
   try { await bandAssetsPromise; } finally { bandAssetsPromise = null; }
 }
 band = initBandSession({
-  guitar: { ...guitar, getAudio }, midi, registrations: rigBridge.regs, syncRig: rigBridge.syncMode, logger,
+  getAudio,  ensureMixer,  guitar: { ...guitar, getAudio }, midi, registrations: rigBridge.regs, syncRig: rigBridge.syncMode, logger,
   onLeaderLeave: () => { if (arranger.getState().isPlaying) arranger.stopImmediate(); },
   setBandMode: active => {
     syncedPlayback = null;
@@ -295,6 +314,8 @@ band = initBandSession({
     const tempoChanged = Number(tempoInput.value) !== state.tempoShift;
     keyInput.value = state.key;
     tempoInput.value = state.tempoShift;
+	renderTempoLabel();
+	
     if (keyChanged) syncKeyToVoices();
     arranger.setIntroEnding(state.introEnding);
     document.querySelectorAll('.intro-choice').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.intro) === state.introEnding)));

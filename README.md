@@ -29,14 +29,20 @@ flowchart LR
     Arranger --> Mixer["Web Audio mixer"]
     Synth --> Mixer
     Rig["guitar rig + IR cabinet"] --> Mixer
-    App --> Band["band-session.js"]
+
+    App --> Band["band-session.js<br/>band-protocol / performance / ui"]
+    Band --> BandAssets["band-asset-sync.js"]
+    Band --> BandAudio["band-audio-io.js<br/>capture &amp; remotes"]
+    BandAudio --> Mixer
     Band <-->|"state, controls, chat, voice"| Peers["other browsers"]
-    Band -. "local assets and rendering" .-> Arranger
+    BandAudio <-->|"unreliable PCM &amp; RTT pings"| Peers
+    Band -. "RTT-synced local playback" .-> Arranger
     Band -. "local assets and rendering" .-> Synth
 
     Page --> Offline["offline.js"]
     Offline --> Worker["service-worker.js"]
     Worker --> Cache["app shell + manifest assets"]
+
 ```
 
 ### From assets to playback
@@ -244,3 +250,10 @@ relays, and browsers able to establish WebRTC connections. Firewall/NAT
 restrictions may prevent connections. Controller events are rendered locally
 on each device; network latency, audio hardware latency, and independent
 arranger clocks can affect timing, so simultaneous playback is not guaranteed.
+
+### External audio instruments & latency sync
+
+Members can connect a real instrument via the **External instrument input** dropdown, streaming uncompressed mono PCM frames peer-to-peer over WebRTC data channels while adding a local **Ext In** mixer channel. The Band panel tracks up to three **Remote** instrument slots with volume, mute, and live RTT latency readouts, automatically adjusting local style loop phase to match network latency.
+
+Independent of the low-latency instrument stream, use **Enable microphone** for standard WebRTC voice chat, and note that Band mode requires HTTPS/localhost, Nostr signaling relays, and direct peer-to-peer connectivity.
+
