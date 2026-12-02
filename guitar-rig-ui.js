@@ -95,7 +95,7 @@ export function createGuitarRig(getAudio, ensureMixer, onLoadIrPath, onChange = 
   }
 
   host.querySelector('#rig-ir-file').addEventListener('change', async e => {
-    const file = e.target.files?.at(0);
+    const file = e.target.files[0];
     if (!file) return;
     try {
       ensureAudioNodes();

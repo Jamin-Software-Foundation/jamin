@@ -26,9 +26,26 @@ export function initRigBridge({
   });
 
   function extractManifestIRs(json) {
-    const dir = json.list?.['assets']?.list?.['USER_IR'] || json.list?.['USER_IR'];
-    return (dir?.children || []).filter(c => c.type === 'file').map(c => c.path);
+    const root = json?.list?.['assets']?.list?.['USER_IR']
+      || json?.list?.['USER_IR']
+      || json?.children?.find(c => c.name === 'USER_IR')
+      || json?.children?.find(c => c.name === 'assets')?.children?.find(c => c.name === 'USER_IR');
+
+    const paths = [];
+    function walk(node) {
+      if (!node) return;
+      if (node.type === 'file' && /\.(wav|flac|ogg|mp3)$/i.test(node.path || node.name || '')) {
+        paths.push(node.path);
+      } else if (Array.isArray(node.children)) {
+        for (const child of node.children) walk(child);
+      } else if (node.list && typeof node.list === 'object') {
+        for (const child of Object.values(node.list)) walk(child);
+      }
+    }
+    walk(root);
+    return paths;
   }
+
 
   async function scanManifestIRs(json) {
     const builtIn = extractManifestIRs(json);
