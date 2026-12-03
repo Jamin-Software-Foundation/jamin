@@ -11,11 +11,14 @@ async function notifyChat(sender, text) {
   } catch {}
 }
 
-export function createBandUI({ guitar, midi, syncRig, onJoinClick, onLeaveClick, onRoleChange, onSendChat }) {
+export function createBandUI({ guitar, midi, broadcaster, syncRig, onJoinClick, onLeaveClick, onRoleChange, onSendChat }) {
   const $ = id => document.getElementById(id);
   const button = $('btn-band'), roleSelect = $('band-role'), status = $('band-status'), messages = $('band-messages'), micBtn = $('band-mic');
+  const liveBtn = $('band-live'), shareLiveBtn = $('band-live-copy'), liveRow = $('band-live-row'), relayInput = $('band-relay-url');
   const audioEls = new Map();
-  let stream = null, currentRole = '', lastG = null, lastM = null;
+  let stream = null, currentRole = '', lastG = null, lastM = null, liveUrl = '';
+
+  if (relayInput && broadcaster) relayInput.value = broadcaster.getDefaultRelayUrl();
 
   const report = msg => { status.textContent = msg; };
   const line = text => { const el = document.createElement('div'); el.textContent = text; messages.appendChild(el); messages.scrollTop = messages.scrollHeight; };
@@ -49,9 +52,59 @@ export function createBandUI({ guitar, midi, syncRig, onJoinClick, onLeaveClick,
     finally { micBtn.disabled = !micBtn._room; }
   });
 
+  liveBtn?.addEventListener('click', async () => {
+    const roomId = liveBtn._roomId;
+    if (!roomId || !broadcaster) return;
+    if (broadcaster.isLive) {
+      broadcaster.stop();
+      liveUrl = '';
+      liveBtn.textContent = 'Go live';
+      shareLiveBtn.disabled = true;
+      report('Live MoQ stream stopped.');
+      return;
+    }
+    liveBtn.disabled = true;
+    try {
+      const relayUrl = (relayInput.value || broadcaster.getDefaultRelayUrl()).trim();
+      liveUrl = await broadcaster.start(relayUrl, roomId);
+      liveBtn.textContent = 'Stop live';
+      shareLiveBtn.disabled = false;
+      report('Live on MoQ! Click Share listener link to share.');
+    } catch (e) {
+      broadcaster.stop();
+      liveBtn.textContent = 'Go live';
+      report(`Go live failed: ${e.message}`);
+    } finally {
+      liveBtn.disabled = false;
+    }
+  });
+
+  shareLiveBtn?.addEventListener('click', async () => {
+    if (!liveUrl) return;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Listen to my Jamin band live', url: liveUrl });
+      else if (navigator.clipboard) { await navigator.clipboard.writeText(liveUrl); report('Listener link copied to clipboard.'); }
+      else { line(`Listener link: ${liveUrl}`); report('Copy the listener link from band chat.'); }
+    } catch (e) {
+      if (e.name !== 'AbortError') {
+        line(`Listener link: ${liveUrl}`);
+        report(`Share failed: ${e.message}. Copy the link from chat.`);
+      }
+    }
+  });
+
   return {
     ROLE_NAMES, report, line, getCurrentRole: () => currentRole, getVoiceStream: () => stream,
-    setRoom: r => { micBtn._room = r; }, setJoinButton: (t, d) => { button.textContent = t; button.disabled = d; },
+    setRoom: (r, roomId = '', isLeader = false) => {
+      micBtn._room = r;
+      if (liveBtn) {
+        liveBtn._roomId = roomId;
+        liveBtn.hidden = shareLiveBtn.hidden = liveRow.hidden = !isLeader;
+        liveBtn.disabled = !isLeader;
+        shareLiveBtn.disabled = true;
+      }
+    },
+    setJoinButton: (t, d) => { button.textContent = t; button.disabled = d; },
     onChatReceived(id, txt) { if (typeof txt === 'string' && txt.length <= 500) { line(`Member ${id.slice(0, 6)}: ${txt}`); notifyChat(`Member ${id.slice(0, 6)}`, txt); } },
     attachPeerAudio(id, remote) {
       audioEls.get(id)?.remove(); const a = document.createElement('audio'); a.autoplay = a.controls = true; a.srcObject = remote;
@@ -84,6 +137,14 @@ export function createBandUI({ guitar, midi, syncRig, onJoinClick, onLeaveClick,
       $('band-members').textContent = Object.entries(assignments).map(([id, r]) => `${id === peerId ? 'You' : `Member ${id.slice(0, 6)}`}: ${ROLE_NAMES[r]}`).join(' | ') || 'No instruments assigned.';
     },
     resetAll() {
+      broadcaster?.stop();
+      liveUrl = '';
+      if (liveBtn) {
+        liveBtn._roomId = '';
+        liveBtn.textContent = 'Go live';
+        liveBtn.hidden = shareLiveBtn.hidden = liveRow.hidden = true;
+        liveBtn.disabled = shareLiveBtn.disabled = true;
+      }
       if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
       for (const a of audioEls.values()) a.remove(); audioEls.clear();
       currentRole = ''; micBtn._room = null; button.textContent = 'Join room'; button.disabled = false; micBtn.textContent = 'Enable microphone';

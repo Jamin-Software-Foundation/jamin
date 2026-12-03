@@ -1,3 +1,4 @@
+import { MoqBroadcaster } from './moq-broadcaster.js';
 import { createVoices } from './voices.js';
 import { importAssets, mergeImportedAssets, readAsset, readAssetForTransfer, saveImportedAsset } from './imported-assets.js';
 import { createStrumSeqBrowser } from './strumseq-browser.js';
@@ -19,6 +20,8 @@ const mixerState = Object.fromEntries(['drums', 'bass', 'chords', 'voice1', 'voi
 const getAudio = () => (audioCtx ||= new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }));
 const getChannelGain = (n) => (mixerState[n].muted ? 0 : mixerState[n].volume * (n === 'voice1' || n === 'voice2' ? 2.8 : 1));
 
+const moqBroadcaster = new MoqBroadcaster();
+
 function ensureMixer() {
   if (mixer) return mixer; getAudio(); mixer = {};
   for (const n of Object.keys(mixerState)) { mixer[n] = audioCtx.createGain(); mixer[n].gain.value = getChannelGain(n); }
@@ -26,6 +29,7 @@ function ensureMixer() {
   limiter.threshold.value = -3; limiter.knee.value = 6; limiter.ratio.value = 12;
   limiter.attack.value = 0.003; limiter.release.value = 0.15;
   mixer.master.connect(limiter); limiter.connect(audioCtx.destination);
+  moqBroadcaster.attach(audioCtx, limiter);
   for (const n of ['drums', 'bass', 'chords', 'voice1', 'voice2']) mixer[n].connect(mixer.master);
   return mixer;
 }
@@ -68,6 +72,8 @@ const arranger = createArrangerPlayer({
     setVariationIndex: v => bridgeRef.strummer?.setVariationIndex(v), syncBarStart: t => bridgeRef.strummer?.syncBarStart(t), stop: () => bridgeRef.strummer?.stop()
   }
 });
+
+moqBroadcaster.observeMetadata(arranger);
 
 const guitar = createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs: () => rigBridge?.regs, logger, onGamepad: buttons => band?.sendGuitar(buttons), onMixerChange: () => band?.publishState('mixer'), canControlTransport: () => !band?.active() || band.isLeader() });
 const { strummer, isGuitarEnabled } = guitar;
@@ -231,7 +237,7 @@ async function ensureBandAssets() {
   try { await bandAssetsPromise; } finally { bandAssetsPromise = null; }
 }
 band = initBandSession({
-  getAudio,  ensureMixer,  guitar: { ...guitar, getAudio }, midi, registrations: rigBridge.regs, syncRig: rigBridge.syncMode, logger,
+  getAudio, ensureMixer, broadcaster: moqBroadcaster, guitar: { ...guitar, getAudio }, midi, registrations: rigBridge.regs, syncRig: rigBridge.syncMode, logger,
   onLeaderLeave: () => { if (arranger.getState().isPlaying) arranger.stopImmediate(); },
   setBandMode: active => {
     syncedPlayback = null;

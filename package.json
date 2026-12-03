@@ -2,12 +2,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "vendor:moq": "node -e \"const esbuild = require('esbuild'); Promise.all([esbuild.build({ stdin: { contents: 'export * as Moq from \"@moq/net\"; export * as Publish from \"@moq/publish\";', resolveDir: '.' }, bundle: true, format: 'esm', minify: true, outfile: 'vendor/moq/moq-publish.bundle.js' }), esbuild.build({ stdin: { contents: 'import \"@moq/watch/element\";', resolveDir: '.' }, bundle: true, format: 'esm', minify: true, outfile: 'vendor/moq/moq-watch-element.bundle.js' })])\""
   },
   "dependencies": {
     "@audio/encode-ogg": "1.3.1"
   },
   "devDependencies": {
+    "@moq/publish": "^0.5.6",
+    "@moq/watch": "^0.6.6",
+    "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.4"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

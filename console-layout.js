@@ -45,7 +45,11 @@
                     </div>
                     <p id="band-members"></p>
                     <div id="band-remote-streams" class="band-remote-grid"></div>
-                    <div class="band-controls"><button id="band-sound" disabled>Enable sound</button><button id="band-mic" disabled>Enable microphone</button><button id="band-leave" disabled>Leave band</button></div>
+                    <div class="band-controls"><button id="band-sound" disabled>Enable sound</button><button id="band-mic" disabled>Enable microphone</button><button id="band-live" disabled hidden>Go live</button><button id="band-live-copy" disabled hidden>Share listener link</button><button id="band-leave" disabled>Leave band</button></div>
+                    <div id="band-live-row" hidden style="display:flex; gap:8px; align-items:center; margin-top:6px;">
+                        <label for="band-relay-url">MoQ relay</label>
+                        <input id="band-relay-url" type="url" style="flex:1;" autocomplete="off" />
+                    </div>
                     <div id="band-audio"></div>
                     <div id="band-messages" role="log" aria-live="polite"></div>
                     <form id="band-chat"><label for="band-message">Message</label><input id="band-message" maxlength="500" autocomplete="off" disabled><button disabled>Send</button></form>

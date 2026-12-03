@@ -1,0 +1,92 @@
+import { Moq } from '../vendor/moq/moq-watch-element.bundle.js';
+import { createStageRenderer } from './stage-renderer.js';
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(window.location.search);
+const relay = params.get('relay') || `${window.location.protocol}//${window.location.hostname}:4443/anon`;
+const stream = params.get('stream');
+
+const player = $('player');
+const streamLabel = $('stream-label');
+const errorBox = $('error-box');
+const listenBtn = $('listen-btn');
+const volumeSlider = $('volume');
+const latencySelect = $('latency');
+
+const stage = createStageRenderer($('stage-canvas'), () => player.audio?.out?.root?.peek?.());
+stage.start();
+
+function updateMetadataUI(meta) {
+  stage.setState(meta);
+  $('meta-category').textContent = meta.category || 'STYLE';
+  $('meta-var').textContent = `VAR ${meta.variation || 'A'}`;
+  $('meta-style').textContent = meta.style || 'Free Jam';
+  $('meta-bpm').textContent = meta.bpm || '--';
+  $('meta-key').textContent = meta.key || '--';
+  $('meta-chord').textContent = meta.chord || '--';
+
+  const parts = ['Backing Band'];
+  if (meta.roles?.includes('guitar')) parts.push('Guitar');
+  if (meta.roles?.includes('midi')) parts.push('Keys');
+  if (meta.extCount > 0) parts.push(`+${meta.extCount} Live`);
+  $('lineup-tag').textContent = parts.join(' • ');
+}
+
+async function subscribeMetadata(watchEl, streamName) {
+  const metaStreamName = streamName.replace(/\.hang$/, '-meta');
+  let origin = watchEl.connection?.origin?.peek();
+  if (!origin && watchEl.connection?.origin) {
+    origin = await watchEl.connection.origin.changed();
+  }
+  if (!origin) return;
+
+  const req = origin.request(Moq.Path.from(metaStreamName));
+  let broadcast = req.active.peek();
+  if (!broadcast) broadcast = await req.active.changed();
+  if (!broadcast) return;
+
+  $('now-playing').hidden = false;
+
+  const track = broadcast.track('meta.json').subscribe({ maxAge: 60_000 }).ordered();
+  while (true) {
+    const meta = await track.readJson();
+    if (!meta) break;
+    updateMetadataUI(meta);
+  }
+}
+
+if (!stream) {
+  streamLabel.textContent = 'Missing stream parameter.';
+  errorBox.hidden = false;
+  errorBox.textContent = 'Open the listener link shared by the band leader (?stream=jamin-....hang).';
+  $('controls').hidden = true;
+} else {
+  streamLabel.textContent = `Stream: ${stream}`;
+  player.setAttribute('url', relay);
+  player.setAttribute('name', stream);
+  player.volume = Number(volumeSlider.value);
+  subscribeMetadata(player, stream).catch(() => {});
+}
+
+listenBtn.addEventListener('click', () => {
+  const isMuted = player.hasAttribute('muted') || player.muted;
+  if (isMuted) {
+    player.removeAttribute('muted');
+    player.muted = false;
+    player.paused = false;
+    listenBtn.textContent = 'Mute Audio';
+    listenBtn.classList.add('secondary');
+  } else {
+    player.muted = true;
+    listenBtn.textContent = 'Unmute Audio';
+    listenBtn.classList.remove('secondary');
+  }
+});
+
+volumeSlider.addEventListener('input', e => {
+  player.volume = Number(e.target.value);
+});
+
+latencySelect.addEventListener('change', e => {
+  player.setAttribute('delay', e.target.value);
+});

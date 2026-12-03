@@ -9,7 +9,7 @@ import { createBandProtocol } from './band-protocol.js';
 export { isSafeAssetPath, missingAssetPaths };
 const APP_ID = 'jamin-software-foundation/jamin-band-v1';
 
-export function initBandSession({ getAudio, ensureMixer, guitar, midi, registrations, logger, syncRig = () => {}, setBandMode = () => {}, onLeaderLeave = () => {}, getLeaderState = () => null, applyLeaderState = async () => {}, listBandAssets = async () => [], getBandAssetPaths = async () => [], findMissingAssets = async () => [], storeBandAsset = async () => {}, onAssetsReceived = async () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
+export function initBandSession({ getAudio, ensureMixer, broadcaster, guitar, midi, registrations, logger, syncRig = () => {}, setBandMode = () => {}, onLeaderLeave = () => {}, getLeaderState = () => null, applyLeaderState = async () => {}, listBandAssets = async () => [], getBandAssetPaths = async () => [], findMissingAssets = async () => [], storeBandAsset = async () => {}, onAssetsReceived = async () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
   const resolveAudio = getAudio || guitar.getAudio;	
   let room = null, self = null, leader = false, leaderPeer = null, assignments = {};
   let action, performanceAction, chatAction, fileAction, session = 0, ready = false;
@@ -19,12 +19,12 @@ export function initBandSession({ getAudio, ensureMixer, guitar, midi, registrat
   const getState = () => ({ room, session, leader, leaderPeer, action, performanceAction, fileAction, getLeaderState });
   const render = () => ui.render({ active: Boolean(room), ready, peerId: self?.peerId, assignments, onRoleReset: () => perf.resetNotes() });
 
-  const ui = createBandUI({
-    guitar, midi, syncRig, onLeaveClick: leave,
+  const ui = createBandUI({ guitar, midi, broadcaster, syncRig, onLeaveClick: leave,
     onJoinClick: () => (!room ? join(crypto.randomUUID(), true) : leader && self && ui.shareInvite(self.roomId)),
     onRoleChange: role => (leader ? assign(self.peerId, role) : leaderPeer && send(action, { type: 'request', role }, { target: leaderPeer })),
     onSendChat: text => Boolean(room && (send(chatAction, text), true))
   });
+
   const bandAudioIO = createBandAudioIO({ getAudio, ensureMixer, report });
   const assetSync = createBandAssetSync({ report, send, getContext: getState, listBandAssets, getBandAssetPaths, findMissingAssets, storeBandAsset, onAssetsReceived, registrations });
   const perf = createBandPerformance({ guitar, midi, getState, send, report, applyLeaderState, assetSync });
@@ -57,7 +57,9 @@ export function initBandSession({ getAudio, ensureMixer, guitar, midi, registrat
     ui.setJoinButton('Joining...', true); report('Joining band room...'); guitar.setEnabled(false); midi.disconnectMidi();
     try {
       const joined = joinRoomFn({ appId: APP_ID, identity: 'local', use: [rolePlugin(isLeader ? { selfAsAdmin: true } : {})] }, roomId);
-      room = joined; leader = isLeader; ready = isLeader; ui.setRoom(joined); setBandMode(true); render();
+      if (isLeader) ensureMixer();
+      room = joined; leader = isLeader; ready = isLeader; ui.setRoom(joined, roomId, isLeader); setBandMode(true); render();
+
       await bandAudioIO.activate(joined);
       action = joined.makeAction('band-control'); performanceAction = joined.makeAction('band-play');
       chatAction = joined.makeAction('band-chat'); fileAction = joined.makeAction('band-file');
