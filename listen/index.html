@@ -9,46 +9,54 @@
 <body>
   <canvas id="stage-canvas"></canvas>
 
-  <div class="card">
+  <div class="card" id="hud-card">
     <div class="top-row">
       <div class="badge"><span class="dot"></span> Jamin Live</div>
       <span class="lineup-tag" id="lineup-tag">Backing Band</span>
-    </div>
-    <h1>Band Performance Stream</h1>
-    <p class="stream-id" id="stream-label">Connecting...</p>
-
-    <div class="now-playing" id="now-playing" hidden>
-      <div class="meta-header">
-        <span class="meta-category" id="meta-category">STYLE</span>
-        <span class="meta-var" id="meta-var">VAR A</span>
-      </div>
-      <div class="meta-style" id="meta-style">Waiting for session info...</div>
-      <div class="meta-pills">
-        <div class="pill"><small>Tempo</small><strong id="meta-bpm">--</strong></div>
-        <div class="pill"><small>Key</small><strong id="meta-key">--</strong></div>
-        <div class="pill"><small>Chord</small><strong id="meta-chord">--</strong></div>
-      </div>
+      <button type="button" class="hud-toggle" id="hud-toggle" aria-expanded="true">Hide UI</button>
     </div>
 
-    <div id="error-box" class="error" hidden></div>
-
-    <moq-watch id="player" visible="never" delay="200ms" muted></moq-watch>
-
-    <div class="controls" id="controls">
-      <button id="listen-btn">Tap to Unmute &amp; Listen</button>
-
-      <div class="row">
-        <label for="volume">Volume</label>
-        <input id="volume" type="range" min="0" max="1" step="0.01" value="0.9" />
+    <div id="card-body">
+      <div class="stream-header">
+        <h1>Band Performance Stream</h1>
+        <p class="stream-id" id="stream-label">Connecting...</p>
       </div>
 
-      <div class="row">
-        <label for="latency">Latency Buffer</label>
-        <select id="latency">
-          <option value="100ms">Ultra-Low (100ms)</option>
-          <option value="200ms" selected>Balanced (200ms)</option>
-          <option value="500ms">Stable Wi-Fi (500ms)</option>
-        </select>
+      <div class="now-playing" id="now-playing" hidden>
+        <div class="meta-header">
+          <span class="meta-category" id="meta-category">STYLE</span>
+          <span class="meta-var" id="meta-var">VAR A</span>
+        </div>
+        <div class="meta-style" id="meta-style">Waiting for session info...</div>
+        <div class="meta-pills">
+          <div class="pill"><small>Tempo</small><strong id="meta-bpm">--</strong></div>
+          <div class="pill"><small>Key</small><strong id="meta-key">--</strong></div>
+          <div class="pill"><small>Chord</small><strong id="meta-chord">--</strong></div>
+        </div>
+      </div>
+
+      <div id="error-box" class="error" hidden></div>
+
+      <moq-watch id="player" visible="never" delay="200ms" muted></moq-watch>
+
+      <div class="controls" id="controls">
+        <button id="listen-btn">Tap to Unmute &amp; Listen</button>
+
+        <div class="control-sliders">
+          <div class="row">
+            <label for="volume">Vol</label>
+            <input id="volume" type="range" min="0" max="1" step="0.01" value="0.9" />
+          </div>
+
+          <div class="row">
+            <label for="latency">Buffer</label>
+            <select id="latency">
+              <option value="100ms">100ms</option>
+              <option value="200ms" selected>200ms</option>
+              <option value="500ms">500ms</option>
+            </select>
+          </div>
+        </div>
       </div>
     </div>
   </div>

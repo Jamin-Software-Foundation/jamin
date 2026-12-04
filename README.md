@@ -257,3 +257,13 @@ Members can connect a real instrument via the **External instrument input** drop
 
 Independent of the low-latency instrument stream, use **Enable microphone** for standard WebRTC voice chat, and note that Band mode requires HTTPS/localhost, Nostr signaling relays, and direct peer-to-peer connectivity.
 
+### Live audience streaming (Media over QUIC)
+
+In **Band mode**, the band leader can stream the live performance mix (arranger accompaniment, SoundFont voices, guitar rig, and remote external instruments—excluding private band voice chat and text messages) to an external audience over Media over QUIC (MoQ):
+
+1. **Configure relay & tokens:** Open **Global** (the Band panel) after creating a room with **Join room**. Enter the **Relay URL** (defaults to `<protocol>//<hostname>:4443/anon` for local relays, or `https://mediaoverquic.com` for Cloudflare MoQ) along with optional **Publish token** and **Subscribe token** values. All three fields are saved automatically in `localStorage`.
+2. **Start broadcasting:** Press **Go live**. Jamin taps the post-limiter Web Audio master output, encodes stereo Opus audio at 160 kbps via `@moq/publish`, and publishes a companion `meta.json` track (style, category, BPM, key, active chord, variation, lineup, and strum gestures) using a random broadcast UUID decoupled from the private Trystero band room ID.
+3. **Share listener link:** Press **Share listener link** to share or copy the `./listen/` URL containing the relay endpoint, subscribe-only token, and stream name.
+4. **Audience stage view (`listen/`):** Listeners open the shared link in a WebTransport/WebSocket-capable browser to hear the live performance and watch the audio- and metadata-reactive stage visualizer (`listen/index.html` + `listen/stage-renderer.js`).
+
+To rebuild the vendored `@moq/publish` and `@moq/watch` browser bundles in `vendor/moq/`, run `.\create-moq-bundles.ps1` (Windows PowerShell).

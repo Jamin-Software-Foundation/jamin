@@ -1,8 +1,9 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.12';
+const CACHE_NAME = 'jamin-offline-v1.25';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js','./trystero-nostr.min.js',
-  './listen/', './listen/index.html', './listen/listen.css', './listen/listen.js', './listen/stage-renderer.js',  
+  './listen/', './listen/index.html', './listen/listen.css', './listen/listen.js',  
+  './listen/stage-renderer.js', './listen/stage-theme.js', './listen/stage-performers.js', './listen/stage-highway.js', './listen/stage-fx.js',
   './index.js', './moq-broadcaster.js',  './vendor/moq/moq-publish.bundle.js', './vendor/moq/moq-watch-element.bundle.js',
   './band-session.js', './band-assets.js', './band-mixer.js', './arranger-player.js', './crkd-bridge.js', './crkd-gamepad.js',
   './crkd-strummer-engine.js', './dual-guitar-voice.js', './guitar-rig-ui.js',

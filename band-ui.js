@@ -14,11 +14,25 @@ async function notifyChat(sender, text) {
 export function createBandUI({ guitar, midi, broadcaster, syncRig, onJoinClick, onLeaveClick, onRoleChange, onSendChat }) {
   const $ = id => document.getElementById(id);
   const button = $('btn-band'), roleSelect = $('band-role'), status = $('band-status'), messages = $('band-messages'), micBtn = $('band-mic');
-  const liveBtn = $('band-live'), shareLiveBtn = $('band-live-copy'), liveRow = $('band-live-row'), relayInput = $('band-relay-url');
+  const liveBtn = $('band-live'), shareLiveBtn = $('band-live-copy'), liveRow = $('band-live-row');
+  const relayInput = $('band-relay-url'), pubTokenInput = $('band-pub-token'), subTokenInput = $('band-sub-token');
   const audioEls = new Map();
   let stream = null, currentRole = '', lastG = null, lastM = null, liveUrl = '';
 
-  if (relayInput && broadcaster) relayInput.value = broadcaster.getDefaultRelayUrl();
+  const storage = globalThis.localStorage;
+  
+  if (relayInput && broadcaster) {
+    relayInput.value = storage?.getItem('jamin-moq-base-url') || broadcaster.getDefaultRelayUrl();
+    relayInput.addEventListener('input', () => storage?.setItem('jamin-moq-base-url', relayInput.value.trim()));
+  }
+  if (pubTokenInput) {
+    pubTokenInput.value = storage?.getItem('jamin-moq-pub-token') || '';
+    pubTokenInput.addEventListener('input', () => storage?.setItem('jamin-moq-pub-token', pubTokenInput.value.trim()));
+  }
+  if (subTokenInput) {
+    subTokenInput.value = storage?.getItem('jamin-moq-sub-token') || '';
+    subTokenInput.addEventListener('input', () => storage?.setItem('jamin-moq-sub-token', subTokenInput.value.trim()));
+  }
 
   const report = msg => { status.textContent = msg; };
   const line = text => { const el = document.createElement('div'); el.textContent = text; messages.appendChild(el); messages.scrollTop = messages.scrollHeight; };
@@ -65,8 +79,10 @@ export function createBandUI({ guitar, midi, broadcaster, syncRig, onJoinClick, 
     }
     liveBtn.disabled = true;
     try {
-      const relayUrl = (relayInput.value || broadcaster.getDefaultRelayUrl()).trim();
-      liveUrl = await broadcaster.start(relayUrl, roomId);
+      const baseUrl = (relayInput.value || broadcaster.getDefaultRelayUrl()).trim();
+      const pubToken = (pubTokenInput?.value || '').trim();
+      const subToken = (subTokenInput?.value || '').trim();
+      liveUrl = await broadcaster.start(baseUrl, pubToken, subToken);
       liveBtn.textContent = 'Stop live';
       shareLiveBtn.disabled = false;
       report('Live on MoQ! Click Share listener link to share.');
@@ -100,6 +116,7 @@ export function createBandUI({ guitar, midi, broadcaster, syncRig, onJoinClick, 
       if (liveBtn) {
         liveBtn._roomId = roomId;
         liveBtn.hidden = shareLiveBtn.hidden = liveRow.hidden = !isLeader;
+        liveRow.style.display = isLeader ? 'flex' : 'none';
         liveBtn.disabled = !isLeader;
         shareLiveBtn.disabled = true;
       }
@@ -143,6 +160,7 @@ export function createBandUI({ guitar, midi, broadcaster, syncRig, onJoinClick, 
         liveBtn._roomId = '';
         liveBtn.textContent = 'Go live';
         liveBtn.hidden = shareLiveBtn.hidden = liveRow.hidden = true;
+        liveRow.style.display = 'none';
         liveBtn.disabled = shareLiveBtn.disabled = true;
       }
       if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }

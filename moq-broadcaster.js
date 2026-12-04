@@ -1,8 +1,10 @@
 // moq-broadcaster.js
-import { Moq, Publish } from './vendor/moq/moq-publish.bundle.js';
+import * as DefaultMoq from './vendor/moq/moq-publish.bundle.js';
 
 export class MoqBroadcaster {
-  constructor() {
+  constructor(deps = DefaultMoq) {
+    this.Moq = deps.Moq;
+    this.Publish = deps.Publish;
     this.audioCtx = null;
     this.destNode = null;
     this.connection = null;
@@ -15,6 +17,7 @@ export class MoqBroadcaster {
     this.broadcastId = '';
     this.lastMetaJson = '';
     this.isLive = false;
+    this._recordMidi = null;
   }
 
   attach(audioCtx, outputNode) {
@@ -24,12 +27,20 @@ export class MoqBroadcaster {
     outputNode.connect(this.destNode);
   }
 
+  recordMidiNote(status, note, velocity) {
+    if ((status & 0xf0) === 0x90 && velocity > 0 && Number.isFinite(note)) {
+      this._recordMidi?.(Number(note), Number(velocity));
+    }
+  }
+
   observeMetadata(arranger) {
     if (this.metaObserver) return;
     const $ = id => document.getElementById(id);
     let gestureSeq = 0;
     let lastGesture = null;
     let throttleTimer = null;
+    let wasFillOrBreak = false;
+    let pendingNotes = new Set();
 
     const buildPayload = () => {
       const chord = $('out-chord')?.textContent?.trim();
@@ -40,6 +51,19 @@ export class MoqBroadcaster {
       const variationIdx = Number.isInteger(state?.currentVariation) ? state.currentVariation : 0;
       const variationLabels = ['A', 'B', 'C', 'D', 'A2', 'B2', 'C2', 'D2'];
       const variation = variationLabels[variationIdx] || 'A';
+
+      const inFill = Boolean(state?.isFill || state?.activeFill || state?.pendingFill);
+      const inBreak = Boolean(state?.isBreak || state?.activeBreak);
+      if ((inFill || inBreak) && !wasFillOrBreak) {
+        lastGesture = { id: ++gestureSeq, type: inBreak ? 'break' : 'fill' };
+      }
+      wasFillOrBreak = inFill || inBreak;
+
+      if (pendingNotes.size > 0) {
+        const notes = [...pendingNotes];
+        pendingNotes = new Set();
+        lastGesture = { id: ++gestureSeq, type: 'midi', note: notes[notes.length - 1], notes };
+      }
 
       const membersText = $('band-members')?.textContent || '';
       const roles = [];
@@ -63,6 +87,8 @@ export class MoqBroadcaster {
       };
     };
 
+    this.readMetadata = buildPayload;
+
     const push = (immediate = false) => {
       if (immediate) {
         clearTimeout(throttleTimer);
@@ -76,6 +102,18 @@ export class MoqBroadcaster {
         this.sendMetadata(buildPayload());
       }, 60);
     };
+
+    this._recordMidi = (note) => {
+      pendingNotes.add(note);
+      push(false);
+    };
+
+    document.querySelectorAll('[id*="fill"], [id*="break"], .fill-btn, .break-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        lastGesture = { id: ++gestureSeq, type: /break/i.test(btn.id || btn.textContent) ? 'break' : 'fill' };
+        push(true);
+      });
+    });
 
     this.metaObserver = new MutationObserver((mutations) => {
       for (const m of mutations) {
@@ -109,16 +147,22 @@ export class MoqBroadcaster {
     return `jamin-${broadcastId}-meta`;
   }
 
-  buildListenerUrl(relayUrl, broadcastId) {
+  joinRelayUrl(baseUrl, token = '') {
+    const cleanBase = String(baseUrl || this.getDefaultRelayUrl()).trim().replace(/\/+$/, '');
+    const cleanToken = String(token || '').trim().replace(/^\/+/, '');
+    return cleanToken ? `${cleanBase}/${cleanToken}` : cleanBase;
+  }
+
+  buildListenerUrl(baseUrl, broadcastId, subToken = '') {
     const url = new URL('./listen/', window.location.href);
-    url.searchParams.set('relay', relayUrl);
+    url.searchParams.set('relay', this.joinRelayUrl(baseUrl, subToken));
     url.searchParams.set('stream', this.getStreamName(broadcastId));
     return url.toString();
   }
 
-  async start(relayUrl) {
+  async start(baseUrl, pubToken = '', subToken = '') {
     if (this.isLive && this.broadcastId) {
-      return this.buildListenerUrl(relayUrl, this.broadcastId);
+      return this.buildListenerUrl(baseUrl, this.broadcastId, subToken);
     }
     if (!this.destNode || !this.audioCtx) throw new Error('Audio mixer is not initialized yet.');
     if (this.audioCtx.state === 'suspended') await this.audioCtx.resume();
@@ -127,17 +171,18 @@ export class MoqBroadcaster {
     const name = this.getStreamName(this.broadcastId);
     const metaName = this.getMetaStreamName(this.broadcastId);
     const audioTrack = this.destNode.stream.getAudioTracks()[0];
+    const publishUrl = this.joinRelayUrl(baseUrl, pubToken);
 
-    this.connection = new Moq.Connection({ url: new URL(relayUrl) });
+    this.connection = new this.Moq.Connection({ url: new URL(publishUrl) });
 
-    this.broadcast = new Publish.Broadcast({
+    this.broadcast = new this.Publish.Broadcast({
       origin: this.connection.origin,
       enabled: true,
-      name: Moq.Path.from(name),
+      name: this.Moq.Path.from(name),
     });
 
-    const capture = new Publish.Audio.Capture({ source: audioTrack });
-    this.encoder = new Publish.Audio.Encoder('audio', {
+    const capture = new this.Publish.Audio.Capture({ source: audioTrack, enabled: true });
+    this.encoder = new this.Publish.Audio.Encoder('audio', {
       broadcast: this.broadcast,
       capture,
       enabled: true,
@@ -146,7 +191,7 @@ export class MoqBroadcaster {
 
     const origin = this.connection.origin.peek() || await this.connection.origin.changed();
     if (origin) {
-      this.metaBroadcast = origin.createBroadcast(Moq.Path.from(metaName));
+      this.metaBroadcast = origin.createBroadcast(this.Moq.Path.from(metaName));
       this.metaTrack = this.metaBroadcast.createTrack('meta.json', { maxAge: 60_000 });
       this.metaBroadcast.announce();
     }
@@ -155,7 +200,7 @@ export class MoqBroadcaster {
     this.isLive = true;
 
     if (this.readMetadata) this.sendMetadata(this.readMetadata());
-    return this.buildListenerUrl(relayUrl, this.broadcastId);
+    return this.buildListenerUrl(baseUrl, this.broadcastId, subToken);
   }
 
   sendMetadata(meta) {

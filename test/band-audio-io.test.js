@@ -63,14 +63,18 @@ function createMockDOM() {
     getElementById: id => elements.get(id) || null,
     createElement: tag => makeEl(tag)
   };
-  globalThis.navigator = {
-    mediaDevices: {
-      enumerateDevices: async () => [
-        { kind: 'audioinput', deviceId: 'dev-1', label: 'USB Guitar Interface' },
-        { kind: 'audioinput', deviceId: 'dev-2', label: 'Line In' }
-      ]
-    }
-  };
+  globalThis.navigator =  Object.defineProperty(globalThis, 'navigator', {
+    value: {
+      mediaDevices: {
+        enumerateDevices: async () => [
+          { kind: 'audioinput', deviceId: 'dev-1', label: 'USB Guitar Interface' },
+          { kind: 'audioinput', deviceId: 'dev-2', label: 'Line In' }
+        ]
+      }
+    },
+    configurable: true
+  });
+
 
   const inputSelect = makeEl('select', 'band-ext-input');
   inputSelect.disabled = true;

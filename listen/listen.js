@@ -1,3 +1,4 @@
+// listen/listen.js
 import { Moq } from '../vendor/moq/moq-watch-element.bundle.js';
 import { createStageRenderer } from './stage-renderer.js';
 
@@ -12,8 +13,25 @@ const errorBox = $('error-box');
 const listenBtn = $('listen-btn');
 const volumeSlider = $('volume');
 const latencySelect = $('latency');
+const hudCard = $('hud-card');
+const cardBody = $('card-body');
+const hudToggle = $('hud-toggle');
 
-const stage = createStageRenderer($('stage-canvas'), () => player.audio?.out?.root?.peek?.());
+let liveAnalyser = null;
+const origConnect = AudioNode.prototype.connect;
+AudioNode.prototype.connect = function (dest, ...rest) {
+  if (dest && this.context && dest === this.context.destination && this !== liveAnalyser) {
+    if (!liveAnalyser || liveAnalyser.context !== this.context) {
+      liveAnalyser = this.context.createAnalyser();
+      liveAnalyser.fftSize = 128;
+      liveAnalyser.smoothingTimeConstant = 0.8;
+    }
+    try { origConnect.call(this, liveAnalyser); } catch {}
+  }
+  return origConnect.call(this, dest, ...rest);
+};
+
+const stage = createStageRenderer($('stage-canvas'), () => liveAnalyser);
 stage.start();
 
 function updateMetadataUI(meta) {
@@ -68,12 +86,17 @@ if (!stream) {
   subscribeMetadata(player, stream).catch(() => {});
 }
 
-listenBtn.addEventListener('click', () => {
+listenBtn.addEventListener('click', async () => {
   const isMuted = player.hasAttribute('muted') || player.muted;
   if (isMuted) {
     player.removeAttribute('muted');
     player.muted = false;
     player.paused = false;
+    const ctx = player.audio?.out?.context?.peek?.();
+    if (ctx && ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {});
+    }
+    player.reset?.();
     listenBtn.textContent = 'Mute Audio';
     listenBtn.classList.add('secondary');
   } else {
@@ -89,4 +112,12 @@ volumeSlider.addEventListener('input', e => {
 
 latencySelect.addEventListener('change', e => {
   player.setAttribute('delay', e.target.value);
+});
+
+hudToggle.addEventListener('click', () => {
+  const collapsed = !cardBody.hidden;
+  cardBody.hidden = collapsed;
+  hudCard.classList.toggle('collapsed', collapsed);
+  hudToggle.textContent = collapsed ? 'Show UI' : 'Hide UI';
+  hudToggle.setAttribute('aria-expanded', String(!collapsed));
 });

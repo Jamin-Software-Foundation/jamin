@@ -366,3 +366,24 @@ There is no application build pipeline. The browser loads vendored SpessaSynth m
 for WAV-to-Ogg import conversion.
 `package.json` provides the Node test command; `fake-indexeddb` supports the
 asset-import tests. Run `npm install` and `npm test` to execute the tests.
+
+### Live Audience Broadcast (`moq-broadcaster.js` & `listen/`)
+
+- **`moq-broadcaster.js` (`MoqBroadcaster`):** Attaches a `MediaStreamAudioDestinationNode` in parallel to the master `DynamicsCompressor` (`limiter`) in `index.js` and observes live DOM/arranger state (`style-name`, `style-category`, `style-tempo`, `out-chord`, `hud-chord`, `ctrl-key`, `btn-play`, `band-members`, `band-remote-streams`) via a throttled `MutationObserver` (60 ms). When the band leader starts a broadcast, it mints an independent `crypto.randomUUID()` stream ID and publishes two broadcasts over a single `Moq.Connection`:
+  - `jamin-<uuid>.hang`: Stereo Opus audio (`160 kbps`) encoded with `@moq/publish` (`vendor/moq/moq-publish.bundle.js`).
+  - `jamin-<uuid>-meta`: A `meta.json` track (`maxAge: 60_000`) carrying throttled performance snapshots for late-joining and live listeners.
+- **`listen/` (`index.html`, `listen.css`, `listen.js`, `stage-renderer.js`):** Standalone static listener page powered by `<moq-watch>` (`vendor/moq/moq-watch-element.bundle.js`). Subscribes to the `.hang` audio broadcast (`visible="never"`) and companion `-meta` JSON track over the same `Moq.Connection`, taps `<moq-watch>`'s WebAudio output node into an `AnalyserNode`, and renders a 60 fps 2D `<canvas>` stage show (harmonic Circle-of-Fifths backdrop, performer silhouettes, and tempo/strum-reactive light spectrum).
+- **Privacy boundary:** Peer-to-peer WebRTC voice chat (`#band-audio` `<audio>` elements) and Trystero chat (`band-chat`) bypass the Web Audio mixer and DOM metadata observer completely, so neither is transmitted to MoQ listeners.
+- **`localStorage` (`jamin-moq-base-url`, `jamin-moq-pub-token`, `jamin-moq-sub-token`):** Persists the band leader's MoQ relay base URL and optional publish/subscribe JWT tokens locally in the browser across sessions.
+
+```mermaid
+flowchart LR
+    Mixer["Web Audio mixer + limiter"] --> Speakers["audioCtx.destination"]
+    Mixer --> MoqTap["MediaStreamAudioDestinationNode"]
+    DOM["Style / Chord / Lineup DOM"] --> MoqPub["moq-broadcaster.js (@moq/publish)"]
+    MoqTap --> MoqPub
+    MoqPub -->|"Opus audio (.hang) + meta.json"| Relay["MoQ Relay (WebTransport / WS)"]
+    Relay -->|"audio + meta.json"| Watch["listen/ (<moq-watch> + AnalyserNode)"]
+    Watch --> Stage["stage-renderer.js (2D Canvas Stage)"]
+
+```

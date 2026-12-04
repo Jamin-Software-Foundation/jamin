@@ -46,9 +46,19 @@
                     <p id="band-members"></p>
                     <div id="band-remote-streams" class="band-remote-grid"></div>
                     <div class="band-controls"><button id="band-sound" disabled>Enable sound</button><button id="band-mic" disabled>Enable microphone</button><button id="band-live" disabled hidden>Go live</button><button id="band-live-copy" disabled hidden>Share listener link</button><button id="band-leave" disabled>Leave band</button></div>
-                    <div id="band-live-row" hidden style="display:flex; gap:8px; align-items:center; margin-top:6px;">
-                        <label for="band-relay-url">MoQ relay</label>
-                        <input id="band-relay-url" type="url" style="flex:1;" autocomplete="off" />
+                    <div id="band-live-row" hidden style="flex-direction:column; gap:6px; margin-top:6px;">
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <label for="band-relay-url" style="min-width:104px;">Relay URL</label>
+                            <input id="band-relay-url" type="url" style="flex:1;" autocomplete="off" placeholder="https://mediaoverquic.com" />
+                        </div>
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <label for="band-pub-token" style="min-width:104px;">Publish token</label>
+                            <input id="band-pub-token" type="password" style="flex:1;" autocomplete="off" placeholder="Optional publish JWT token" />
+                        </div>
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <label for="band-sub-token" style="min-width:104px;">Subscribe token</label>
+                            <input id="band-sub-token" type="password" style="flex:1;" autocomplete="off" placeholder="Optional listener JWT token" />
+                        </div>
                     </div>
                     <div id="band-audio"></div>
                     <div id="band-messages" role="log" aria-live="polite"></div>

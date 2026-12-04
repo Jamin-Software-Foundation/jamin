@@ -6,8 +6,10 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../service-worker.js', import.meta.url), 'utf8');
+const cacheName = source.match(/const CACHE_NAME = '([^']+)'/)[1];
 const manifest = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8'));
 const scope = 'https://example.test/jamin/';
+
 
 function harness({ failPath } = {}) {
     const listeners = {};
@@ -53,7 +55,7 @@ function harness({ failPath } = {}) {
 test('precache includes every deployed manifest asset and serves it offline under a subpath', async () => {
     const h = harness();
     await h.run('install');
-    const cached = h.stores.get('jamin-offline-v1');
+    const cached = h.stores.get(cacheName);
     assert.ok(cached);
     for (const url of cached.keys()) {
         const path = decodeURIComponent(new URL(url).pathname.slice('/jamin/'.length)) || 'index.html';
@@ -81,7 +83,7 @@ test('precache includes every deployed manifest asset and serves it offline unde
 test('failed downloads discard the incomplete cache and report the failing file', async () => {
     const h = harness({ failPath: 'index.css' });
     await assert.rejects(h.run('install'), /index.css: HTTP 404/);
-    assert.equal(h.stores.has('jamin-offline-v1'), false);
+    assert.equal(h.stores.has(cacheName), false);
     assert.match(h.messages.at(-1).message, /index.css: HTTP 404/);
 });
 
@@ -89,7 +91,7 @@ test('activation removes only previous Jamin caches', async () => {
     const h = harness();
     await h.caches.open('jamin-offline-v0');
     await h.caches.open('another-app');
-    await h.caches.open('jamin-offline-v1');
+    await h.caches.open(cacheName);
     await h.run('activate');
-    assert.deepEqual([...h.stores.keys()], ['another-app', 'jamin-offline-v1']);
+    assert.deepEqual([...h.stores.keys()], ['another-app', cacheName]);
 });
