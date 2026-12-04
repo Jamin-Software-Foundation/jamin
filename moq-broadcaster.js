@@ -13,6 +13,7 @@ export class MoqBroadcaster {
     this.metaBroadcast = null;
     this.metaTrack = null;
     this.metaObserver = null;
+    this.metaHeartbeat = null;
     this.readMetadata = null;
     this.broadcastId = '';
     this.lastMetaJson = '';
@@ -174,6 +175,8 @@ export class MoqBroadcaster {
     const publishUrl = this.joinRelayUrl(baseUrl, pubToken);
 
     this.connection = new this.Moq.Connection({ url: new URL(publishUrl) });
+    const origin = this.connection.origin.peek() || await this.connection.origin.changed();
+    if (!origin) throw new Error('Failed to connect to MoQ relay.');
 
     this.broadcast = new this.Publish.Broadcast({
       origin: this.connection.origin,
@@ -189,29 +192,36 @@ export class MoqBroadcaster {
       config: { bitrate: 160_000, numberOfChannels: 2 },
     });
 
-    const origin = this.connection.origin.peek() || await this.connection.origin.changed();
-    if (origin) {
-      this.metaBroadcast = origin.createBroadcast(this.Moq.Path.from(metaName));
-      this.metaTrack = this.metaBroadcast.createTrack('meta.json', { maxAge: 60_000 });
-      this.metaBroadcast.announce();
-    }
+    this.metaBroadcast = origin.createBroadcast(this.Moq.Path.from(metaName));
+    this.metaTrack = this.metaBroadcast.createTrack('meta.json', { maxAge: 60_000 });
+    this.metaBroadcast.announce();
 
     this.lastMetaJson = '';
     this.isLive = true;
 
-    if (this.readMetadata) this.sendMetadata(this.readMetadata());
+    if (this.readMetadata) this.sendMetadata(this.readMetadata(), true);
+
+    clearInterval(this.metaHeartbeat);
+    this.metaHeartbeat = setInterval(() => {
+      if (this.isLive && this.readMetadata) {
+        this.sendMetadata(this.readMetadata(), true);
+      }
+    }, 2000);
+
     return this.buildListenerUrl(baseUrl, this.broadcastId, subToken);
   }
 
-  sendMetadata(meta) {
+  sendMetadata(meta, force = false) {
     if (!this.isLive || !this.metaTrack) return;
     const json = JSON.stringify(meta);
-    if (json === this.lastMetaJson) return;
+    if (!force && json === this.lastMetaJson) return;
     this.lastMetaJson = json;
     this.metaTrack.writeJson(meta);
   }
 
   stop() {
+    clearInterval(this.metaHeartbeat);
+    this.metaHeartbeat = null;
     try { this.encoder?.close?.(); } catch {}
     try { this.metaTrack?.close?.(); } catch {}
     try { this.metaBroadcast?.close?.(); } catch {}

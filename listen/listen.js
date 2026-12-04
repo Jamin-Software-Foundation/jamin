@@ -49,27 +49,37 @@ function updateMetadataUI(meta) {
   if (meta.extCount > 0) parts.push(`+${meta.extCount} Live`);
   $('lineup-tag').textContent = parts.join(' • ');
 }
-
 async function subscribeMetadata(watchEl, streamName) {
   const metaStreamName = streamName.replace(/\.hang$/, '-meta');
-  let origin = watchEl.connection?.origin?.peek();
-  if (!origin && watchEl.connection?.origin) {
-    origin = await watchEl.connection.origin.changed();
-  }
-  if (!origin) return;
 
-  const req = origin.request(Moq.Path.from(metaStreamName));
-  let broadcast = req.active.peek();
-  if (!broadcast) broadcast = await req.active.changed();
-  if (!broadcast) return;
-
-  $('now-playing').hidden = false;
-
-  const track = broadcast.track('meta.json').subscribe({ maxAge: 60_000 }).ordered();
   while (true) {
-    const meta = await track.readJson();
-    if (!meta) break;
-    updateMetadataUI(meta);
+    try {
+      let origin = watchEl.connection?.origin?.peek();
+      if (!origin && watchEl.connection?.origin) {
+        origin = await watchEl.connection.origin.changed();
+      }
+      if (!origin) {
+        await new Promise(r => setTimeout(r, 400));
+        continue;
+      }
+
+      const req = origin.request(Moq.Path.from(metaStreamName));
+      let broadcast = req.active.peek();
+      if (!broadcast) broadcast = await req.active.changed();
+      if (!broadcast) {
+        await new Promise(r => setTimeout(r, 400));
+        continue;
+      }
+
+      $('now-playing').hidden = false;
+      const track = broadcast.track('meta.json').subscribe({ maxAge: 60_000 }).ordered();
+      while (true) {
+        const meta = await track.readJson();
+        if (!meta) break;
+        updateMetadataUI(meta);
+      }
+    } catch {}
+    await new Promise(r => setTimeout(r, 800));
   }
 }
 
@@ -80,10 +90,11 @@ if (!stream) {
   $('controls').hidden = true;
 } else {
   streamLabel.textContent = `Stream: ${stream}`;
+  player.volume = Number(volumeSlider.value);
+  player.setAttribute('delay', latencySelect.value);
   player.setAttribute('url', relay);
   player.setAttribute('name', stream);
-  player.volume = Number(volumeSlider.value);
-  subscribeMetadata(player, stream).catch(() => {});
+  subscribeMetadata(player, stream);
 }
 
 listenBtn.addEventListener('click', async () => {
@@ -92,11 +103,12 @@ listenBtn.addEventListener('click', async () => {
     player.removeAttribute('muted');
     player.muted = false;
     player.paused = false;
-    const ctx = player.audio?.out?.context?.peek?.();
+
+    const ctx = player.audio?.out?.context?.peek?.() || liveAnalyser?.context;
     if (ctx && ctx.state === 'suspended') {
       await ctx.resume().catch(() => {});
     }
-    player.reset?.();
+
     listenBtn.textContent = 'Mute Audio';
     listenBtn.classList.add('secondary');
   } else {
@@ -104,6 +116,13 @@ listenBtn.addEventListener('click', async () => {
     listenBtn.textContent = 'Unmute Audio';
     listenBtn.classList.remove('secondary');
   }
+});
+
+window.addEventListener('pagehide', () => {
+  try {
+    player.connection?.close?.();
+    player.remove();
+  } catch {}
 });
 
 volumeSlider.addEventListener('input', e => {
