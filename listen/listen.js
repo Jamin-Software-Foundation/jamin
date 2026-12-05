@@ -97,28 +97,51 @@ if (!stream) {
   subscribeMetadata(player, stream);
 }
 
-listenBtn.addEventListener('click', async () => {
-  const isMuted = player.hasAttribute('muted') || player.muted;
-  if (isMuted) {
-    player.removeAttribute('muted');
+let audioContext = null;
+
+function updateListenButton() {
+  const muted = player.muted;
+  listenBtn.textContent = muted ? 'Unmute Audio'
+    : !audioContext ? 'Connecting Audio… (tap to mute)'
+    : audioContext.state !== 'running' ? 'Tap to Enable Audio'
+    : 'Mute Audio';
+  listenBtn.classList.toggle('secondary', !muted);
+}
+
+function resumeAudio() {
+  if (audioContext && (audioContext.state === 'suspended' || audioContext.state === 'interrupted')) {
+    audioContext.resume().catch(() => {});
+  }
+}
+
+function setAudioContext(ctx) {
+  audioContext?.removeEventListener('statechange', updateListenButton);
+  audioContext = ctx || null;
+  audioContext?.addEventListener('statechange', updateListenButton);
+  if (!player.muted) resumeAudio();
+  updateListenButton();
+}
+
+const contextSignal = player.audio?.out?.context;
+contextSignal?.subscribe(setAudioContext);
+player.controls?.muted?.subscribe(updateListenButton);
+setAudioContext(contextSignal?.peek());
+
+listenBtn.addEventListener('click', () => {
+  if (player.muted) {
     player.muted = false;
     player.paused = false;
-
-    const ctx = player.audio?.out?.context?.peek?.() || liveAnalyser?.context;
-    if (ctx && ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {});
-    }
-
-    listenBtn.textContent = 'Mute Audio';
-    listenBtn.classList.add('secondary');
+    resumeAudio();
+  } else if (audioContext && audioContext.state !== 'running') {
+    resumeAudio();
   } else {
     player.muted = true;
-    listenBtn.textContent = 'Unmute Audio';
-    listenBtn.classList.remove('secondary');
   }
+  updateListenButton();
 });
 
-window.addEventListener('pagehide', () => {
+window.addEventListener('pagehide', event => {
+  if (event.persisted) return;
   try {
     player.connection?.close?.();
     player.remove();

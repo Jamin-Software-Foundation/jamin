@@ -7,6 +7,7 @@ export class MoqBroadcaster {
     this.Publish = deps.Publish;
     this.audioCtx = null;
     this.destNode = null;
+    this.capture = null;
     this.connection = null;
     this.broadcast = null;
     this.encoder = null;
@@ -16,16 +17,25 @@ export class MoqBroadcaster {
     this.metaHeartbeat = null;
     this.readMetadata = null;
     this.broadcastId = '';
+    this.relayBaseUrl = '';
     this.lastMetaJson = '';
     this.isLive = false;
+    this.startPromise = null;
+    this.startToken = null;
     this._recordMidi = null;
   }
 
   attach(audioCtx, outputNode) {
     if (this.destNode) return;
+    const destNode = audioCtx.createMediaStreamDestination();
+    try {
+      outputNode.connect(destNode);
+    } catch (error) {
+      try { destNode.disconnect?.(); } catch {}
+      throw error;
+    }
     this.audioCtx = audioCtx;
-    this.destNode = audioCtx.createMediaStreamDestination();
-    outputNode.connect(this.destNode);
+    this.destNode = destNode;
   }
 
   recordMidiNote(status, note, velocity) {
@@ -163,76 +173,143 @@ export class MoqBroadcaster {
 
   async start(baseUrl, pubToken = '', subToken = '') {
     if (this.isLive && this.broadcastId) {
-      return this.buildListenerUrl(baseUrl, this.broadcastId, subToken);
+      return this.buildListenerUrl(this.relayBaseUrl, this.broadcastId, subToken);
+    }
+    if (this.startPromise) {
+      await this.startPromise;
+      if (!this.isLive || !this.broadcastId) throw new Error('MoQ broadcast startup was cancelled.');
+      return this.buildListenerUrl(this.relayBaseUrl, this.broadcastId, subToken);
     }
     if (!this.destNode || !this.audioCtx) throw new Error('Audio mixer is not initialized yet.');
-    if (this.audioCtx.state === 'suspended') await this.audioCtx.resume();
-
-    this.broadcastId = crypto.randomUUID();
-    const name = this.getStreamName(this.broadcastId);
-    const metaName = this.getMetaStreamName(this.broadcastId);
     const audioTrack = this.destNode.stream.getAudioTracks()[0];
-    const publishUrl = this.joinRelayUrl(baseUrl, pubToken);
+    if (!audioTrack || audioTrack.readyState === 'ended') {
+      throw new Error('Audio mixer has no active audio track.');
+    }
 
-    this.connection = new this.Moq.Connection({ url: new URL(publishUrl) });
-    const origin = this.connection.origin.peek() || await this.connection.origin.changed();
-    if (!origin) throw new Error('Failed to connect to MoQ relay.');
-
-    this.broadcast = new this.Publish.Broadcast({
-      origin: this.connection.origin,
-      enabled: true,
-      name: this.Moq.Path.from(name),
+    const token = {};
+    let cancel;
+    token.cancelled = new Promise(resolve => { cancel = resolve; });
+    token.cancel = () => cancel(token);
+    this.startToken = token;
+    const pending = this._start(baseUrl, pubToken, subToken, audioTrack, token);
+    const tracked = pending.finally(() => {
+      if (this.startPromise === tracked) this.startPromise = null;
     });
+    this.startPromise = tracked;
+    return tracked;
+  }
 
-    const capture = new this.Publish.Audio.Capture({ source: audioTrack, enabled: true });
-    this.encoder = new this.Publish.Audio.Encoder('audio', {
-      broadcast: this.broadcast,
-      capture,
-      enabled: true,
-      config: { bitrate: 160_000, numberOfChannels: 2 },
-    });
-
-    this.metaBroadcast = origin.createBroadcast(this.Moq.Path.from(metaName));
-    this.metaTrack = this.metaBroadcast.createTrack('meta.json', { maxAge: 60_000 });
-    this.metaBroadcast.announce();
-
-    this.lastMetaJson = '';
-    this.isLive = true;
-
-    if (this.readMetadata) this.sendMetadata(this.readMetadata(), true);
-
-    clearInterval(this.metaHeartbeat);
-    this.metaHeartbeat = setInterval(() => {
-      if (this.isLive && this.readMetadata) {
-        this.sendMetadata(this.readMetadata(), true);
+  async _start(baseUrl, pubToken, subToken, audioTrack, token) {
+    try {
+      if (this.audioCtx.state === 'suspended') {
+        await this._awaitStart(this.audioCtx.resume(), token);
       }
-    }, 2000);
 
-    return this.buildListenerUrl(baseUrl, this.broadcastId, subToken);
+      this.broadcastId = crypto.randomUUID();
+      const name = this.getStreamName(this.broadcastId);
+      const metaName = this.getMetaStreamName(this.broadcastId);
+      const publishUrl = this.joinRelayUrl(baseUrl, pubToken);
+
+      this.connection = new this.Moq.Connection({ url: new URL(publishUrl) });
+      const origin = this.connection.origin.peek()
+        || await this._awaitStart(this.connection.origin.changed(), token);
+      if (!origin) throw new Error('Failed to connect to MoQ relay.');
+
+      this.broadcast = new this.Publish.Broadcast({
+        origin: this.connection.origin,
+        enabled: true,
+        name: this.Moq.Path.from(name),
+      });
+
+      this.capture = new this.Publish.Audio.Capture({ source: audioTrack, enabled: true });
+      this.encoder = new this.Publish.Audio.Encoder('audio', {
+        broadcast: this.broadcast,
+        capture: this.capture,
+        enabled: true,
+        config: { bitrate: 160_000, numberOfChannels: 2 },
+      });
+
+      this.metaBroadcast = origin.createBroadcast(this.Moq.Path.from(metaName));
+      this.metaTrack = this.metaBroadcast.createTrack('meta.json', { maxAge: 60_000 });
+      this.metaBroadcast.announce();
+
+      this.lastMetaJson = '';
+      this.relayBaseUrl = this.joinRelayUrl(baseUrl);
+      const listenerUrl = this.buildListenerUrl(this.relayBaseUrl, this.broadcastId, subToken);
+      this.isLive = true;
+
+      if (this.readMetadata) this._sendCurrentMetadata(true);
+
+      clearInterval(this.metaHeartbeat);
+      this.metaHeartbeat = setInterval(() => {
+        if (this.isLive && this.readMetadata) this._sendCurrentMetadata(true);
+      }, 2000);
+
+      this.startToken = null;
+      return listenerUrl;
+    } catch (error) {
+      if (this.startToken === token) {
+        this.startToken = null;
+        this._cleanupResources();
+      }
+      throw error;
+    }
+  }
+
+  async _awaitStart(promise, token) {
+    const result = await Promise.race([Promise.resolve(promise), token.cancelled]);
+    if (result === token || this.startToken !== token) {
+      throw new Error('MoQ broadcast startup was cancelled.');
+    }
+    return result;
+  }
+
+  _sendCurrentMetadata(force = false) {
+    try {
+      if (this.readMetadata) return this.sendMetadata(this.readMetadata(), force);
+    } catch (error) {
+      console.warn('MoQ metadata update failed', error);
+    }
   }
 
   sendMetadata(meta, force = false) {
     if (!this.isLive || !this.metaTrack) return;
-    const json = JSON.stringify(meta);
-    if (!force && json === this.lastMetaJson) return;
-    this.lastMetaJson = json;
-    this.metaTrack.writeJson(meta);
+    try {
+      const json = JSON.stringify(meta);
+      if (!force && json === this.lastMetaJson) return;
+      const result = this.metaTrack.writeJson(meta);
+      this.lastMetaJson = json;
+      result?.catch?.(error => console.warn('MoQ metadata write failed', error));
+    } catch (error) {
+      console.warn('MoQ metadata write failed', error);
+    }
   }
 
   stop() {
+    const token = this.startToken;
+    this.startToken = null;
+    this.startPromise = null;
+    token?.cancel();
+    this._cleanupResources();
+  }
+
+  _cleanupResources() {
     clearInterval(this.metaHeartbeat);
     this.metaHeartbeat = null;
     try { this.encoder?.close?.(); } catch {}
+    try { this.capture?.close?.(); } catch {}
     try { this.metaTrack?.close?.(); } catch {}
     try { this.metaBroadcast?.close?.(); } catch {}
     try { this.broadcast?.close?.(); } catch {}
     try { this.connection?.close?.(); } catch {}
     this.encoder = null;
+    this.capture = null;
     this.metaTrack = null;
     this.metaBroadcast = null;
     this.broadcast = null;
     this.connection = null;
     this.broadcastId = '';
+    this.relayBaseUrl = '';
     this.lastMetaJson = '';
     this.isLive = false;
   }
