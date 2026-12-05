@@ -4,6 +4,9 @@ A static, browser-based audio arranger with loop playback, two SoundFont voices,
 MIDI and gamepad control, and a live guitar strummer. The application runs
 directly from its source files; it has no build step.
 
+<img width="1904" height="1079" alt="image" src="https://github.com/user-attachments/assets/43af808a-cd26-4e16-94e8-db39202fd809" />
+
+
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the module dependency map, data
 storage boundaries, and Mermaid diagrams of the main workflows.
 
