@@ -1,0 +1,92 @@
+.mobile-navigation { display: none; }
+
+@media (max-width: 700px) {
+  html, body { height: auto; min-height: 100%; overflow: visible; }
+  body { padding: 6px; }
+  .console { display: block; min-width: 0; width: 100%; height: auto; }
+  .topline { gap: 8px; }
+  .mobile-navigation {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    padding: 4px 0;
+    background: #bed6d3;
+  }
+  .console .mobile-navigation button { min-width: 0; min-height: 44px; padding: 3px; }
+  .console-grid { display: block; }
+  .console-grid > .panel-head,
+  .console-grid > .side-left,
+  .console-grid > .side-right,
+  .console-grid > .browser-area,
+  .console-grid > .mixer,
+  .toolbar { display: none; }
+
+  .console[data-mobile-section="browser"] .console-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+    gap: 4px;
+  }
+  .console[data-mobile-section="browser"] .console-grid > .panel-head {
+    display: block;
+    grid-row: auto;
+    min-height: 68px;
+  }
+  .console[data-mobile-section="browser"] .browser-area {
+    display: block;
+    grid-column: 1 / -1;
+    grid-row: auto;
+    height: auto;
+    min-width: 0;
+    overflow: visible;
+  }
+  .console[data-mobile-section="setup"] .side-left,
+  .console[data-mobile-section="sound"] .side-right,
+  .console[data-mobile-section="mixer"] .mixer,
+  .console[data-mobile-section="play"] .toolbar { display: block; }
+  .side-left, .side-right { overflow: visible; }
+  .panel-head strong { font-size: 13px; }
+  .panel-head small { margin-bottom: 4px; }
+  .console .action-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .console button { min-height: 44px; }
+
+  .browser-area .style-list, .browser-area .patch-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+    max-height: 45vh;
+    overflow-y: auto;
+  }
+  .browser-area .style-list button, .browser-area .patch-list button { overflow-wrap: anywhere; }
+  #voice1-split { height: auto !important; }
+  #voice1-split > div { flex: none !important; max-height: none !important; }
+  #voice1-split .patch-list { max-height: 30vh; }
+  #ppt-browser, #storage-browser { height: auto !important; }
+  #ppt-stage { min-height: 200px !important; }
+  #st-list { max-height: 45vh; }
+  .band-controls { flex-wrap: wrap; }
+  #band-live-row > div { flex-wrap: wrap; }
+  #band-live-row input { min-width: 0; }
+
+  .mixer-title { display: block; writing-mode: horizontal-tb; transform: none; padding: 4px; }
+  .channel {
+    display: grid;
+    grid-template-columns: 55px minmax(0, 1fr) 40px 58px;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .channel input { min-width: 0; }
+  .channel button { min-height: 44px; }
+  .toolbar { margin-top: 6px; }
+  .console[data-mobile-section="play"] .toolbar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .toolbar button { min-width: 0; }
+  .toolbar select, .toolbar input[type="range"] { width: 100%; min-width: 0; }
+  .toolbar label { font-size: 12px; }
+}

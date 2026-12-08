@@ -66,6 +66,8 @@ Open `http://localhost:8000/`.
 
 Hardware input requires a compatible browser and, for some devices, HTTPS or localhost and explicit permission.
 
+On a phone, use **Browse**, **Setup**, **Sound**, **Mixer**, and **Play** to switch between console sections. The desktop console returns automatically on wider screens. Hardware and browser feature availability varies by device.
+
 ## Core features
 
 ### Arranger and mixer
