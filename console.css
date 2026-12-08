@@ -21,6 +21,10 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 .console select, .console input[type="file"] { width: 100%; background: #f0f3f1; color: #172229; border: 1px solid #92a7a6; padding: 5px; }
 .console input[type="range"] { accent-color: #1d7f77; }
 .status { font-size: 11px; overflow-wrap: anywhere; color: #37504e; }
+#beat-counter-container { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border-radius: 8px; background: #1e1e2e; color: #cdd6f4; font-family: monospace; }
+#beat-counter-display { flex: none; white-space: nowrap; }
+#beat-counter-chord { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+#beat-counter-chord #out-chord { padding: 0; border: 0; background: transparent; color: #cdd6f4; font-size: clamp(16px, 2vw, 32px); }
 .style-list, .patch-list { height: 245px; overflow-y: auto; }
 .console .file-list { max-height: none; margin: 0; padding: 0; background: transparent; }
 .console .file-list > strong { display: none; }
@@ -57,7 +61,7 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 .voice-settings .control-row label { margin: 2px; }
 .voice-settings .control-row input { width: 75px; }
 @media (max-width: 800px) { body { overflow-x: auto; } }
-.console-grid { grid-template-columns: 19% 21% 20% 20% 20%; grid-template-rows: auto 1fr auto; }
+.console-grid { grid-template-columns: minmax(220px, 19fr) minmax(0, 21fr) repeat(3, minmax(0, 20fr)); grid-template-rows: auto 1fr auto; }
 .console-grid > .panel-head { grid-row: 1; }
 .console-grid > .panel-head select { margin-top: 6px; }
 .browse-head { cursor: pointer; border: 2px solid transparent; }
@@ -143,4 +147,3 @@ html, body {
     overflow-y: hidden;
   }
 }
-

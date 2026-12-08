@@ -47,6 +47,10 @@
   .console[data-mobile-section="sound"] .side-right,
   .console[data-mobile-section="mixer"] .mixer,
   .console[data-mobile-section="play"] .toolbar { display: block; }
+  .console[data-mobile-section="setup"] #beat-counter-container { display: none; }
+  .console[data-mobile-section="play"] .side-left { display: block; margin: 0; padding: 0; border: 0; background: transparent; }
+  .console[data-mobile-section="play"] .side-left > :not(#beat-counter-container) { display: none; }
+  #beat-counter-chord #out-chord { font-size: clamp(20px, 6vw, 40px); }
   .side-left, .side-right { overflow: visible; }
   .panel-head strong { font-size: 13px; }
   .panel-head small { margin-bottom: 4px; }

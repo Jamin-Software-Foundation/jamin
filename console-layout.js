@@ -9,13 +9,13 @@
         <div class="topline"><span>JAMIN</span><span>A WEB AUDIO LIVE MUSIC ARRANGER</span></div>
         <div class="console-grid">
             <section class="panel-head browse-head" id="head-global" data-browse="band" tabindex="0" role="button"><small>System / Band chat</small><strong>GLOBAL</strong><select id="reg-select" aria-label="Registration"></select></section>
-            <section class="panel-head browse-head" data-browse="style" tabindex="0" role="button"><small>Style / <span id="style-category">No category</span></small><strong id="style-name">SELECT A STYLE</strong><span id="style-tempo"></span> <span id="style-chord"></span></section>
+            <section class="panel-head browse-head" data-browse="style" tabindex="0" role="button"><small>Style / <span id="style-category">No category</span></small><strong id="style-name">SELECT A STYLE</strong><span id="style-tempo"></span></section>
             <section class="panel-head teal browse-head" data-browse="voice1" tabindex="0" role="button"><small>SoundFont / Voice 1</small><strong id="voice1-name">NO VOICE SELECTED</strong></section>
             <section class="panel-head browse-head" data-browse="voice2" tabindex="0" role="button"><small>SoundFont / Voice 2</small><strong id="voice2-name">NO VOICE SELECTED</strong></section>
             <section class="panel-head browse-head" data-browse="rig" tabindex="0" role="button"><small>Selected part / Rig</small><strong id="selected-voice-label">VOICE 1</strong></section>
             <section class="panel-body side-left"><div class="action-grid" id="global-actions"></div>
                 <div class="status" id="global-status"></div><p class="status" id="engine-status" role="status">Choose a root folder to begin.</p>
-				<div id="beat-counter-container"></div>				
+                <div id="beat-counter-container"><div id="beat-counter-display"></div><div id="beat-counter-chord"></div></div>
 			</section>
             <section class="panel-body browser-area" id="browser-area"><div class="browser-title" id="browser-title"></div>
 				<div class="style-list" id="style-browser"></div>
@@ -251,7 +251,7 @@
     old('ctrl-tempo').setAttribute('aria-label', 'Tempo shift');
     const diagnostics = old('diagnostics');
     diagnostics.append(old('out-tempo').closest('.data-card'), old('out-chord').closest('.data-card'), old('virtual-keyboard'), old('sf2-input'), old('sf2-play-btn'), old('log-window'));
-    old('style-chord').appendChild(old('out-chord'));
+    old('beat-counter-chord').appendChild(old('out-chord'));
     old('sf2-input').setAttribute('aria-label', 'Upload SoundFont for selected voice');
     old('sf2-play-btn').textContent = 'Test selected voice';
 })();
@@ -273,7 +273,7 @@ class BeatCounterWidget {
 
   render() {
     this.container.innerHTML = `
-      <div style="font-family: monospace; background: #1e1e2e; color: #cdd6f4; padding: 16px; border-radius: 8px; display: inline-block; min-width: 220px;">
+      <div>
         <div style="font-size: 12px; color: #a6adc8; margin-bottom: 4px;">BAR : BEAT</div>
         <div id="bc-display" style="font-size: 32px; font-weight: bold; letter-spacing: 2px;">1 : 1</div>
         <div id="bc-dots" style="display: flex; gap: 8px; margin-top: 12px;"></div>
@@ -338,4 +338,3 @@ class BeatCounterWidget {
     this.rafId = requestAnimationFrame(this.update);
   };
 }
-

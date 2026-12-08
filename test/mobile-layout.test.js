@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../mobile-layout.js', import.meta.url), 'utf8');
+const consoleSource = await readFile(new URL('../console-layout.js', import.meta.url), 'utf8');
+const mobileStyles = await readFile(new URL('../mobile-layout.css', import.meta.url), 'utf8');
 
 function harness(mobile = true) {
     class Element {
@@ -55,4 +57,37 @@ test('opening a browser view on desktop does not change the selected phone secti
     h.screen.matches = true;
     h.listeners['jamin-browser-shown']();
     assert.equal(h.consoleElement.dataset.mobileSection, 'browser');
+});
+
+test('mobile setup hides the counter and play shows it with the performance controls', () => {
+    assert.match(mobileStyles, /\.console\[data-mobile-section="setup"\] #beat-counter-container\s*\{\s*display:\s*none/);
+    assert.match(mobileStyles, /\.console\[data-mobile-section="play"\] \.side-left\s*\{\s*display:\s*block/);
+    assert.match(mobileStyles, /\.console\[data-mobile-section="play"\] \.side-left > :not\(#beat-counter-container\)\s*\{\s*display:\s*none/);
+    assert.match(consoleSource, /id="beat-counter-container"><div id="beat-counter-display"><\/div><div id="beat-counter-chord"/);
+    assert.match(consoleSource, /old\('beat-counter-chord'\)\.appendChild\(old\('out-chord'\)\)/);
+});
+
+test('recreating the beat display preserves the current chord', () => {
+    const display = { textContent: '' };
+    const dots = { children: [], appendChild(dot) { this.children.push(dot); } };
+    const counter = {
+        set innerHTML(value) { this.html = value; dots.children = []; },
+        querySelector(selector) { return selector === '#bc-display' ? display : dots; }
+    };
+    const chord = { textContent: 'C# Min7 / G#' };
+    const document = { querySelector: () => counter, createElement: () => ({ style: {} }) };
+    const context = { document, requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
+    const widgetSource = consoleSource.slice(consoleSource.indexOf('class BeatCounterWidget'));
+    const Widget = vm.runInNewContext(`${widgetSource}\nBeatCounterWidget`, context);
+    const audio = { currentTime: 0 };
+    const widget = new Widget('#beat-counter-display', audio);
+    widget.start();
+    audio.currentTime = 2.5;
+    widget.update();
+    assert.equal(display.textContent, '2 : 2');
+    widget.stop();
+    assert.equal(display.textContent, '1 : 1');
+    new Widget('#beat-counter-display', audio);
+    assert.equal(dots.children.length, 4);
+    assert.equal(chord.textContent, 'C# Min7 / G#');
 });
