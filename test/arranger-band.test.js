@@ -6,7 +6,7 @@ test('synchronized playback starts loops and beat counter at the received phase 
   const oldDocument = globalThis.document, oldCounter = globalThis.BeatCounterWidget;
   const elements = {
     'ctrl-tempo': { value: '0' }, 'ctrl-key': { value: 'C' }, 'btn-play': { innerHTML: '' },
-    'auto-fill': { checked: false }
+    'auto-fill': { checked: false }, 'out-chord': { innerText: '' }
   };
   const starts = [], counters = [];
   globalThis.document = {
@@ -15,7 +15,7 @@ test('synchronized playback starts loops and beat counter at the received phase 
     querySelectorAll: () => []
   };
   globalThis.BeatCounterWidget = class {
-    constructor() { counters.push(this); }
+    constructor(container) { this.container = container; counters.push(this); }
     setBpm(bpm) { this.bpm = bpm; }
     start(time) { this.startTime = time; }
     stop() { this.stopped = true; }
@@ -34,6 +34,9 @@ test('synchronized playback starts loops and beat counter at the received phase 
   try {
     const player = createArrangerPlayer({ getAudio: () => audio, ensureMixer: () => ({ drums: {}, bass: {}, chords: {} }), strummer, logger() {} });
     player.setStyleData(120, { drums: { INT3: { duration: 8 } }, bass: {}, chords: {} });
+    assert.equal(counters[0].container, '#beat-counter-display');
+    player.changeChord('Min7', 1, 8);
+    assert.equal(elements['out-chord'].innerText, 'C# Min7 / G#');
     player.syncPlayback(true, 3);
     assert.equal(player.getState().isPlaying, true);
     assert.deepEqual(starts, [[10.03, 3]]);

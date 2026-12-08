@@ -301,7 +301,7 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
       loopAudioBuffers = buffers;
       const effectiveBpm = Math.ceil(tempo * getRate());
       strummer.clock.bpm = effectiveBpm;
-      beatCounter = new BeatCounterWidget('#beat-counter-container', getAudio(), { bpm: effectiveBpm, beatsPerBar: 4 });
+      beatCounter = new BeatCounterWidget('#beat-counter-display', getAudio(), { bpm: effectiveBpm, beatsPerBar: 4 });
     },	  
     toggleStartEnd, stopImmediate, changeChord, setVariation,
     restart: () => { stopImmediate(); isPlaying = true; document.querySelector('#btn-play').innerHTML = 'END'; startChannels(); onTransport(); },
