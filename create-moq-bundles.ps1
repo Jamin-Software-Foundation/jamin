@@ -11,14 +11,14 @@ const esbuild = require('esbuild');
 (async () => {
   await esbuild.build({
     stdin: {
-      contents: "export * as Moq from '@moq/net'; export * as Publish from '@moq/publish';",
+      contents: "import '@moq/publish/element'; export * as Publish from '@moq/publish'; export * as Moq from '@moq/net'; ",
       resolveDir: process.cwd(),
     },
     bundle: true,
     format: 'esm',
     minify: true,
     platform: 'browser',
-    outfile: 'vendor/moq/moq-publish.bundle.js',
+    outfile: 'vendor/moq/moq-publish-element.bundle.js',
   });
 
   await esbuild.build({

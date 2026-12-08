@@ -21,7 +21,14 @@ export function listBandAssetFiles(root, path) {
 
 export async function styleBandAssetPaths(root, entry) {
   const folders = getStyleAudioFolders(await readAsset(entry));
-  const paths = [entry.path.replace(/^assets\//, '')];
+  const kstPath = entry.path.replace(/^assets\//, '');
+  const paths = [kstPath];
+
+  const pptxPath = kstPath.replace(/\.kst$/i, '.pptx');
+  if (findBandAsset(root, pptxPath)?.type === 'file') {
+    paths.push(pptxPath);
+  }
+
   for (const [type, names] of [['LiveDrum', [folders.drum]], ['RealBass', folders.bass], ['RealChord', folders.chord]]) {
     for (const name of names.filter(Boolean)) {
       for (const file of listBandAssetFiles(root, `USER_MODELING/${type}/${name}`)) {
@@ -31,6 +38,7 @@ export async function styleBandAssetPaths(root, entry) {
   }
   return [...new Set(paths)];
 }
+
 
 export function missingBandAssetPaths(root, paths) {
   return paths.filter(path => {

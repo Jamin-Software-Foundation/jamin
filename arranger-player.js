@@ -4,7 +4,7 @@ const variations = ['ARRA', 'ARRB', 'ARRC', 'ARRD', 'ARRA_1', 'ARRB_1', 'ARRC_1'
 const fills = ['FILA', 'FILB', 'FILC', 'FILD'], breaks = ['BRKA', 'BRKB', 'BRKC', 'BRKD'];
 const intros = ['INT1', 'INT2', 'INT3'], endings = ['END1', 'END2', 'END3'];
 
-export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, onTransport = () => {} }) {
+export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, onTransport = () => {}, onVariation = () => {} }) {
   let loopAudioBuffers = { drums: {}, bass: {}, chords: {} };
   let activeSources = [], tempo = 120, isPlaying = false, endingScheduled = false;
   let barDuration = null, barStartTime = null, currentVariation = 0, altVariation = false;
@@ -231,10 +231,11 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
     });
   }
 
-  function setVariation(varNo) {
+  function setVariation(varNo, source = 'direct') {
     currentVariation = varNo;
     altVariation = varNo >= 4;
     strummer.setVariationIndex?.(varNo);
+    onVariation(varNo, source);
 
     document.querySelectorAll('.btn-var').forEach((b, i) => b.classList.toggle('active', i === currentVariation % 4));
     const altBtn = document.getElementById('btn-arr-x');
@@ -318,10 +319,18 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
     requestVariation: () => { variationRequested = true; },
     setIntroEnding: (idx) => { introEnding = idx; },
     toggleSolo: () => { soloActive = !soloActive; return soloActive; },
-    toggleAlt: () => { altVariation = !altVariation; if (isPlaying) setVariation((currentVariation % 4) + (altVariation ? 4 : 0)); },
-    nextVar: () => setVariation(((currentVariation + 1) % 4) + (altVariation ? 4 : 0)),
-    prevVar: () => setVariation(((Math.max(0, currentVariation) + 3) % 4) + (altVariation ? 4 : 0)),
-    setVarLetter: (l) => setVariation(l + (altVariation ? 4 : 0)),
+    toggleAlt: () => {
+      altVariation = !altVariation;
+      const altBtn = document.getElementById('btn-arr-x');
+      if (altBtn) {
+        altBtn.setAttribute('aria-pressed', String(altVariation));
+        altBtn.textContent = altVariation ? 'VAR 1-8' : 'VAR 1-4';
+      }
+      if (isPlaying) setVariation((currentVariation % 4) + (altVariation ? 4 : 0), 'direct');
+    },
+    nextVar: () => setVariation(((currentVariation + 1) % 4) + (altVariation ? 4 : 0), 'next'),
+    prevVar: () => setVariation(((Math.max(0, currentVariation) + 3) % 4) + (altVariation ? 4 : 0), 'prev'),
+    setVarLetter: (l) => setVariation(l + (altVariation ? 4 : 0), 'direct'),
     getState: () => ({ isPlaying, endingScheduled, tempo, introEnding, currentVariation, altVariation, soloActive, currentChordType, currentChordRoot, currentBassRoot }),
     playFill: (idx) => playDrumTransition(fills.at(idx % 4)),
     playBreak: () => playDrumTransition(breaks.at(Math.max(0, currentVariation) % 4)),	

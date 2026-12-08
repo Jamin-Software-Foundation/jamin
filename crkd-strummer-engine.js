@@ -14,6 +14,7 @@ export class CRKDStrummerEngine {
     this.onFillBreak = options.onFillBreak || (() => {});
     this.onRecallReg = options.onRecallReg || (() => {});
     this.onTranspose = options.onTranspose || (() => {});
+    this.onNoFretStrum = options.onNoFretStrum || (() => {});
 
     this.voice = new DualGuitarVoice(options.voices || null, (voiceKey, isMuted) => {
       const mixerKey = voiceKey === 'guitar' ? 'voice1' : 'voice2';
@@ -108,6 +109,9 @@ export class CRKDStrummerEngine {
     const isArpMode = Boolean(ARPEGGIO_SEQUENCES[this.playMode]);
 
     if (!this.autoHold && this.currentFretMask === 0) {
+      if (this.onNoFretStrum(direction)) {
+        return this.emitState();
+      }
       if (isArpMode && this.lastValidVoicing) {
         this.voice.playPadChord(this.lastValidVoicing);
         this.voice.strumChord(this.lastValidVoicing, {

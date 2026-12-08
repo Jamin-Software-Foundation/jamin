@@ -350,3 +350,116 @@ export async function saveImportedAsset(path, data, audio) {
     tx.objectStore('files').put(audio ? { blob, frames: audio.frames, sampleRate: audio.sampleRate } : blob, path);
     await transactionDone(tx);
 }
+
+export async function deleteImportedAsset(path) {
+    const db = await openDatabase();
+    const tx = db.transaction('files', 'readwrite');
+    tx.objectStore('files').delete(path);
+    await transactionDone(tx);
+}
+
+export async function listAllImportedAssets() {
+    const db = await openDatabase();
+    const tx = db.transaction('files', 'readonly');
+    const store = tx.objectStore('files');
+    const items = [];
+
+    await new Promise((resolve, reject) => {
+        const req = store.openCursor();
+        req.onsuccess = event => {
+            const cursor = event.target.result;
+            if (!cursor) return resolve();
+            const val = cursor.value;
+            const blob = val?.blob || val;
+            items.push({
+                path: cursor.key,
+                size: blob?.size || 0,
+                type: blob?.type || '',
+                hasAudioMeta: Boolean(val?.blob),
+            });
+            cursor.continue();
+        };
+        req.onerror = () => reject(req.error);
+    });
+
+    await transactionDone(tx);
+    return items.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+export async function deleteImportedAssetsBatch(paths) {
+    if (!paths.length) return;
+    const db = await openDatabase();
+    const tx = db.transaction('files', 'readwrite');
+    const store = tx.objectStore('files');
+    for (const path of paths) store.delete(path);
+    await transactionDone(tx);
+}
+
+export async function clearStagingStore() {
+    const db = await openDatabase();
+    const tx = db.transaction('staging', 'readwrite');
+    const countReq = tx.objectStore('staging').count();
+    let cleared = 0;
+    countReq.onsuccess = () => { cleared = countReq.result; };
+    tx.objectStore('staging').clear();
+    await transactionDone(tx);
+    return cleared;
+}
+
+export async function getStorageUsageEstimate() {
+    if (!navigator.storage?.estimate) return null;
+    return navigator.storage.estimate();
+}
+
+export async function exportBackupZip(paths = null, progress = () => {}) {
+    const db = await openDatabase();
+    const targetPaths = paths ?? await new Promise((resolve, reject) => {
+        const req = db.transaction('files', 'readonly').objectStore('files').getAllKeys();
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+
+    if (!targetPaths.length) throw new Error('No imported files in IndexedDB to export.');
+
+    const chunks = [];
+    let zipError = null;
+
+    const zip = new fflate.Zip((err, data, final) => {
+        if (err) {
+            zipError = err;
+            return;
+        }
+        if (data?.length) chunks.push(data);
+    });
+
+    for (let i = 0; i < targetPaths.length; i++) {
+        if (zipError) throw zipError;
+        const path = targetPaths[i];
+        const value = await readImportedValue(path);
+        const blob = value?.blob || value;
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+
+        // Use ZipPassThrough (store without re-compressing already compressed .ogg/.flac/.pptx/.sf2)
+        const entry = new fflate.ZipPassThrough(path);
+        zip.add(entry);
+        entry.push(bytes, true);
+
+        progress(i + 1, targetPaths.length, path);
+    }
+
+    zip.end();
+    if (zipError) throw zipError;
+
+    const zipBlob = new Blob(chunks, { type: 'application/zip' });
+    const url = URL.createObjectURL(zipBlob);
+    const link = document.createElement('a');
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `jamin-assets-backup-${dateStamp}.zip`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+    return targetPaths.length;
+}

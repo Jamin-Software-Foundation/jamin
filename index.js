@@ -1,6 +1,7 @@
+import { createPptPresenter } from './ppt-presenter.js';
 import { MoqBroadcaster } from './moq-broadcaster.js';
 import { createVoices } from './voices.js';
-import { importAssets, mergeImportedAssets, readAsset, readAssetForTransfer, saveImportedAsset } from './imported-assets.js';
+import { importAssets, mergeImportedAssets, readAsset, readAssetForTransfer, saveImportedAsset, deleteImportedAsset } from './imported-assets.js';
 import { createStrumSeqBrowser } from './strumseq-browser.js';
 import { scanStyleFolderDeep, parseAndLoadKst } from './kshp-loader.js';
 import { initMidiAndKeyboard } from './midi-keyboard.js';
@@ -11,6 +12,7 @@ import { initRigBridge } from './rig-bridge.js';
 import { initBandSession, missingAssetPaths } from './band-session.js';
 import { getBandMixerState, applyBandMixerState } from './band-mixer.js';
 import { findBandAsset, listBandAssetFiles, styleBandAssetPaths, missingBandAssetPaths, missingStyleAssetPaths } from './band-assets.js';
+import { createAssetManager } from './asset-manager.js';
 
 let audioCtx = null, mixer = null, rootDirJson = null, selectedStyleInfo = null, rigBridge = null;
 let band = null;
@@ -64,8 +66,84 @@ const voices = createVoices(getAudio, ensureMixer, logger, (s) => rigBridge?.att
 const tempoInput = document.getElementById('ctrl-tempo'), keyInput = document.getElementById('ctrl-key');
 const bridgeRef = { strummer: null };
 
+const pptPresenter = createPptPresenter({
+  logger,
+  onFileLoaded: async (buffer, fileName) => {
+    if (!selectedStyleInfo?.handle?.path) {
+      pptPresenter.setCanDelete(false);
+      logger(`Loaded ${fileName} (not saved: no active style selected).`);
+      return;
+    }
+
+    const targetPath = selectedStyleInfo.handle.path
+      .replace(/^assets\//, '')
+      .replace(/\.kst$/i, '.pptx');
+
+    const alreadyExists = Boolean(findMatchingPptxEntry(rootDirJson, selectedStyleInfo.handle));
+    const promptMsg = alreadyExists
+      ? `"${selectedStyleInfo.name}" already has a saved presentation.\n\nOverwrite "${targetPath}" with "${fileName}"?`
+      : `Save "${fileName}" as "${targetPath}" so it loads automatically with this style?`;
+
+    if (!window.confirm(promptMsg)) {
+      logger(`Loaded ${fileName} for this session only (not saved to ${targetPath}).`);
+      return;
+    }
+
+    await saveImportedAsset(targetPath, buffer);
+    if (rootDirJson) {
+      await mergeImportedAssets(rootDirJson);
+    }
+    pptPresenter.setCanDelete(true);
+    logger(`Saved ${fileName} as ${targetPath}`);
+  },
+  onDeleteRequested: async () => {
+    if (!selectedStyleInfo?.handle?.path) return;
+    const matchingPptx = findMatchingPptxEntry(rootDirJson, selectedStyleInfo.handle);
+    if (!matchingPptx?.imported) {
+      logger('Only user-saved presentations in IndexedDB can be deleted.');
+      return;
+    }
+
+    if (!window.confirm(`Delete saved presentation "${matchingPptx.path}" from browser storage?`)) return;
+
+    await deleteImportedAsset(matchingPptx.path);
+
+    // Reload clean manifest tree so deleted node is removed (or static fallback is restored)
+    const freshManifest = await (await fetch('./manifest.json')).json();
+    rootDirJson = await mergeImportedAssets(freshManifest);
+
+    const fallbackPptx = findMatchingPptxEntry(rootDirJson, selectedStyleInfo.handle);
+    if (fallbackPptx) {
+      await pptPresenter.loadArrayBuffer(await readAsset(fallbackPptx), fallbackPptx.name);
+      pptPresenter.setCanDelete(Boolean(fallbackPptx.imported));
+      logger(`Deleted saved override; restored built-in ${fallbackPptx.name}.`);
+    } else {
+      pptPresenter.clear();
+      logger(`Deleted ${matchingPptx.path}.`);
+    }
+  }
+});
+window.addEventListener('jamin-ppt-shown', () => pptPresenter.refreshView());
+
+const assetManager = createAssetManager({
+  getRootDir: () => rootDirJson,
+  logger,
+  onAssetsChanged: async () => {
+    if (rootDirJson) await initializeAssets();
+  },
+});
+window.addEventListener('jamin-storage-shown', () => assetManager.refresh());
+
+
 const arranger = createArrangerPlayer({
-  getAudio, ensureMixer, logger, onTransport: () => band?.publishState('transport'),
+  getAudio, ensureMixer, logger,
+  onTransport: () => {
+    band?.publishState('transport');
+    pptPresenter.onTransportStartOrStop();
+  },
+  onVariation: () => {
+    if (band?.isLeader()) band.publishState('transport');
+  },
   strummer: {
     set externalClockLocked(v) { if (bridgeRef.strummer) bridgeRef.strummer.externalClockLocked = v; },
     clock: { get isRunning() { return Boolean(bridgeRef.strummer?.clock.isRunning); }, get barStartTimeSec() { return bridgeRef.strummer?.clock.barStartTimeSec ?? null; }, set bpm(v) { if (bridgeRef.strummer) bridgeRef.strummer.clock.bpm = v; } },
@@ -75,7 +153,21 @@ const arranger = createArrangerPlayer({
 
 moqBroadcaster.observeMetadata(arranger);
 
-const guitar = createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs: () => rigBridge?.regs, logger, onGamepad: buttons => band?.sendGuitar(buttons), onMixerChange: () => band?.publishState('mixer'), canControlTransport: () => !band?.active() || band.isLeader() });
+const guitar = createCrkdBridge({
+  getAudio, voices, arranger, mixerState, mixerUpdaters,
+  getRegs: () => rigBridge?.regs,
+  logger,
+  onGamepad: buttons => band?.sendGuitar(buttons),
+  onMixerChange: () => band?.publishState('mixer'),
+  canControlTransport: () => !band?.active() || band.isLeader(),
+  onNoFretStrum: direction => {
+    if (!pptPresenter.isActive()) return false;
+    if (direction === 'down') pptPresenter.nextSlide();
+    else if (direction === 'up') pptPresenter.prevSlide();
+    return true;
+  }
+});
+
 const { strummer, isGuitarEnabled } = guitar;
 bridgeRef.strummer = strummer;
 const strumSeqBrowser = createStrumSeqBrowser('strumseq-browser', 'strumseq-status', xml => strummer.loadStrumSeqXML(xml, Boolean(selectedStyleInfo)), logger);
@@ -100,6 +192,22 @@ function renderStyles() {
 }
 
 let styleLoadToken = 0, styleLoaded = false;
+
+function findMatchingPptxEntry(rootJson, kstEntry) {
+  if (!rootJson || !kstEntry?.path) return null;
+  const parts = kstEntry.path.replace(/^assets\//, '').split('/');
+  const pptxName = parts.pop().replace(/\.kst$/i, '.pptx');
+
+  let folder = rootJson;
+  for (const dir of parts) {
+    folder = folder?.list?.[dir];
+    if (!folder) return null;
+  }
+
+  return folder.children?.find(
+    c => c.type === 'file' && c.name.toLowerCase() === pptxName.toLowerCase()
+  ) || null;
+}
 
 async function selectStyle(entry, genre) {
   const token = ++styleLoadToken;
@@ -134,6 +242,19 @@ async function selectStyle(entry, genre) {
     );
     if (token !== styleLoadToken) return;
     arranger.setStyleData(loaded.tempo, loaded.loopAudioBuffers);
+
+    const matchingPptx = findMatchingPptxEntry(rootDirJson, entry);
+    if (matchingPptx) {
+      const pptxBuffer = await readAsset(matchingPptx);
+      if (token === styleLoadToken) {
+        window.showBrowser('ppt');
+        await pptPresenter.loadArrayBuffer(pptxBuffer, matchingPptx.name);
+        pptPresenter.setCanDelete(Boolean(matchingPptx.imported));
+      }
+    } else if (token === styleLoadToken) {
+      pptPresenter.clear();
+    }
+	
     styleLoaded = true;
     const effectiveBpm = Math.ceil(loaded.tempo * Math.pow(2, Number(tempoInput.value) / 12));
     rigBridge?.syncTempo(effectiveBpm);
@@ -353,6 +474,7 @@ band = initBandSession({
         document.getElementById('style-name').textContent = 'SELECT A STYLE';
         document.getElementById('style-category').textContent = 'No category';
         document.getElementById('btn-play').disabled = true;
+        pptPresenter.clear();
         renderStyles();
       }
     }
