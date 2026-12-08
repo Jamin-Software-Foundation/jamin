@@ -114,7 +114,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
       strummer.gamepad.reset();
       pad = Array.from(pads).find(c => c?.connected && c.mapping === 'standard');
       guitarIndex = pad ? pad.index : null;
-      guitarStatus.textContent = pad ? `Guitar: ${pad.id}` : 'Waiting for standard gamepad';
+      guitarStatus.textContent = pad ? `Guitar: On` : 'Waiting....';
     }
     if (pad) {
       const ctx = getAudio();

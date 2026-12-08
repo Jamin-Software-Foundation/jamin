@@ -15,7 +15,7 @@ export function createGuitarRig(getAudio, ensureMixer, onLoadIrPath, onChange = 
       #rig-ir-select, #rig-ir-file { background: #09090b; color: #f4f4f5; border: 1px solid #52525b; border-radius: 4px; padding: 3px 4px; color-scheme: dark; }
       #rig-ir-file::file-selector-button { background: #27272a; color: #f4f4f5; border: 1px solid #52525b; border-radius: 3px; padding: 2px 6px; margin-right: 4px; cursor: pointer; }
     </style>
-    <div id="rig-status-bar" style="font-size:0.75rem; margin-bottom:8px; opacity:0.85;">Mode: Bypassed (Enable Guitar Mode to engage)</div>
+    <div id="rig-status-bar" style="font-size:0.75rem; margin-bottom:8px; opacity:0.85; color: black;">Mode: Bypassed (Enable Guitar Mode to engage)</div>
     <div style="display:flex; gap:8px; align-items:stretch; flex-wrap:wrap;">
       <div id="rig-board">${Array.from(Array(5), (_, i) => `<div class="slot"><small style="font-size:0.62rem; opacity:0.7;">SLOT ${i + 1}</small></div>`).join('')}</div>
       <div style="width:145px; min-height:175px; background:#18181b; border:2px solid #71717a; border-radius:8px; padding:6px; display:flex; flex-direction:column; align-items:center; justify-content:space-between;">

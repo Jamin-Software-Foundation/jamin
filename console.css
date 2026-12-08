@@ -70,7 +70,7 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 .browser-area .style-list, .browser-area .patch-list { height: 400px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px; align-content: start; }
 .browser-area [hidden] { display: none !important; }
 .browser-area .style-list button, .browser-area .patch-list button { margin: 0; }
-.browser-area button.group { background: linear-gradient(#e6efe9, #b3c9c4); font-weight: bold; }
+/*.browser-area button.group { background: linear-gradient(#e6efe9, #b3c9c4); font-weight: bold; }*/
 .browser-area button.back { grid-column: 1 / -1; background: linear-gradient(#6f7a7a, #535f60); color: white; }
 .browser-area .file-list { display: contents; }
 .mixer { grid-column: 2 / 5; grid-row: 3; }
