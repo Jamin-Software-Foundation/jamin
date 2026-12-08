@@ -1,272 +1,207 @@
 # Jamin
 
-A static, browser-based audio arranger with loop playback, two SoundFont voices,
-MIDI and gamepad control, and a live guitar strummer. The application runs
-directly from its source files; it has no build step.
+Jamin is a static, browser-based live music arranger. It combines:
 
-<img width="1904" height="1079" alt="image" src="https://github.com/user-attachments/assets/43af808a-cd26-4e16-94e8-db39202fd809" />
+- Ketron-style accompaniment loops with bar-quantized variations, fills, breaks, and endings
+- Two independent SoundFont voices
+- Web MIDI, an on-screen keyboard, Bluetooth NeoUke input, and CRKD guitar-controller input
+- A live strum sequencer, dual-guitar/voice engine, and guitar pedalboard/IR cabinet
+- Registrations, imported assets, and browser-local storage
+- Peer-to-peer band sessions with chat, role assignment, controller sharing, WebRTC voice, and external instrument audio
+- Optional Media over QUIC performance broadcasts and a separate audience stage
+- PPTX presentation control, including an optional second-screen audience view
+- Offline installation through a service worker
 
+The app has no server runtime or build step. The repository is served as static files, and the browser executes local JavaScript modules directly.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the module dependency map, data
-storage boundaries, and Mermaid diagrams of the main workflows.
+<img width="1904" height="1079" alt="Jamin console" src="https://github.com/user-attachments/assets/43af808a-cd26-4e16-94e8-db39202fd809" />
 
-## How the application fits together
+See [ARCHITECTURE.md](ARCHITECTURE.md) for module dependencies, persistence boundaries, and detailed Mermaid workflows.
 
-Jamin is one static browser application, not a set of independently deployed
-projects. `index.js` composes its feature modules; the browser loads source
-files directly, and audio, imported assets, and band playback are handled
-locally by each member's browser.
+## How it works
 
 ```mermaid
 flowchart LR
-    Page["index.html<br/>DOM and import map"] --> Layout["console-layout.js<br/>performance UI"]
-    Page --> App["index.js<br/>composition root"]
-    Layout --> App
-
-    App --> Assets["manifest + imported-assets.js"]
-    Assets --> Style["kshp-loader.js<br/>style and loop loading"]
-    Style --> Arranger["arranger-player.js"]
-    App --> Inputs["MIDI / CRKD gamepad / NeoUke"]
-    Inputs --> Arranger
-    Inputs --> Synth["voices.js + SpessaSynth"]
+    HTML["index.html"] --> Layout["console-layout.js"]
+    HTML --> Offline["offline.js"]
+    Layout --> App["index.js"]
+    App --> Assets["Manifest + IndexedDB"]
+    App --> Arranger["Arranger player"]
+    App --> Synth["Two SoundFont voices"]
+    App --> Guitar["Guitar controller"]
+    App --> Band["Band session"]
+    App --> Present["PPT presenter"]
+    App --> Broadcast["MoQ broadcaster"]
+    Inputs["MIDI / keyboard / NeoUke / CRKD"] --> Arranger
+    Inputs --> Synth
+    Assets --> KST["KST & loop loader"]
+    KST --> Arranger
     Arranger --> Mixer["Web Audio mixer"]
     Synth --> Mixer
-    Rig["guitar rig + IR cabinet"] --> Mixer
-
-    App --> Band["band-session.js<br/>band-protocol / performance / ui"]
-    Band --> BandAssets["band-asset-sync.js"]
-    Band --> BandAudio["band-audio-io.js<br/>capture &amp; remotes"]
-    BandAudio --> Mixer
-    Band <-->|"state, controls, chat, voice"| Peers["other browsers"]
-    BandAudio <-->|"unreliable PCM &amp; RTT pings"| Peers
-    Band -. "RTT-synced local playback" .-> Arranger
-    Band -. "local assets and rendering" .-> Synth
-
-    Page --> Offline["offline.js"]
-    Offline --> Worker["service-worker.js"]
-    Worker --> Cache["app shell + manifest assets"]
-
+    Guitar --> Synth
+    Mixer --> Output["Speakers"]
+    Mixer --> Broadcast
+    Band <-->|"Trystero + WebRTC"| Peers["Other browsers"]
+    Band --> Mixer
+    Present --> Audience["Second-screen BroadcastChannel"]
+    Broadcast --> Relay["MoQ relay"]
+    Relay --> Listener["listen/ audience stage"]
 ```
 
-### From assets to playback
+## Quick start
 
-```mermaid
-sequenceDiagram
-    actor Performer
-    participant App as index.js
-    participant Assets as manifest + IndexedDB
-    participant Loader as kshp-loader.js
-    participant Player as arranger-player.js
-    participant Input as MIDI / guitar controls
-    participant Audio as Web Audio mixer
-
-    Performer->>App: Turn assets on
-    App->>Assets: Load manifest and overlay imports
-    Assets-->>App: Merged asset tree
-    Performer->>App: Select a KST style
-    App->>Loader: Parse style and load referenced loops
-    Loader->>Assets: Read style and audio files
-    Assets-->>Loader: Asset data
-    Loader-->>App: Tempo and decoded loop buffers
-    App->>Player: Set style data
-    Performer->>Input: Start, change chord, or select variation
-    Input->>Player: Arranger commands
-    Player->>Audio: Schedule quantized accompaniment
-    Input->>Audio: SoundFont notes and guitar processing
-    Audio-->>Performer: Mixed browser audio output
-```
-
-## Run and test
-
-Serve the repository root over localhost or HTTPS, then open it in a
-Web-Audio-capable browser. The browser loads `index.html`, which assembles the
-console UI and starts the application. For example, from the repository root:
+Serve the repository over localhost or HTTPS:
 
 ```sh
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000/`. Hardware input requires browser support and
-device permissions. Install the Node dependencies and run the regression tests
-with `npm install` and `npm test`; these are for development and are not needed
-to run the app.
+Open `http://localhost:8000/`.
 
-## Offline use
+1. Press **OFF/ON** to load `manifest.json` and the browser's imported assets.
+2. Select a style in the Style browser.
+3. Select patches for Voice 1 and Voice 2.
+4. Enable MIDI, NeoUke, or the guitar controller.
+5. Press **START** to begin the arranger.
 
-Open Jamin over HTTPS or localhost while connected and keep the page open until
-the Global status says **Offline ready**. The service worker downloads the app
-shell and all bundled files listed in `manifest.json` (about 928 MB in this
-checkout), so sufficient browser storage is required. A connection is required
-for the initial download and updates; an incomplete download is not
-offline-ready. If preparation fails, check the connection and storage, then
-reload to retry. Browser storage eviction or clearing site data removes the
-offline copy and imported files.
+Hardware input requires a compatible browser and, for some devices, HTTPS or localhost and explicit permission.
 
-After preparation, reopen the same URL offline. Imported assets remain in the
-browser's local IndexedDB; hardware features still require compatible devices,
-browser support and any required permissions. Offline updates may wait until
-all Jamin tabs are closed. To deploy an update, increment `CACHE_NAME` in
-`service-worker.js` whenever the app shell or bundled assets change, and keep
-its shell list and `manifest.json` in sync with the deployed files. Files
-listed in the manifest must actually be deployed.
+## Core features
 
-## Guitar gamepad & live strummer
+### Arranger and mixer
 
-Connect the CRKD multi-platform Les Paul USB receiver, select PC and guitar
-default mode (not KEYJAM or Festival), then press **Guitar Off** to enable the
-input (the button changes to **Guitar On**). Press a controller button if the
-browser has not yet exposed it. The first standard gamepad is used until
-disconnected; disable other gamepads to avoid selecting the wrong device.
-Browser/OS support for the Gamepad API and its standard mapping is required.
+- Loads `.KST` style metadata and drum, bass, and chord loop folders.
+- Supports tempo shift, key transpose, eight arranger variations, fills, breaks, and quantized endings.
+- Synchronizes arranger downbeats with an active `.strumseq` guitar clock.
+- Provides separate drum, bass, chord, Voice 1, Voice 2, and master channels.
+- Applies a shared DynamicsCompressor limiter at the master output.
+- Saves and recalls 20 local registrations containing style and performance settings.
 
-### Playing chords, strums & dual voices
-Pressing fret combinations stages the next chord relative to the arranger key;
-flicking or holding the **strum bar up or down** commits the chord change and
-plays both SoundFont voices:
-* **Voice 1 (Primary Guitar):** Plays 6-string strummed chords, `.strumseq`
-  rhythmic patterns, alternating root/5th basslines, fingerstyle arpeggios, or
-  no-fret percussive guitar noises. Automatically switches to a tight, dry
-  mix during strumming and Boom-Chick modes and opens into subtle room ambience
-  during fingerstyle arpeggios.
-* **Voice 2 (Sustaining Pad / Strings):** Plays smooth, legato block chords
-  underneath Voice 1 and sustains across rhythms until a new chord is strummed
-  or the Whammy bar is pressed alone (`Whammy` + no frets) to cut it off.
-* **Tempo & Bar-Phase Sync:** Selecting a `.KST` style immediately locks the
-  guitar strummer to the style's BPM (including Tempo Shift). Starting a
-  `.strumseq` groove first allows the arranger band to drop in cleanly on the
-  next bar downbeat when started.
+### Guitar and `.strumseq`
 
-| Chord | Frets | Chord | Frets |
-| --- | --- | --- | --- |
-| 1 | Yellow | 1sus | Yellow + Orange |
-| 2m | Blue | 1/3 | Yellow + Blue |
-| 3m | Green + Blue | 2 | Red + Blue |
-| 4 | Orange | 3b | Red + Blue + Orange |
-| 5 | Green | 3 | Green + Yellow + Blue |
-| 6m | Red | 4min | Red + Yellow + Blue + Orange |
-| 4/5 | Yellow + Blue + Orange | 4/6 | Blue + Orange |
-| 5sus | Green + Yellow | 5min | Green + Orange |
-| 5/7 | Green + Red | 5b | Green + Red + Yellow |
-| 6 | Red + Yellow + Blue | 7b | Red + Yellow |
+Connect a CRKD Les Paul-style receiver in PC/guitar-default mode (not KEYJAM or Festival). Press **Guitar Off** to enable the gamepad input.
 
-### Arranger, variation & fill/break controls
-* **CRKD Logo (Button 16):** Starts the arranger (snapping onto Beat 1 of an
-  active `.strumseq` loop if strumming started first), schedules the
-  bar-quantized ending when pressed with no frets, or stops immediately when
-  pressed while holding any fret.
-* **Starpower (Button 14):**
-  * **No frets:** Advances to the next variation (with Auto-Fill if enabled).
-  * **Orange:** Steps back to the previous variation.
-  * **Green / Red / Yellow / Blue:** Jumps directly to **Variations 1–4** (`ARRA`–`ARRD`).
-  * **G+R / R+Y / Y+B / B+O:** Jumps directly to **Variations 5–8** (`ARRA_1`–`ARRD_1`).
-* **Start (Button 11):** Plays a bar-quantized **Drum Break** (`BRKA`–`BRKD`)
-  when pressed with no frets, or triggers **Drum Fills 1–4** (`FILA`–`FILD`)
-  when held with **Green**, **Red**, **Yellow**, or **Blue**.
-* **Button 8 + Frets (Masks 1–20):** Recalls saved **Registrations 1–20**
-  (restoring style, tempo, key, mixer levels, SoundFont voices, and active
-  `.strumseq` / guitar mode settings).
-* **Headstock D-pad Left / Right (Buttons 10 / 15):** Transposes the arranger
-  key and both SoundFont voices down or up one semitone (blocked if either voice
-  would exceed its -12 to +12 range).
+The controller stages chord voicings from fret combinations, commits them through the strum bar, and drives:
 
-### Whammy modal matrix (strumming, arpeggios & mutes)
-Holding the **Whammy bar (Button 6)** turns the fret buttons into a modal
-command selector (triggered on Whammy release):
+- Voice 1: six-string guitar, `.strumseq` rhythms, basslines, arpeggios, and guitar noise
+- Voice 2: a sustaining pad or strings voice
+- StrumSeq, Boom-Chick, and three arpeggio modes
+- Auto-Hold and Auto-Strum
+- Direct variation, fill, break, stop, transpose, and mute commands
 
-| Whammy + Frets | Action |
-| --- | --- |
-| *(No frets)* | Cutoff / choke sustained **Voice 2** pad chord |
-| **Green** | **StrumSeq mode** (enables Auto-Strum and plays `.strumseq` patterns) |
-| **Red** | **Boom-Chick mode** (alternating root/5th bass on strum down, treble strum on strum up) |
-| **Yellow / Blue / Orange** | **Arpeggio modes 1–3** (root bass on strum down, sequence step on strum up; open chord strum when no frets are held) |
-| **Green + Red** | Toggle **Auto-Hold** ON/OFF (latches `.strumseq` loop continuously across chord changes) |
-| **Green + Yellow** | Toggle **Auto-Strum** ON/OFF (when Auto-Strum is ON and Auto-Hold is OFF, `.strumseq` plays while the strum bar is held up or down and stops when returned to neutral; when Auto-Strum is OFF, strum bar plays manual down/up strums only) |
-| **Red + Yellow + Strum Down** | **Tap Tempo** for the `.strumseq` clock |
-| **Yellow + Blue** | Toggle no-fret guitar noise between **tempo-synced muted rakes** and **MIDI FX notes** |
-| **Blue + Orange** | Toggle **Voice 2 (Pad)** mute ON/OFF |
-| **G + R + Y** | Mute / unmute **Drums** |
-| **R + Y + B** | Mute / unmute **Bass** |
-| **Y + B + O** | Mute / unmute **Backing Chords** |
-| **G + B + O** | Mute / unmute **Voice 1 (Guitar)** |
-| **G + R + O** | Mute / unmute **Voice 2 (Pad)** |
-| **All 5 Frets** | **Panic / Stop** (silences all guitar strings, pad notes, and Auto-Hold) |
+NeoUke can provide an alternate Bluetooth-capable input. The profile in `crkd-gamepad.js` can be adapted to compatible controller layouts.
 
-The profile in `crkd-gamepad.js` can be extended for other controllers with
-different button layouts.
+### Importing assets
 
-## Importing assets
+Use **Import** to select a ZIP containing:
 
-Use **Import** in Global to select a ZIP containing any of `USER_STYLE`,
-`USER_MODELING`, `USER_IR`, `VOICES`, and `STRUMSEQ` (optionally inside a parent
-folder). Styles are `.KST` files; modeling folders contain audio loops; IR
-folders contain impulse responses; voices can be `.sf2` files or folders of
-consecutive `part_00`, `part_01`, ... SoundFont chunks; and `STRUMSEQ` folders
-contain Ample Sound `.strumseq` XML pattern files (which can also be browsed in
-the lower half of the **Voice 1** panel).
+- `USER_STYLE/` - `.KST` styles
+- `USER_MODELING/` - drum, bass, and chord loops
+- `USER_IR/` - cabinet impulse responses
+- `VOICES/` - `.sf2` files or chunked `part_00`, `part_01`, ... voice folders
+- `STRUMSEQ/` - Ample Sound `.strumseq` pattern XML
 
-Imports are stored per file in the browser's `jamin` IndexedDB and are merged
-with the read-only assets when **ON** is pressed. Importing while ON refreshes
-the browsers. Reimporting a path replaces the previous imported file, and an
-imported modeling loop takes precedence over a built-in loop of the same name.
-FLAC and OGG files are preserved; WAV files are converted to lossy Ogg Vorbis
-at quality 4. Mono and stereo WAV files are supported. Storage is local to the
-browser and subject to its storage quota and site-data clearing.
+Parent folders inside the ZIP are supported. Paths are validated, files are staged in IndexedDB, and a complete staged import replaces existing files atomically. Reimporting a path replaces that import; imported modeling audio takes precedence over a built-in file with the same normalized name.
 
-The Vorbis encoder is vendored from `@audio/encode-ogg`; its license is in
-`vendor/encode-ogg/LICENSE`. Run `npm install` and `npm test` for the import
-regression tests; the app itself does not require an install or build step.
+WAV audio is converted to Ogg Vorbis quality 4 in mono or stereo. FLAC and OGG are stored without conversion. Imported assets are local to the browser profile and subject to storage quotas.
+
+The **Storage** browser lists imported files, supports category/search filtering, backup ZIP export, staged-import cleanup, orphaned modeling-loop cleanup, and filtered or individual deletion.
+
+### Registrations
+
+The **Save reg** and **Recall** controls persist 20 registrations in `localStorage`. A registration includes style/tempo/key state, mixer levels and mutes, SoundFont selections/effects, guitar mode settings, and active strum patterns. Registrations do not include all imported file data.
+
+Save and recall are unavailable while in a band session.
 
 ## Band mode
 
-Recall the desired registration before starting a band. Press **Join room**,
-then **Invite** to share the link. Open **Global** to see band chat and choose
-either guitar controller or MIDI keyboard; each role can be held by only one
-member. Enable the corresponding controller using its Global button. Select
-**Listening** to release a role, and use **Leave band** to end the session.
-The leader must remain connected to assign roles.
+```mermaid
+sequenceDiagram
+    actor Leader
+    actor Member
+    participant LeaderApp as Leader browser
+    participant Room as Trystero/WebRTC room
+    participant MemberApp as Member browser
+    participant Assets as Member IndexedDB
+    participant Audio as Local mixer
 
-Members opening an invitation join automatically. The leader's last recalled
-registration is applied to joining members; save and recall are unavailable
-during a session, including controller shortcuts. Missing SoundFonts, selected
-style files and their drum, bass and chord audio, and cabinet IRs are requested
-from the leader and saved in the member's IndexedDB. Transfers require enough
-local storage; unavailable files, files over 256 MiB, and transfer failures are
-reported in the status. Strum patterns must still be installed separately. Changes made after
-recalling a registration are not synchronized as part of that registration.
+    Leader->>LeaderApp: Join room
+    Leader->>MemberApp: Share invitation link
+    Member->>MemberApp: Open invitation
+    MemberApp->>Room: Join
+    Room-->>LeaderApp: Member joined
+    LeaderApp->>MemberApp: Snapshot, roles, and recalled registration
+    MemberApp->>Assets: Check required files
+    opt Missing asset
+        MemberApp->>LeaderApp: Request asset path
+        LeaderApp->>MemberApp: Stream chunked file
+        MemberApp->>Assets: Store and activate
+    end
+    Leader->>Room: Transport, mixer, rig, voice, or role changes
+    Room-->>MemberApp: Shared state
+    Member->>Room: Assigned guitar or MIDI events
+    Room-->>MemberApp: Peer events
+    MemberApp->>Audio: Render locally
+```
 
-In band mode guitar uses Voice 1 and MIDI uses Voice 2; the guitar's Voice 2
-pad is disabled until leaving the session. The leader's voice choices, style
-selection and start/stop state are shared with members, including late joiners.
-Each member renders styles locally and sees a running beat counter. Style
-transport is controlled by the leader, including controller shortcuts.
-Playback phase is approximate and can differ with network and loading delays.
-The leader's voice settings, synth effects, guitar pedalboard and cabinet, and
-all mixer levels and mutes are also shared live.
+- The leader creates and administers the room.
+- Members open a private invitation link and join automatically.
+- Guitar and MIDI roles are held by at most one member each.
+- The leader snapshots the latest recalled registration, style, transport, voice, rig, synth, and mixer state.
+- Missing SoundFonts, selected style loops, and cabinet IRs are transferred into member IndexedDB storage.
+- Strum patterns are not transferred and must be installed by each browser.
+- Controller events are rendered locally, so playback timing may differ with network and audio latency.
+- External instrument inputs send mono PCM through an unreliable, unordered WebRTC data channel.
+- Remote instrument slots provide volume, mute, and RTT display.
 
-Use **Enable sound** if the browser blocks audio playback. **Enable microphone**
-explicitly requests microphone access and shares voice audio; disable it or
-leave to stop capture. Chat messages and voice are sent peer-to-peer. Treat
-invitation links as private: anyone with the link can attempt to join.
+Use **Enable sound** for browser audio activation and **Enable microphone** for explicit voice capture. Chat and private voice audio remain inside the Trystero/WebRTC session.
 
-Band mode requires HTTPS or localhost, Internet access to Nostr signaling
-relays, and browsers able to establish WebRTC connections. Firewall/NAT
-restrictions may prevent connections. Controller events are rendered locally
-on each device; network latency, audio hardware latency, and independent
-arranger clocks can affect timing, so simultaneous playback is not guaranteed.
+## Live audience broadcast
 
-### External audio instruments & latency sync
+Band leaders can broadcast the post-limiter master mix over Media over QUIC:
 
-Members can connect a real instrument via the **External instrument input** dropdown, streaming uncompressed mono PCM frames peer-to-peer over WebRTC data channels while adding a local **Ext In** mixer channel. The Band panel tracks up to three **Remote** instrument slots with volume, mute, and live RTT latency readouts, automatically adjusting local style loop phase to match network latency.
+1. Open the Band browser and enter the relay URL.
+2. Optionally enter publish and subscribe JWT tokens.
+3. Press **Go live**.
+4. Share the generated listener URL.
 
-Independent of the low-latency instrument stream, use **Enable microphone** for standard WebRTC voice chat, and note that Band mode requires HTTPS/localhost, Nostr signaling relays, and direct peer-to-peer connectivity.
+Jamin creates a random public broadcast ID, decoupled from the private band room ID, and publishes:
 
-### Live audience streaming (Media over QUIC)
+- A stereo 160 kbps Opus `.hang` audio track
+- A throttled `meta.json` track with style, BPM, key, chord, variation, lineup, and gestures
 
-In **Band mode**, the band leader can stream the live performance mix (arranger accompaniment, SoundFont voices, guitar rig, and remote external instruments—excluding private band voice chat and text messages) to an external audience over Media over QUIC (MoQ):
+The standalone `listen/` page uses `moq-watch`, taps the live Web Audio output for an analyser, and renders an animated canvas stage. Band text chat and private WebRTC voice are not included in the broadcast.
 
-1. **Configure relay & tokens:** Open **Global** (the Band panel) after creating a room with **Join room**. Enter the **Relay URL** (defaults to `<protocol>//<hostname>:4443/anon` for local relays, or `https://mediaoverquic.com` for Cloudflare MoQ) along with optional **Publish token** and **Subscribe token** values. All three fields are saved automatically in `localStorage`.
-2. **Start broadcasting:** Press **Go live**. Jamin taps the post-limiter Web Audio master output, encodes stereo Opus audio at 160 kbps via `@moq/publish`, and publishes a companion `meta.json` track (style, category, BPM, key, active chord, variation, lineup, and strum gestures) using a random broadcast UUID decoupled from the private Trystero band room ID.
-3. **Share listener link:** Press **Share listener link** to share or copy the `./listen/` URL containing the relay endpoint, subscribe-only token, and stream name.
-4. **Audience stage view (`listen/`):** Listeners open the shared link in a WebTransport/WebSocket-capable browser to hear the live performance and watch the audio- and metadata-reactive stage visualizer (`listen/index.html` + `listen/stage-renderer.js`).
+Relay URLs and tokens are stored separately in `localStorage`. The MoQ bundles can be rebuilt with `npm run vendor:moq` or `create-moq-bundles.ps1`.
 
-To rebuild the vendored `@moq/publish` and `@moq/watch` browser bundles in `vendor/moq/`, run `.\create-moq-bundles.ps1` (Windows PowerShell).
+## PPTX presentations
+
+Open **PPT** in the console to load a `.pptx` file. Jamin renders it in-canvas and provides previous/next controls. **2nd Screen** opens `audience.html`, selects a secondary display when permission is available, and synchronizes slide loading and navigation through `BroadcastChannel`.
+
+A `.pptx` can be saved automatically alongside a selected style as `STYLE_NAME.pptx`; the PPT presenter restores matching saved presentations and supports deletion of browser-owned copies.
+
+If no frets are held, a CRKD strum-down/up event advances or reverses the loaded presentation when the PPT view or audience window is active.
+
+## Offline use
+
+Jamin supports PWA-style offline caching on HTTPS or localhost:
+
+- `offline.js` registers `service-worker.js`.
+- Installation fetches `manifest.json` and caches the app shell plus every listed asset.
+- Cached same-origin GET requests are served cache-first.
+- Activation removes older `jamin-offline-*` caches.
+- Updates wait until all Jamin tabs are closed.
+- Imported assets remain in separate IndexedDB storage and do not have to be cached by the service worker.
+
+Clear site data to remove both offline app data and imported assets.
+
+## Development and tests
+
+There is no application build or install step. Node 20+ and npm are used for vendoring and tests:
+
+```sh
+npm install
+npm test
+```
+
+Tests cover imported assets, KST and arranger behavior, mixer routing, MIDI and guitar input, band session state, asset sync, IR cabinets, voice routing, PPT storage, MoQ metadata, the listener stage, and service-worker behavior.

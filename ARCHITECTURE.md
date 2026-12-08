@@ -1,146 +1,207 @@
 # Architecture
 
-Jamin is a static browser application. It has no server-side runtime, bundler,
-or compile step: the browser loads the classic scripts and ES modules directly
-from the repository. `index.html` provides the initial DOM and import map;
-`console-layout.js` moves those controls into the performance-console layout
-before the `index.js` module executes.
+Jamin is a static browser application with no application server, bundler, or compile step. Its runtime is composed by `index.js`; `index.html` supplies the DOM and import map, `console-layout.js` restructures the original controls into the performance console, and ES modules communicate through callbacks and shared browser APIs.
 
-## Project and dependency map
+## Runtime topology
 
 ```mermaid
 flowchart TD
-    HTML["index.html<br/>DOM, styles, import map"] --> Layout["console-layout.js<br/>builds console UI"]
-    HTML --> Offline["offline.js<br/>service-worker registration/status"]
-    HTML --> App["index.js<br/>application composition root"]
-    Offline --> SW["service-worker.js<br/>offline cache lifecycle"]
+    subgraph Browser["Browser page"]
+        HTML["index.html"]
+        Layout["console-layout.js"]
+        App["index.js"]
+        Offline["offline.js"]
+        HTML --> Layout
+        HTML --> Offline
+        HTML --> App
+        Layout --> App
+    end
 
-    App --> Assets["imported-assets.js<br/>manifest overlay, IndexedDB, decoding"]
-    App --> KST["kshp-loader.js<br/>KST parsing and loop loading"]
-    App --> Arranger["arranger-player.js<br/>loop scheduling and transitions"]
-    App --> Voices["voices.js<br/>two SoundFont voices"]
-    App --> MIDI["midi-keyboard.js<br/>Web MIDI and virtual keyboard"]
-    App --> CRKD["crkd-bridge.js<br/>Gamepad API adapter"]
-    App --> Rig["rig-bridge.js<br/>guitar rig, IRs, registrations"]
-    App --> Neo["neouke-ble.js<br/>optional Bluetooth controller"]
-    App --> SeqBrowser["strumseq-browser.js<br/>pattern selection"]
-    App --> Band["band-session.js<br/>room lifecycle &amp; public API"]
-    App --> BandMixer["band-mixer.js<br/>shared mixer state"]
-    Band --> BandUI["band-ui.js<br/>chat, invites, voice mic/speakers"]
-    Band --> BandProto["band-protocol.js<br/>control &amp; snapshot handler"]
-    Band --> BandPerf["band-performance.js<br/>MIDI/guitar &amp; state sync"]
-    Band --> BandAssets["band-asset-sync.js<br/>chunked IndexedDB transfers"]
-    Band --> BandAudio["band-audio-io.js<br/>PCM framing &amp; RTT clock"]
-    BandAudio --> BandCap["band-audio-capture.js<br/>mediaDevices + AudioWorklet"]
-    BandAudio --> BandRem["band-audio-remotes.js<br/>3 remote slots + jitter playback"]
-    Band --> Trystero["trystero-nostr.min.js<br/>peer connection and signaling"]
-    BandCap -->|"Ext In track"| Mixer
-    BandRem -->|"Remote 1–3 tracks"| Mixer
-    BandAudio -. "one-way RTT/2 offset" .-> Arranger
+    subgraph Assets["Asset and persistence layer"]
+        Manifest["manifest.json"]
+        Store["IndexedDB jamin/files"]
+        Staging["IndexedDB jamin/staging"]
+        Registrations["localStorage registrations"]
+        Imported["imported-assets.js"]
+        Manager["asset-manager.js"]
+        App --> Manifest
+        App --> Imported
+        Imported --> Store
+        Imported --> Staging
+        Manager --> Store
+        Manager --> Imported
+        RigRegs["registrations.js"] --> Registrations
+    end
 
+    subgraph Performance["Performance engine"]
+        KST["kshp-loader.js"]
+        Arranger["arranger-player.js"]
+        Voices["voices.js"]
+        Scanner["sf2-bank-scanner.js"]
+        VoiceUI["voice-ui.js"]
+        Synth["SpessaSynth modules"]
+        Mixer["Web Audio mixer"]
+        App --> KST
+        App --> Arranger
+        App --> Voices
+        KST --> Imported
+        Imported --> KST
+        KST --> Arranger
+        Voices --> Scanner
+        Voices --> VoiceUI
+        Voices --> Synth
+        Arranger --> Mixer
+        Voices --> Mixer
+    end
 
-    KST --> Assets
-    SeqBrowser --> Assets
-    Voices --> Scanner["sf2-bank-scanner.js<br/>SoundFont and patch discovery"]
-    Voices --> VoiceUI["voice-ui.js<br/>voice controls and effects"]
-    Voices --> SynthLib["spessasynth/spessasynth_lib.js"]
-    SynthLib --> Core["spessasynth/spessasynth_core.js"]
-    SynthLib --> Processor["spessasynth/spessasynth_processor.min.js<br/>AudioWorklet"]
-    CRKD --> Engine["crkd-strummer-engine.js<br/>chord and strum state"]
-    CRKD --> Profile["crkd-gamepad.js<br/>standard Gamepad mapping"]
-    Engine --> DualVoice["dual-guitar-voice.js<br/>string and pad note control"]
-    Engine --> Clock["strum-clock-runner.js<br/>pattern clock"]
-    Clock --> Parser["strumseq-parser.js<br/>XML pattern events"]
-    Rig --> GuitarRig["guitar-rig-ui.js"]
-    Rig --> Registrations["registrations.js"]
-    Rig --> Assets
-    Band --> Trystero["trystero-nostr.min.js<br/>peer connection and signaling"]
-    GuitarRig --> Effects["xg-effects.js"]
-    GuitarRig --> Cabinet["ir-cabinet.js"]
+    subgraph Inputs["Local input"]
+        MIDI["midi-keyboard.js"]
+        CRKD["crkd-bridge.js"]
+        Neo["neouke-ble.js"]
+        Engine["crkd-strummer-engine.js"]
+        Dual["dual-guitar-voice.js"]
+        Clock["strum-clock-runner.js"]
+        Parser["strumseq-parser.js"]
+        Rig["rig-bridge.js"]
+        GuitarRig["guitar-rig-ui.js"]
+        Effects["xg-effects.js"]
+        Cabinet["ir-cabinet.js"]
 
-    App --> Mixer["Web Audio mixer<br/>track gains and master limiter"]
-    KST -->|"decoded loop buffers"| Arranger
-    Arranger -->|"quantized accompaniment"| Mixer
-    Voices -->|"synth output"| Mixer
-    DualVoice -->|"notes on Voice 1 / Voice 2"| Voices
-    GuitarRig -->|"optional Voice 1 processing"| Mixer
-    MIDI -->|"notes, chord detection, controls"| Voices
-    MIDI --> Arranger
-    CRKD -->|"chords, transport, variations"| Arranger
-    Neo -->|"chords and transport"| Arranger
-    App <-->|"state and callbacks"| Band
-    BandMixer -->|"validated mixer values"| Mixer
+        MIDI --> Arranger
+        MIDI --> Voices
+        CRKD --> Engine
+        Engine --> Dual
+        Engine --> Arranger
+        Engine --> Clock
+        Clock --> Parser
+        Dual --> Voices
+        Neo --> Arranger
+        Neo --> Voices
+        Rig --> GuitarRig
+        GuitarRig --> Effects
+        GuitarRig --> Cabinet
+        GuitarRig --> Mixer
+    end
 
-    ImportTool["generate-manifest.html<br/>asset manifest authoring"] -->|"scans assets/"| Manifest["manifest.json<br/>bundled asset tree"]
-    SplitTool["sf2-splitter.html<br/>SoundFont chunk authoring"] -. "writes chunks" .-> VoiceAssets["assets/VOICES/&lt;name&gt;/part_NN"]
-    VoiceAssets -. "included in manifest" .-> Manifest
+    subgraph Extensions["Integrations"]
+        PPT["ppt-presenter.js"]
+        Audience["audience.js"]
+        MoQ["moq-broadcaster.js"]
+        Band["band-session.js"]
+        Listen["listen/listen.js"]
+        App --> PPT
+        App --> MoQ
+        App --> Band
+        PPT -->|"BroadcastChannel"| Audience
+        Mixer --> MoQ
+        Band -->|"WebRTC / PCM / chat"| Network["Trystero peers"]
+        MoQ --> Relay["MoQ relay"]
+        Relay --> Listen
+    end
+
+    subgraph Offline["Offline"]
+        SW["service-worker.js"]
+        Cache["Cache Storage"]
+        Offline --> SW
+        SW --> Cache
+    end
 ```
 
-The manifest generator and SoundFont splitter are authoring utilities, not
-runtime dependencies. `manifest.json` describes the `assets/` tree and is read
-by the application and service worker. The import map in `index.html` resolves
-the `spessasynth_core`, `fflate`, and `stb-vorbis` module names used by the
-vendored synthesizer.
+## Module map
 
-### Main source areas
+| Area | Modules | Responsibility |
+| --- | --- | --- |
+| Page and composition | `index.html`, `console-layout.js`, `index.js` | Static DOM, console layout, mixer state, feature wiring, and application lifecycle |
+| Asset persistence | `imported-assets.js`, `asset-manager.js`, `manifest.json`, `assets/` | Manifest merging, ZIP staging/commit, WAV conversion, IndexedDB inventory, and cleanup/export |
+| Styles and arranger | `kshp-loader.js`, `arranger-player.js` | KST parsing, loop discovery/decoding, bar scheduling, variations, fills, breaks, and endings |
+| SoundFonts | `voices.js`, `voice-ui.js`, `sf2-bank-scanner.js`, `spessasynth/`, `spessaWorklet.js` | SoundFont discovery/loading, patch UI, synth effects, and Web Audio worklet synthesis |
+| Guitar input | `crkd-bridge.js`, `crkd-gamepad.js`, `crkd-strummer-engine.js`, `guitar-voicing.js`, `dual-guitar-voice.js` | Gamepad polling, controller mapping, voicing, strumming, and dual-voice note routing |
+| Strum sequences | `strumseq-parser.js`, `strum-clock-runner.js`, `strumseq-browser.js` | XML pattern parsing, tempo/bar scheduling, and pattern selection |
+| Other input | `midi-keyboard.js`, `neouke-ble.js` | Web MIDI/virtual keys and Bluetooth NeoUke input |
+| Guitar rig | `rig-bridge.js`, `guitar-rig-ui.js`, `xg-effects.js`, `ir-cabinet.js`, `registrations.js` | Pedals, impulse cabinets, SoundFont attachment, and local registration persistence |
+| Band | `band-session.js`, `band-ui.js`, `band-protocol.js`, `band-performance.js`, `band-mixer.js`, `band-assets.js`, `band-asset-sync.js` | Room lifecycle, roles, snapshots, chat, control/state replication, mixer state, and missing asset discovery |
+| Band audio | `band-audio-io.js`, `band-audio-capture.js`, `band-audio-remotes.js` | External instrument capture, PCM transport, remote slots, jitter playback, and RTT timing |
+| MoQ broadcast | `moq-broadcaster.js`, `vendor/moq/`, `listen/` | Post-limiter Opus publishing, companion metadata, audience subscription, and canvas rendering |
+| Presentations | `ppt-presenter.js`, `audience.js`, `audience.html`, `vendor/pptx-viewer.bundle.js` | PPTX rendering and synchronized second-screen navigation |
+| Offline | `offline.js`, `service-worker.js`, `manifest.json` | Secure-context registration and app-shell/bundled-asset caching |
+| Utilities | `generate-manifest.html`, `sf2-splitter.html`, `convert-wav-to-flac.ps1`, `create-moq-bundles.ps1` | Asset generation and vendored bundle preparation |
+| Tests | `test/*.test.js`, `package.json` | Node test runner coverage with fake IndexedDB and module stubs |
 
-| Area | Responsibility |
-| --- | --- |
-| `index.html`, `console-layout.js`, `index.css`, `console.css` | Static page, dynamic console layout, and presentation |
-| `index.js`, `band-mixer.js` | Composition root for audio/mixer state, feature modules, and validated shared mixer values |
-| `imported-assets.js`, `manifest.json`, `assets/` | Built-in and imported asset tree; imported files are persisted in IndexedDB |
-| `kshp-loader.js`, `arranger-player.js` | Extract style metadata and audio-loop paths, then schedule accompaniment |
-| `voices.js`, `voice-ui.js`, `sf2-bank-scanner.js`, `spessasynth/` | SoundFont discovery, patch selection, voice settings, and AudioWorklet synthesis |
-| `crkd-*.js`, `dual-guitar-voice.js`, `guitar-voicing.js`, `strum-clock-runner.js`, `strumseq-*.js` | Gamepad mapping, guitar voicing, dual-voice performance, and sequenced strumming |
-| `midi-keyboard.js`, `neouke-ble.js` | MIDI, on-screen keyboard, and optional Bluetooth controller input |
-| `rig-bridge.js`, `guitar-rig-ui.js`, `xg-effects.js`, `ir-cabinet.js`, `registrations.js` | Guitar processing, impulse responses, and saved performance state |
-| `band-session.js`, `band-ui.js`, `band-protocol.js`, `band-performance.js`, `trystero-nostr.min.js` | Peer room lifecycle, single-owner instrument roles, leader state, controller events, chat, and WebRTC voice |
-| `band-asset-sync.js`, `band-assets.js` | Missing asset discovery and chunked peer-to-peer transfers into IndexedDB |
-| `band-audio-io.js`, `band-audio-capture.js`, `band-audio-remotes.js` | External instrument capture via `AudioWorklet`, unordered/unreliable PCM data channels, 3 remote stream mixers, and RTT latency compensation |
-| `offline.js`, `service-worker.js`, `web-manifest.json` | Installable web app metadata and offline caching |
-| `test/` | Node regression tests for assets, audio routing, arranger, band session/mixer, gamepad, and offline caching |
-| `generate-manifest.html`, `sf2-splitter.html`, `convert-wav-to-flac.ps1` | Asset preparation utilities; not loaded by the application |
+The browser loads vendored SpessaSynth modules and `fflate` through the import map in `index.html`. `package.json` does not drive application startup.
 
+## Composition root
 
-## Core workflows
+`index.js` is the integration hub. It creates the:
 
-### Startup and asset discovery
+- `ArrangerPlayer`
+- Two-voice synth controller
+- CRKD bridge and strummer
+- MIDI/NeoUke adapters
+- Guitar rig and registration manager
+- Band session
+- PPT presenter
+- Asset manager
+- MoQ broadcaster
 
-Selecting **ON** fetches `manifest.json`, overlays imported files from
-IndexedDB, then scans the merged tree for styles, SoundFonts, strum patterns,
-and IRs. The merged tree is an in-memory index: built-in files are fetched by
-path, while imported files are read from IndexedDB.
+It owns the mixer gain nodes and master limiter. Feature modules receive `getAudio`, `ensureMixer`, state callbacks, and logger functions instead of creating independent application contexts.
+
+```mermaid
+flowchart LR
+    App["index.js"] --> Arranger
+    App --> Voices
+    App --> Guitar["Guitar/strummer"]
+    App --> Rig["Guitar rig"]
+    App --> Band["Band session"]
+    App --> PPT["PPT presenter"]
+    App --> MoQ["MoQ broadcaster"]
+    App --> Assets["Imported assets"]
+    Arranger["Arranger"] --> Mixer["Mixer gains"]
+    Voices --> Mixer
+    Rig --> Mixer
+    Guitar --> Voices
+    Band -->|"state and PCM"| Mixer
+    Mixer --> Limiter["Master limiter"]
+    Limiter --> Destination["Audio destination"]
+    Limiter --> BroadcastTap["MediaStream destination"]
+    BroadcastTap --> MoQ
+```
+
+## Startup and asset discovery
 
 ```mermaid
 sequenceDiagram
     actor User
-    participant UI as console-layout.js
+    participant Page as index.html + layout
     participant App as index.js
-    participant Manifest as manifest.json
-    participant Store as IndexedDB
-    participant Scanners as style / voice / pattern / IR scanners
+    participant Net as manifest.json
+    participant IDB as IndexedDB jamin
+    participant Scanner as Style/voice/IR/strum scanners
 
-    User->>UI: Select ON
-    UI->>App: btn-link-dir click
-    App->>Manifest: fetch asset tree
-    App->>Store: merge imported file paths
-    Store-->>App: imported entries
-    App->>App: overlay imported entries onto tree
-    App->>Scanners: scan merged tree
-    Scanners-->>UI: populate styles, patches, patterns, IRs
-    App-->>UI: Assets ready
+    User->>Page: Press OFF/ON
+    Page->>App: initializeAssets()
+    App->>Net: fetch manifest.json
+    Net-->>App: built-in asset tree
+    App->>IDB: read imported files
+    IDB-->>App: imported entries
+    App->>App: overlay imports onto manifest
+    App->>Scanner: scan styles, voices, patterns, IRs
+    Scanner-->>Page: populate browser panels
+    App-->>User: Assets ready
 ```
 
-### Style load and arranger playback
+The manifest describes the bundled `assets/` tree. `mergeImportedAssets()` adds or replaces entries in that in-memory tree. Built-in entries are read by fetch; imported entries are read from IndexedDB.
 
-A selected `.KST` style contains tempo and references to its drum, bass, and
-chord loop folders. `index.js` reads the style file, then `kshp-loader.js`
-extracts those references, reads and decodes the audio files in small batches,
-and returns buffers to `arranger-player.js`. Playback uses Web Audio buffer
-sources, one gain route per accompaniment track, and a shared master
-compressor. Variation, fill, break, and ending transitions are scheduled
-against the current bar phase; chord changes replace bass and chord loops
-immediately while preserving their position in the loop.
+Import processing is staged:
+
+1. Validate the ZIP and recognized roots.
+2. Reject unsafe paths and duplicate normalized entries.
+3. Convert WAV to Ogg Vorbis at quality 4.
+4. Write entries to the `staging` object store.
+5. Commit staged entries and replace existing file keys in one transaction.
+
+The storage manager can export or delete imported entries and remove staging data or model-loop folders that no longer match active style references.
+
+## Style and arranger workflow
 
 ```mermaid
 sequenceDiagram
@@ -148,242 +209,242 @@ sequenceDiagram
     participant App as index.js
     participant Loader as kshp-loader.js
     participant Assets as imported-assets.js
-    participant Player as arranger-player.js
-    participant Clock as StrumClockRunner
+    participant Arranger as arranger-player.js
+    participant Strum as strum-clock-runner.js
     participant Mixer as Web Audio mixer
 
     User->>App: Select style
-    App->>Assets: read selected KST
+    App->>Assets: Read KST
     Assets-->>App: KST bytes
-    App->>Loader: parseAndLoadKst(KST bytes, merged tree)
-    Loader->>Assets: read referenced loops
-    Assets-->>Loader: decoded AudioBuffers
-    Loader-->>App: style tempo and loop buffers
-    App->>Player: setStyleData(tempo, buffers)
-    User->>Player: Start
-    alt StrumSeq clock already running
-        Player->>Clock: use next shared bar boundary
-    else no active strum clock
-        Player->>Clock: synchronize bar start
+    App->>Loader: parseAndLoadKst()
+    Loader->>Assets: Read referenced audio loops
+    Assets-->>Loader: FLAC/OGG/decoded data
+    Loader-->>App: Tempo and loop buffers
+    App->>Arranger: setStyleData()
+    User->>Arranger: Start
+    alt .strumseq clock is active
+        Arranger->>Strum: Share/lock bar phase
+    else No strum clock
+        Arranger->>Strum: Create synchronized bar start
     end
-    Player->>Mixer: schedule intro and accompaniment loops
-    User->>Player: Chord change
-    Player->>Mixer: replace bass and chord loops at current loop offset
-    User->>Player: Variation, fill, break, or ending
-    Player->>Mixer: schedule transition at next bar boundary
+    Arranger->>Mixer: Schedule intro and accompaniment
+    User->>Arranger: Chord / variation / fill / break
+    Arranger->>Mixer: Quantized loop transition
 ```
 
-The tempo-shift control changes playback rate and effective BPM. When the
-strummer is active, the arranger uses its clock's bar start so the
-accompaniment can enter on a shared downbeat. MIDI chord detection and
-committed gamepad chords both feed `arranger-player.js`; the arranger owns
-accompaniment state and quantized transitions.
+`kshp-loader.js` extracts style metadata and live-drum, real-bass, and real-chord folder references. `arranger-player.js` schedules one source per track and fades loop transitions. Tempo shift changes playback rate; key changes select the matching bass/chord loop names.
 
-### Live input and sound generation
+The arranger and strummer share bar timing. Starting the arranger with an active `.strumseq` clock snaps into the next bar downbeat. Controller and MIDI chord changes feed the same accompaniment state.
 
-MIDI notes can trigger both SoundFont voices; the keyboard input path also
-detects multi-note chords and forwards them to the arranger. The CRKD bridge
-polls a standard-mapped Gamepad and delegates button interpretation to
-`CRKDGamepadController`. Its strummer engine resolves fret masks into voicings,
-then drives Voice 1 guitar notes and sustaining Voice 2 pad notes through
-`DualGuitarVoice`. `.strumseq` events are parsed into a sixteenth-note pattern
-and scheduled by the strum clock.
+## Live input and synthesis
 
 ```mermaid
 flowchart LR
-    MIDI["Web MIDI / virtual keyboard"] --> MIDIInput["midi-keyboard.js"]
-    MIDIInput -->|"notes"| Voices["voices.js"]
-    MIDIInput -->|"detected chord"| Arranger["arranger-player.js"]
-
-    Pad["CRKD Gamepad API"] --> Bridge["crkd-bridge.js"]
-    Bridge --> Controller["crkd-gamepad.js"]
-    Controller --> Engine["crkd-strummer-engine.js"]
-    Engine -->|"committed chord / transport / variation"| Arranger
+    Keyboard["Web MIDI / on-screen keyboard"] --> MIDI["midi-keyboard.js"]
+    MIDI -->|"note messages"| Voices["voices.js"]
+    MIDI -->|"detected chord"| Arranger["arranger-player.js"]
+    CRKD["CRKD Gamepad API"] --> Bridge["crkd-bridge.js"]
+    Bridge --> Profile["crkd-gamepad.js"]
+    Profile --> Engine["crkd-strummer-engine.js"]
+    Engine -->|"chord / transport / variation"| Arranger
     Engine --> Dual["dual-guitar-voice.js"]
-    Pattern[".strumseq XML"] --> Parser["strumseq-parser.js"]
+    XML[".strumseq XML"] --> Parser["strumseq-parser.js"]
     Parser --> Clock["strum-clock-runner.js"]
     Clock --> Engine
-
-    Dual -->|"guitar notes"| Voice1["SoundFont Voice 1"]
-    Dual -->|"pad notes"| Voice2["SoundFont Voice 2"]
+    Dual -->|"guitar notes"| Voice1["Voice 1"]
+    Dual -->|"pad notes"| Voice2["Voice 2"]
     Voices --> Voice1
     Voices --> Voice2
-    Voice1 -->|"optional effects and IR cabinet"| Mixer["track mixer + master limiter"]
+    Voice1 --> Rig["Optional rig + IR"]
+    Rig --> Mixer["Channel mixer"]
     Voice2 --> Mixer
-    Arranger -->|"drum / bass / chord loops"| Mixer
-    Mixer --> Output["AudioContext destination"]
+    Arranger --> Mixer
+    Neo["NeoUke BLE"] --> NeoAdapter["neouke-ble.js"]
+    NeoAdapter --> Arranger
+    NeoAdapter --> Voices
 ```
 
-The optional guitar rig inserts effects and an IR cabinet into Voice 1's audio
-route while guitar mode is active; Voice 2 and arranger loops use their own
-mixer channels. Mixer state is shared with the hardware mute and registration
-controls.
+The synth is backed by vendored SpessaSynth modules and an AudioWorklet. `voices.js` owns two selectable voices and routes them to separate mixer channels. Voice 1 can additionally pass through the pedalboard and impulse cabinet owned by `rig-bridge.js` and `guitar-rig-ui.js`.
 
+Registrations are JSON data in `localStorage`; they include style selection and performance state but are independent of asset file contents.
 
-### Band session and synchronized playback
+## Band workflow
 
 ```mermaid
 flowchart TB
-    subgraph Local["Local Browser"]
-        Index["index.js"] --> Session["band-session.js<br/>room lifecycle &amp; public API"]
-        Session --> UI["band-ui.js<br/>chat, invites, voice mic/speakers"]
-        Session --> Protocol["band-protocol.js<br/>control &amp; snapshot handler"]
-        Session --> Perf["band-performance.js<br/>MIDI/guitar &amp; state sync"]
-        Session --> AssetSync["band-asset-sync.js<br/>chunked IndexedDB transfers"]
-        Session --> AudioIO["band-audio-io.js<br/>PCM framing &amp; RTT clock"]
-
-        AudioIO --> Capture["band-audio-capture.js<br/>mediaDevices + AudioWorklet"]
-        AudioIO --> Remotes["band-audio-remotes.js<br/>3 remote slots + jitter playback"]
-
-        ExtMic["External Instrument<br/>(Audio Interface)"] --> Capture
-        Capture -->|"Ext In Gain"| Mixer["Web Audio Master Mixer"]
-        Remotes -->|"Remote 1–3 Gains"| Mixer
-        Arranger["arranger-player.js"] --> Mixer
-        AudioIO -. "one-way RTT/2 offset" .-> Arranger
+    subgraph Leader["Leader browser"]
+        LSession["band-session.js"]
+        LUI["band-ui.js"]
+        LPerf["band-performance.js"]
+        LAssets["band-asset-sync.js"]
+        LAudio["band-audio-io.js"]
+        LSession --> LUI
+        LSession --> LPerf
+        LSession --> LAssets
+        LSession --> LAudio
     end
 
-    subgraph Network["Trystero / WebRTC Peers"]
-        CtrlCh["band-control / play / chat / file<br/>(reliable data channels)"]
-        VoiceCh["WebRTC MediaStream<br/>(voice chat)"]
-        PcmCh["band-pcm<br/>(unordered, unreliable data channel)"]
+    subgraph Network["Trystero / WebRTC"]
+        Control["band-control"]
+        Play["band-play"]
+        Chat["band-chat"]
+        Files["band-file"]
+        Voice["MediaStream"]
+        PCM["band-pcm, unreliable/unordered"]
+        Nostr["Nostr signaling"]
     end
 
-    Protocol <--> CtrlCh
-    Perf <--> CtrlCh
-    AssetSync <--> CtrlCh
-    UI <--> VoiceCh
-    AudioIO <--> PcmCh
+    subgraph Member["Member browser"]
+        MSession["band-session.js"]
+        MPerf["band-performance.js"]
+        MAssets["band-asset-sync.js"]
+        MAudio["band-audio-io.js"]
+        MSession --> MPerf
+        MSession --> MAssets
+        MSession --> MAudio
+    end
+
+    LSession <--> Nostr
+    Nostr <--> MSession
+    LSession <--> Control
+    MSession <--> Control
+    LPerf <--> Play
+    MPerf <--> Play
+    LUI <--> Chat
+    MUI["band-ui.js"] <--> Chat
+    LAssets <--> Files
+    MAssets <--> Files
+    LUI <--> Voice
+    MUI <--> Voice
+    LAudio <--> PCM
+    MAudio <--> PCM
 ```
 
-Band mode uses Trystero for peer-to-peer room communication. `band-session.js`
-coordinates five focused modules: `band-ui.js` (chat, invites, and WebRTC voice
-streams), `band-protocol.js` (room snapshots and role assignments),
-`band-performance.js` (controller events and leader state), `band-asset-sync.js`
-(on-demand transfers of missing SoundFonts, style loops, and IRs into
-IndexedDB), and `band-audio-io.js` (low-latency external instrument audio).
+`band-session.js` coordinates the room lifecycle and exports a small public API: active state, leadership, latency, state publication, role capability, and controller event forwarding. Focused modules handle UI/chat, control protocol/snapshots, performance events, asset inventory/transfer, and PCM.
 
-Each member can select a local audio input device via `band-audio-capture.js`,
-which mounts a local **Ext In** mixer channel and streams raw mono PCM frames
-over an unordered, unreliable WebRTC data channel (`band-pcm`). `band-audio-remotes.js`
-renders up to three remote instrument mixer slots with volume, mute, and RTT
-latency readouts, while `band-audio-io.js` feeds one-way network latency (`RTT / 2`)
-into `arranger-player.js` to align local style loop playback with incoming audio.
+The room snapshot contains the last recalled registration and leader-owned state. The protocol separately updates:
 
+- Style and transport
+- Variations and Arranger state
+- Voice selections and effects
+- Guitar rig and pedal state
+- Mixer tracks and mutes
+- Band role assignments
+
+Asset synchronization discovers missing styles, SoundFonts, loops, and IRs, streams files in chunks, and writes accepted files to member IndexedDB. Unavailable, oversized, or failed transfers are reported.
+
+### External audio latency
+
+`band-audio-capture.js` captures a selected input through an AudioWorklet and frames mono PCM. `band-audio-io.js` sends frames over an unreliable, unordered WebRTC data channel and schedules lightweight RTT pings. `band-audio-remotes.js` maintains up to three jitter-buffered remote tracks and exposes RTT and mixer controls.
+
+One-way RTT/2 is passed to the arranger clock offset. Independent browsers and audio clocks still make exact global synchronization impossible.
+
+## Presentations
 
 ```mermaid
 sequenceDiagram
-    actor Leader
-    actor Member
-    participant LeaderApp as Leader browser
-    participant Room as Trystero peer room
-    participant MemberApp as Member browser
-    participant LocalAssets as Member IndexedDB & assets
-    participant Renderer as Member audio & arranger
+    actor Performer
+    participant Console as ppt-presenter.js
+    participant Viewer as PPTXViewer
+    participant Channel as BroadcastChannel
+    participant Audience as audience.html
 
-    Leader->>LeaderApp: Create room and share invitation link
-    Member->>MemberApp: Open invitation link
-    MemberApp->>Room: Join room
-    Room-->>LeaderApp: Member connected
-    LeaderApp->>Room: Registration snapshot and role assignments
-    Room-->>MemberApp: Snapshot and assignments
-
-    MemberApp->>LocalAssets: Check style, voices, and IR assets
-    opt Missing local assets
-        MemberApp->>Room: Request missing asset paths (band-control)
-        LeaderApp->>Room: Stream chunked files (band-file)
-        Room-->>MemberApp: Store in IndexedDB & load assets
+    Performer->>Console: Load PPTX
+    Console->>Viewer: loadFile(buffer)
+    Viewer-->>Console: slide count / dimensions
+    Console->>Channel: LOAD_DECK
+    Channel-->>Audience: render deck
+    Performer->>Console: Prev / next / transport
+    Console->>Viewer: render slide
+    Console->>Channel: GOTO_SLIDE
+    Channel-->>Audience: sync slide
+    alt Strum/arranger navigation
+        Performer->>Console: no-fret strum
+        Console->>Channel: slide navigation
     end
-
-    MemberApp->>Room: Ready
-    Room-->>LeaderApp: Ready
-    LeaderApp->>Room: Leader voices, transport, mixer, and rig state
-    Room-->>MemberApp: Shared state
-
-    par Low-latency audio & RTT sync
-        LeaderApp->>Room: Uncompressed mono PCM + RTT pings (band-pcm)
-        Room-->>MemberApp: Jitter-buffered playback & RTT/2 latency
-        MemberApp->>Renderer: Sync loop playback phase with RTT/2 offset
-    and Controller events & voice
-        Member->>Room: Assigned guitar or MIDI controller events (band-play)
-        Room-->>LeaderApp: Controller events
-        Room-->>MemberApp: Controller events from other peers
-        LeaderApp->>Renderer: Render locally using local assets
-        MemberApp->>Renderer: Render locally using local assets
-    end
-
 ```
 
-The room does transfer styles, SoundFonts, registrations' asset contents,
-and cabinet impulse responses. Missing local assets are reported; network and
-independent audio clocks mean synchronized playback phase is approximate.
+The presenter can save a PPTX in the same asset folder as the current KST under `USER_STYLE/`. On style selection it finds the matching presentation and loads it automatically. The `audience.html` entry is a separate viewer with fullscreen support.
 
-### Import and persistence
-
-Imports are ZIP files with recognized roots: `USER_STYLE`, `USER_MODELING`,
-`USER_IR`, `VOICES`, and `STRUMSEQ`. The importer validates paths and the ZIP
-directory, stages entries in IndexedDB, converts WAV audio to Ogg, then commits
-the staged files so a failed import does not replace existing imports.
-`mergeImportedAssets()` overlays these paths on the built-in manifest tree;
-imported modeling audio takes precedence over a built-in audio file with the
-same stem. User imports live in the browser's `jamin` database.
-
-Registrations are a separate persistence mechanism: the 20 saved states are
-JSON values in `localStorage`. They capture selected style and performance
-controls, guitar settings, mixer levels, and selected voices. Imported assets
-and registrations are local to the browser profile and are not synchronized.
-
-### Offline lifecycle
-
-`offline.js` registers the service worker only in a secure context. During
-installation, `service-worker.js` fetches the asset manifest, validates its
-paths, and caches both the application shell and every file in the manifest.
-Progress and failures are reported to the page. Same-origin GET requests are
-served cache-first; activation removes older `jamin-offline-*` caches.
-
-```mermaid
-flowchart TD
-    Page["HTTPS / localhost page"] --> Register["offline.js registers service-worker.js"]
-    Register --> Install["Install event"]
-    Install --> Manifest["Fetch manifest.json"]
-    Manifest --> Paths["Validate paths and enumerate asset files"]
-    Paths --> Cache["Cache shell + all manifest assets"]
-    Cache --> Ready["Worker activates; page reports Offline ready"]
-    Page --> Request["Same-origin GET"]
-    Request --> CacheFirst{"Cached response?"}
-    CacheFirst -->|Yes| Cached["Return cache"]
-    CacheFirst -->|No| Network["Fetch network"]
-    Activate["New worker activates"] --> Cleanup["Delete old jamin-offline-* caches"]
-```
-
-The offline cache and imported IndexedDB files are independent stores.
-Increment `CACHE_NAME` in `service-worker.js` when deploying app-shell or
-bundled-asset changes, and regenerate or update `manifest.json` when the asset
-tree changes.
-
-## Dependencies and tests
-
-There is no application build pipeline. The browser loads vendored SpessaSynth modules and the local Ogg encoder module
-for WAV-to-Ogg import conversion.
-`package.json` provides the Node test command; `fake-indexeddb` supports the
-asset-import tests. Run `npm install` and `npm test` to execute the tests.
-
-### Live Audience Broadcast (`moq-broadcaster.js` & `listen/`)
-
-- **`moq-broadcaster.js` (`MoqBroadcaster`):** Attaches a `MediaStreamAudioDestinationNode` in parallel to the master `DynamicsCompressor` (`limiter`) in `index.js` and observes live DOM/arranger state (`style-name`, `style-category`, `style-tempo`, `out-chord`, `hud-chord`, `ctrl-key`, `btn-play`, `band-members`, `band-remote-streams`) via a throttled `MutationObserver` (60 ms). When the band leader starts a broadcast, it mints an independent `crypto.randomUUID()` stream ID and publishes two broadcasts over a single `Moq.Connection`:
-  - `jamin-<uuid>.hang`: Stereo Opus audio (`160 kbps`) encoded with `@moq/publish` (`vendor/moq/moq-publish.bundle.js`).
-  - `jamin-<uuid>-meta`: A `meta.json` track (`maxAge: 60_000`) carrying throttled performance snapshots for late-joining and live listeners.
-- **`listen/` (`index.html`, `listen.css`, `listen.js`, `stage-renderer.js`):** Standalone static listener page powered by `<moq-watch>` (`vendor/moq/moq-watch-element.bundle.js`). Subscribes to the `.hang` audio broadcast (`visible="never"`) and companion `-meta` JSON track over the same `Moq.Connection`, taps `<moq-watch>`'s WebAudio output node into an `AnalyserNode`, and renders a 60 fps 2D `<canvas>` stage show (harmonic Circle-of-Fifths backdrop, performer silhouettes, and tempo/strum-reactive light spectrum).
-- **Privacy boundary:** Peer-to-peer WebRTC voice chat (`#band-audio` `<audio>` elements) and Trystero chat (`band-chat`) bypass the Web Audio mixer and DOM metadata observer completely, so neither is transmitted to MoQ listeners.
-- **`localStorage` (`jamin-moq-base-url`, `jamin-moq-pub-token`, `jamin-moq-sub-token`):** Persists the band leader's MoQ relay base URL and optional publish/subscribe JWT tokens locally in the browser across sessions.
+## Live audience broadcast
 
 ```mermaid
 flowchart LR
-    Mixer["Web Audio mixer + limiter"] --> Speakers["audioCtx.destination"]
-    Mixer --> MoqTap["MediaStreamAudioDestinationNode"]
-    DOM["Style / Chord / Lineup DOM"] --> MoqPub["moq-broadcaster.js (@moq/publish)"]
-    MoqTap --> MoqPub
-    MoqPub -->|"Opus audio (.hang) + meta.json"| Relay["MoQ Relay (WebTransport / WS)"]
-    Relay -->|"audio + meta.json"| Watch["listen/ (<moq-watch> + AnalyserNode)"]
-    Watch --> Stage["stage-renderer.js (2D Canvas Stage)"]
-
+    Mixer["Mixed tracks"] --> Limiter["Master limiter"]
+    Limiter --> Destination["Audio destination"]
+    Limiter --> MediaDest["MediaStreamAudioDestinationNode"]
+    DOM["Style/chord/transport DOM"] --> Observer["MutationObserver"]
+    Arranger["Arranger state"] --> Observer
+    MediaDest --> Encoder["@moq/publish stereo Opus"]
+    Observer --> Meta["@moq/publish meta.json"]
+    Encoder --> Connection["Moq.Connection"]
+    Meta --> Connection
+    Connection --> Relay["MoQ relay"]
+    Relay --> Watch["moq-watch element"]
+    Watch --> Listener["listen/listen.js"]
+    Watch --> Analyser["AnalyserNode"]
+    Analyser --> Stage["stage-renderer.js"]
+    Meta --> Listener
 ```
+
+`MoqBroadcaster` uses `crypto.randomUUID()` for a public stream ID independent of the private band room. It publishes one `.hang` audio broadcast and one `-meta` JSON track. Metadata is throttled to 60 ms and includes style, category, BPM, key, chord, variation, lineup, external-instrument count, and gesture events.
+
+The listener subscribes to `meta.json` with a bounded 60-second max age and writes the latest state into a canvas stage with chord-derived colors and note/gesture-reactive animation.
+
+WebRTC voice and Trystero chat do not pass through the post-limiter capture tap and are not included in the broadcast.
+
+## Persistence and privacy boundaries
+
+| Data | Store | Scope |
+| --- | --- | --- |
+| Imported ZIP files | IndexedDB `jamin/files` | Per origin and browser profile |
+| Staging/import transactions | IndexedDB `jamin/staging` | Per origin; cleaned after commit or by Storage |
+| Registrations | `localStorage` | Per origin and browser profile |
+| MoQ relay URL/tokens | `localStorage` | Per origin and browser profile |
+| Offline app shell/assets | Cache Storage `jamin-offline-*` | Per origin and browser profile |
+| Room state/control | In-memory + Trystero/WebRTC | Ephemeral peers |
+| Audience metadata/audio | MoQ relay | Public by shared broadcast ID/link |
+
+Imported assets and registrations are not automatically transferred with a listener or audience link. Band asset sync separately transfers assets required by the live room. A Band invitation grants private room access, but a MoQ listener link grants only access to the public audio/meta stream.
+
+## Offline lifecycle
+
+```mermaid
+flowchart TD
+    Secure["HTTPS or localhost"] --> Register["offline.js"]
+    Register --> Worker["service-worker.js"]
+    Worker --> Install["Install event"]
+    Install --> Manifest["Read manifest.json"]
+    Manifest --> Shell["Cache app shell"]
+    Manifest --> Assets["Cache every manifest file"]
+    Shell --> Ready["Activate and report ready"]
+    Assets --> Ready
+    Page["Same-origin GET"] --> CacheFirst{"Cache hit?"}
+    CacheFirst -->|Yes| Cached["Return cached response"]
+    CacheFirst -->|No| Network["Fetch network"]
+    Update["Updated worker installed"] --> Wait["Wait for all Jamin tabs to close"]
+    Wait --> Cleanup["Remove old jamin-offline-* caches"]
+```
+
+The cache and IndexedDB stores are independent. `CACHE_NAME` must change when app-shell or bundled assets change, and `manifest.json` must match deployed files.
+
+## Testing
+
+Run:
+
+```sh
+npm install
+npm test
+```
+
+The suite uses Node's built-in test runner and `fake-indexeddb`. Representative areas include:
+
+- ZIP import, staged writes, WAV conversion, and asset inventory
+- KST parsing and arranger transitions
+- Mixer state and band mixer snapshots
+- CRKD mapping, guitar note routing, and MIDI routing
+- Band sessions, asset sync, and external audio frames
+- IR cabinet behavior
+- PPT state and presentation storage
+- MoQ metadata and listener behavior
+- Offline cache lifecycle
