@@ -207,6 +207,7 @@
 		document.querySelectorAll('.browse-head').forEach(head => head.classList.toggle('browsing', head.dataset.browse === view));
 		old('btn-ppt')?.classList.toggle('active', view === 'ppt');
 		if (view === 'voice1' || view === 'voice2') old(`select-${view}`).click();
+		window.dispatchEvent(new Event('jamin-browser-shown'));
 		if (view === 'ppt') window.dispatchEvent(new Event('jamin-ppt-shown'));
 		if (view === 'storage') window.dispatchEvent(new Event('jamin-storage-shown'));		
 	};
