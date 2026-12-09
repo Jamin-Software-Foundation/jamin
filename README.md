@@ -85,6 +85,9 @@ tempo-compatible LiveDrum folders, or choose tempo-compatible RealBass and RealC
 selects a named copy. When drum parts change, the editor stores a new LiveDrum folder in
 IndexedDB and points the KST to it; the original loops remain unchanged. These folders are
 included in storage backups and band asset transfers.
+**Preview** plays the current selections without saving, and the arranger controls can be used
+to try variations. Press **Stop Preview** to restore the saved style; preview also stops when
+leaving the editor and is unavailable during a band session.
 
 ### Guitar and `.strumseq`
 

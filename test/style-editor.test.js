@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import 'fake-indexeddb/auto';
 globalThis.self = globalThis;
 const { DRUM_PARTS, getStyleAudioFolders, setStyleAudioFolders, parseAndLoadKst } = await import('../kshp-loader.js');
-const { eligibleDrumFolders, buildDrumAssets, createStyleEditor } = await import('../style-editor.js');
-const { saveImportedAsset, saveImportedAssetsBatch, mergeImportedAssets, readAssetForTransfer } = await import('../imported-assets.js');
+const { eligibleDrumFolders, buildDrumAssets, buildPreviewStyle, createStylePreview, createStyleEditor } = await import('../style-editor.js');
+const { saveImportedAsset, saveImportedAssetsBatch, mergeImportedAssets, readAssetForTransfer, listAllImportedAssets } = await import('../imported-assets.js');
 const { styleBandAssetPaths } = await import('../band-assets.js');
 
 const kst = readFileSync(new URL('../assets/USER_STYLE/Pop/AFRO BEATS DREAM.KST', import.meta.url));
@@ -18,9 +18,23 @@ test('setStyleAudioFolders rewrites variation folders and fills missing ones fro
   assert.deepEqual(folders.chord, Array(4).fill('C-ARRA_104'));
   assert.equal(folders.drum, getStyleAudioFolders(buffer).drum);
   assert.throws(() => setStyleAudioFolders(buffer, { bass: [], chord: ['C'] }), /ARRA/);
+});
+
+test('drum folder names fit before the assumed field boundary despite leftover bytes', () => {
   const crowded = buffer.slice(0);
-  new Uint8Array(crowded)[0x4d2c + 15] = 1;
-  assert.throws(() => setStyleAudioFolders(crowded, { drum: 'longer-drum-folder_104', bass: ['B'], chord: ['C'] }), /available space/);
+  const original = new Uint8Array(crowded);
+  const start = 0x4d2c, boundary = 0x4eab;
+  original.set(new TextEncoder().encode('LOTH_96\0C_fx\0'), start);
+  const longName = 'JE-0123456789abcdef_96';
+  const result = setStyleAudioFolders(crowded, { drum: longName, bass: ['B'], chord: ['C'] });
+  assert.equal(getStyleAudioFolders(result.buffer).drum, longName);
+  assert.deepEqual(result.slice(boundary, boundary + 20), original.slice(boundary, boundary + 20));
+  assert.equal(getStyleAudioFolders(setStyleAudioFolders(crowded, {
+    drum: 'X'.repeat(boundary - start - 1), bass: ['B'], chord: ['C']
+  }).buffer).drum.length, boundary - start - 1);
+  assert.throws(() => setStyleAudioFolders(crowded, {
+    drum: 'X'.repeat(boundary - start), bass: ['B'], chord: ['C']
+  }), /Invalid LiveDrum folder name/);
 });
 
 test('drum parts are arranged in six rows of three', async () => {
@@ -87,4 +101,68 @@ test('same-part tempo-compatible loops are copied into an independent style fold
   } finally {
     globalThis.document = oldDocument;
   }
+});
+
+test('preview loads unsaved selections without changing stored assets', async () => {
+  for (const [path, data] of [
+    ['USER_MODELING/LiveDrum/AFRO-BEATS_104/INT1.wav', 'original'],
+    ['USER_MODELING/LiveDrum/Preview_104/INT1.wav', 'replacement'],
+    ['USER_MODELING/RealBass/PreviewBass_104/BMAJ_C.wav', 'bass'],
+    ['USER_MODELING/RealChord/PreviewChord_104/MAJ_C.wav', 'chord']
+  ]) await saveImportedAsset(path, data);
+  const root = await mergeImportedAssets({ type: 'directory', children: [] });
+  const session = { buffer, tempo: 104, folders: getStyleAudioFolders(buffer), handle: {} };
+  const selections = { drums: { INT1: 'Preview_104' }, bass: Array(4).fill('PreviewBass_104'), chord: Array(4).fill('PreviewChord_104') };
+  const before = await listAllImportedAssets();
+  const preview = buildPreviewStyle(root, session, selections);
+  assert.equal(getStyleAudioFolders(preview.buffer).bass[0], 'PreviewBass_104');
+  assert.equal(root.list.USER_MODELING.list.LiveDrum.list['AFRO-BEATS_104'].children[0].name, 'INT1.wav');
+  const audio = { decodeAudioData: async data => new TextDecoder().decode(data) };
+  const loaded = await parseAndLoadKst(preview.buffer, preview.root, audio, () => {}, () => {}, { updateDisplay: false });
+  assert.equal(loaded.loopAudioBuffers.drums.INT1, 'replacement');
+  assert.equal(loaded.loopAudioBuffers.bass['0_BMAJ_C'], 'bass');
+  assert.equal(loaded.loopAudioBuffers.chords['0_MAJ_C'], 'chord');
+  assert.deepEqual(await listAllImportedAssets(), before);
+});
+
+test('preview restores the saved style and cancels pending loads', async () => {
+  const root = await mergeImportedAssets({ type: 'directory', children: [] });
+  const session = { buffer, tempo: 104, folders: getStyleAudioFolders(buffer), handle: {} };
+  const selections = { drums: {}, bass: Array(4).fill('PreviewBass_104'), chord: Array(4).fill('PreviewChord_104') };
+  const saved = { tempo: 104, loopAudioBuffers: { saved: true } };
+  const preview = { tempo: 104, loopAudioBuffers: { preview: true } };
+  let playing = false, activeData = saved.loopAudioBuffers, band = false, resolveLoad;
+  const player = {
+    getState: () => ({ isPlaying: playing }),
+    stopImmediate: () => { playing = false; },
+    setStyleData: (_tempo, data) => { activeData = data; },
+    toggleStartEnd: () => { playing = true; }
+  };
+  const controller = createStylePreview({
+    getRootDir: () => root, getSelectedStyle: () => ({ handle: session.handle }),
+    getSavedStyle: () => saved, isBandActive: () => band,
+    getAudio: () => ({ resume: async () => {} }),
+    load: () => new Promise(resolve => { resolveLoad = resolve; }), player, logger: () => {}
+  });
+  const pending = controller.start(session, selections);
+  await Promise.resolve();
+  controller.stop();
+  resolveLoad(preview);
+  await pending;
+  assert.equal(activeData, saved.loopAudioBuffers);
+  assert.equal(playing, false);
+  assert.equal(controller.isActive(), false);
+  const next = controller.start(session, selections);
+  await Promise.resolve();
+  resolveLoad(preview);
+  await next;
+  assert.equal(activeData, preview.loopAudioBuffers);
+  assert.equal(playing, true);
+  assert.equal(controller.isActive(), true);
+  controller.stop();
+  assert.equal(activeData, saved.loopAudioBuffers);
+  assert.equal(playing, false);
+  assert.equal(controller.isActive(), false);
+  band = true;
+  await assert.rejects(controller.start(session, selections), /band session/);
 });

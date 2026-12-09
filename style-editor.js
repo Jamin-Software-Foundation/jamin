@@ -21,7 +21,7 @@ export function eligibleDrumFolders(root, tempo, currentFolder, part) {
     .map(folder => folder.name).sort((a, b) => a.localeCompare(b));
 }
 
-export async function buildDrumAssets(root, currentFolder, tempo, selections) {
+function selectedDrumFiles(root, currentFolder, tempo, selections) {
   const folder = modelingFolders(root, 'LiveDrum').find(entry => entry.name === currentFolder);
   if (!folder) throw new Error(`Missing LiveDrum folder: ${currentFolder}`);
   const replacements = new Map();
@@ -31,11 +31,6 @@ export async function buildDrumAssets(root, currentFolder, tempo, selections) {
     }
     replacements.set(part, resolveDrumRef(root, `${sourceFolder}/${part}`));
   }
-  if (!replacements.size) return { folder: currentFolder, assets: [] };
-  let name;
-  do {
-    name = `JE-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}_${tempo}`;
-  } while (modelingFolders(root, 'LiveDrum').some(entry => entry.name === name));
   const files = new Map();
   for (const file of folder.children || []) {
     if (file.type !== 'file' || !audioFile.test(file.name)) continue;
@@ -43,14 +38,83 @@ export async function buildDrumAssets(root, currentFolder, tempo, selections) {
     if (!files.has(stem)) files.set(stem, file);
   }
   for (const [part, file] of replacements) files.set(part, file);
-  const assets = await Promise.all([...files.values()].map(async file => ({
+  return [...files.values()];
+}
+
+export async function buildDrumAssets(root, currentFolder, tempo, selections) {
+  const files = selectedDrumFiles(root, currentFolder, tempo, selections);
+  if (!Object.keys(selections).length) return { folder: currentFolder, assets: [] };
+  let name;
+  do {
+    name = `JE-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}_${tempo}`;
+  } while (modelingFolders(root, 'LiveDrum').some(entry => entry.name === name));
+  const assets = await Promise.all(files.map(async file => ({
     path: `USER_MODELING/LiveDrum/${name}/${file.name}`,
     ...await readAssetForTransfer(file)
   })));
   return { folder: name, assets };
 }
 
-export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, logger = () => {} } = {}) {
+export function buildPreviewStyle(root, session, { drums, bass, chord }) {
+  const modeling = root?.list?.USER_MODELING;
+  const liveDrum = modeling?.list?.LiveDrum;
+  const folder = liveDrum?.list?.[session.folders.drum];
+  if (!folder) throw new Error(`Missing LiveDrum folder: ${session.folders.drum}`);
+  for (const [type, names] of [['RealBass', bass], ['RealChord', chord]]) {
+    for (const name of names) {
+      if (modeling.list?.[type]?.list?.[name]?.type !== 'directory') throw new Error(`Missing ${type} folder: ${name}`);
+    }
+  }
+  const children = selectedDrumFiles(root, session.folders.drum, session.tempo, drums);
+  const previewFolder = { ...folder, children };
+  const previewDrums = { ...liveDrum, list: { ...liveDrum.list, [folder.name]: previewFolder } };
+  const previewModeling = { ...modeling, list: { ...modeling.list, LiveDrum: previewDrums } };
+  return {
+    buffer: setStyleAudioFolders(session.buffer, { bass, chord }).buffer,
+    root: { ...root, list: { ...root.list, USER_MODELING: previewModeling } }
+  };
+}
+
+export function createStylePreview({ getRootDir, getSelectedStyle, getSavedStyle, isBandActive, getAudio, load, player, logger }) {
+  let token = 0;
+  let active = false;
+
+  function stop() {
+    token++;
+    if (!active) return;
+    player.stopImmediate();
+    active = false;
+    const saved = getSavedStyle();
+    if (saved) player.setStyleData(saved.tempo, saved.loopAudioBuffers);
+    logger('Style preview stopped; saved style restored.');
+  }
+
+  async function start(session, selections) {
+    if (isBandActive()) throw new Error('Style preview is unavailable during a band session.');
+    if (!getSavedStyle()) throw new Error('Wait for the active style to finish loading.');
+    const current = ++token;
+    const { buffer, root } = buildPreviewStyle(getRootDir(), session, selections);
+    const audio = getAudio();
+    await audio.resume();
+    if (current !== token) return;
+    const loaded = await load(buffer, root, audio);
+    if (current !== token || getSelectedStyle()?.handle !== session.handle || isBandActive()) return;
+    if (player.getState().isPlaying) player.stopImmediate();
+    player.setStyleData(loaded.tempo, loaded.loopAudioBuffers);
+    active = true;
+    try {
+      player.toggleStartEnd();
+    } catch (error) {
+      stop();
+      throw error;
+    }
+    logger('Previewing unsaved style. Press Stop Preview to restore the saved style.');
+  }
+
+  return { start, stop, isActive: () => active };
+}
+
+export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPreview, onStopPreview, logger = () => {} } = {}) {
   const container = document.getElementById('style-editor-browser');
   const toggleBtn = document.getElementById('btn-style-edit');
   if (!container || !toggleBtn) {
@@ -121,10 +185,15 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, logger
           ${VARIATIONS.map((v, i) => selectRow(v, `se-chord-${i}`, folderOptions('RealChord', tempo, chordCurrent[i], i > 0))).join('')}
         </fieldset>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="se-preview" type="button">Preview</button>
+          <button id="se-stop-preview" type="button">Stop Preview</button>
           <button id="se-save" type="button">Save</button>
           <button id="se-save-as" type="button">Save As…</button>
         </div>
+        <p style="font-size:0.8rem; opacity:0.8;">Preview plays the current selections without saving. Use arranger controls to try variations; press Preview again after editing.</p>
       </div>`;
+    container.querySelector('#se-preview').addEventListener('click', preview);
+    container.querySelector('#se-stop-preview').addEventListener('click', () => onStopPreview());
     container.querySelector('#se-save').addEventListener('click', () => save(false));
     container.querySelector('#se-save-as').addEventListener('click', () => save(true));
   }
@@ -138,6 +207,21 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, logger
     const bass = resolve(names('bass')), chord = resolve(names('chord'));
     if (!bass[0] || !chord[0]) throw new Error('ARRA is required for RealBass and RealChord; no compatible folders available.');
     return { drums, bass, chord };
+  }
+
+  async function preview() {
+    if (!session) return;
+    const buttons = container.querySelectorAll('#se-preview, #se-save, #se-save-as');
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      if (getSelectedStyle()?.handle !== session.handle) throw new Error('The active style changed. Reopen the editor.');
+      await onPreview(session, collect());
+    } catch (err) {
+      logger(`Style preview failed: ${err.message}`);
+      window.alert(`Style preview failed: ${err.message}`);
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+    }
   }
 
   async function save(asNew) {
@@ -167,7 +251,7 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, logger
     if ((!asNew || exists) &&
         !window.confirm(`${exists ? 'Overwrite' : 'Save'} "${targetPath}"${isImported || asNew ? '' : ' (built-in style; the saved copy will take precedence)'}?`)) return;
 
-    const buttons = container.querySelectorAll('#se-save, #se-save-as');
+    const buttons = container.querySelectorAll('#se-preview, #se-save, #se-save-as');
     buttons.forEach(button => { button.disabled = true; });
     try {
       if (getSelectedStyle()?.handle !== handle) throw new Error('The active style changed. Reopen the editor.');

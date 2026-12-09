@@ -52,6 +52,8 @@ export function getStyleAudioFolders(buffer) {
 
 const audioFile = /\.(wav|ogg|flac)$/i;
 const STYLE_SLOT_SIZE = 80;
+// The template's next field begins at 0x4eab, 383 bytes after the drum folder.
+const DRUM_FOLDER_SIZE = 0x4eab - 0x4d2c;
 
 export const DRUM_PARTS = [
   'INT1', 'INT2', 'INT3',
@@ -87,14 +89,11 @@ export function setStyleAudioFolders(buffer, { drum, bass, chord }) {
   if (drum !== undefined) {
     const base = origin + 37;
     const bytes = encoder.encode(drum);
-    if (!bytes.length || bytes.length >= STYLE_SLOT_SIZE || base + STYLE_SLOT_SIZE > out.length) {
+    if (!bytes.length || bytes.length >= DRUM_FOLDER_SIZE || base + DRUM_FOLDER_SIZE > out.length) {
       throw new Error(`Invalid LiveDrum folder name: ${drum}`);
     }
     const oldEnd = out.indexOf(0, base);
-    if (oldEnd < 0 || oldEnd >= base + STYLE_SLOT_SIZE) throw new Error('Invalid LiveDrum folder field.');
-    for (let i = oldEnd + 1; i <= base + bytes.length; i++) {
-      if (out[i] !== 0) throw new Error('LiveDrum folder name exceeds available space.');
-    }
+    if (oldEnd < 0 || oldEnd >= base + DRUM_FOLDER_SIZE) throw new Error('Invalid LiveDrum folder field.');
     out.set(bytes, base);
     out[base + bytes.length] = 0;
   }
@@ -119,17 +118,19 @@ export function resolveDrumRef(root, ref) {
     c.name.replace(audioFile, '').toUpperCase() === stem.toUpperCase()) || null;
 }
 
-export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onProgress = () => {}) {
+export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onProgress = () => {}, { updateDisplay = true } = {}) {
   const extractedBpm = readKstTempo(buffer);
 
   const { drum: drumFolder, bass: bassFolder, chord: chordFolder } = getStyleAudioFolders(buffer);
 
-  document.getElementById('out-tempo').innerText = `${extractedBpm} BPM`;
-  document.getElementById('style-tempo').textContent = `${extractedBpm} BPM`;
-  document.getElementById('out-drum').innerText = `USER_MODELING/LiveDrum/${drumFolder}`;
-  for (let i = 0; i < 4; i++) {
-    document.getElementById(`out-bass${i + 1}`).innerText = `USER_MODELING/RealBass/${bassFolder[i]}`;
-    document.getElementById(`out-chord${i + 1}`).innerText = `USER_MODELING/RealChord/${chordFolder[i]}`;
+  if (updateDisplay) {
+    document.getElementById('out-tempo').innerText = `${extractedBpm} BPM`;
+    document.getElementById('style-tempo').textContent = `${extractedBpm} BPM`;
+    document.getElementById('out-drum').innerText = `USER_MODELING/LiveDrum/${drumFolder}`;
+    for (let i = 0; i < 4; i++) {
+      document.getElementById(`out-bass${i + 1}`).innerText = `USER_MODELING/RealBass/${bassFolder[i]}`;
+      document.getElementById(`out-chord${i + 1}`).innerText = `USER_MODELING/RealChord/${chordFolder[i]}`;
+    }
   }
 
   const parts = drumFolder.split('_');
