@@ -50,16 +50,73 @@ export function getStyleAudioFolders(buffer) {
   };
 }
 
-export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onProgress = () => {}) {
+const audioFile = /\.(wav|ogg|flac)$/i;
+const STYLE_SLOT_SIZE = 80;
+
+export const DRUM_PARTS = [
+  'INT1', 'INT2', 'INT3',
+  'ARRA', 'ARRB', 'ARRC', 'ARRD',
+  'FILA', 'FILB', 'FILC', 'FILD',
+  'BRKA', 'BRKB', 'BRKC', 'BRKD',
+  'END1', 'END2', 'END3'
+];
+
+export function parseFolderTempo(name) {
+  const tempo = parseInt(String(name).split('_').at(-1), 10);
+  return Number.isFinite(tempo) && tempo > 0 ? tempo : null;
+}
+
+export function readKstTempo(buffer) {
   const view = new DataView(buffer);
-  let extractedBpm = 120;
   for (let i = 0; i < buffer.byteLength - 6; i++) {
     if (view.getUint8(i) === 0xFF && view.getUint8(i + 1) === 0x51 && view.getUint8(i + 2) === 0x03) {
       const micro = (view.getUint8(i + 3) << 16) | (view.getUint8(i + 4) << 8) | view.getUint8(i + 5);
-      if (micro > 0) extractedBpm = Math.round(60000000 / micro);
+      if (micro > 0) return Math.round(60000000 / micro);
       break;
     }
   }
+  return 120;
+}
+
+// Returns a modified copy of the KST with new RealBass/RealChord variation folder names.
+export function setStyleAudioFolders(buffer, { bass, chord }) {
+  const origin = findStringOffset(buffer, '/media/USBACK/USER_MODELING/LiveDrum/');
+  if (origin < 0) throw new Error('LiveDrum path not found in KST; format not supported.');
+  const out = new Uint8Array(buffer.slice(0));
+  const encoder = new TextEncoder();
+  for (const [names, base] of [[bass, origin + 2542], [chord, origin + 3022]]) {
+    if (!names?.[0]) throw new Error('Variation ARRA is mandatory.');
+    for (let i = 0; i < 4; i++) {
+      const bytes = encoder.encode(names[i] || names[0]);
+      if (bytes.length >= STYLE_SLOT_SIZE) throw new Error(`Folder name too long: ${names[i]}`);
+      out.fill(0, base + i * STYLE_SLOT_SIZE, base + (i + 1) * STYLE_SLOT_SIZE);
+      out.set(bytes, base + i * STYLE_SLOT_SIZE);
+    }
+  }
+  return out;
+}
+
+// A drum override is "<LiveDrum folder>/<PART STEM>", independent of the audio extension.
+export function resolveDrumRef(root, ref) {
+  const [folder, stem] = String(ref).split('/');
+  const dir = root?.list?.['USER_MODELING']?.list?.['LiveDrum']?.list?.[folder];
+  if (!dir || !stem) return null;
+  return (dir.children || []).find(c => c.type === 'file' && audioFile.test(c.name) &&
+    c.name.replace(audioFile, '').toUpperCase() === stem.toUpperCase()) || null;
+}
+
+export function parseDrumOverrides(text) {
+  try {
+    const drums = JSON.parse(text)?.drums;
+    if (!drums || typeof drums !== 'object') return {};
+    return Object.fromEntries(Object.entries(drums).filter(([k, v]) => DRUM_PARTS.includes(k) && typeof v === 'string'));
+  } catch {
+    return {};
+  }
+}
+
+export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onProgress = () => {}, drumOverrides = {}) {
+  const extractedBpm = readKstTempo(buffer);
 
   const { drum: drumFolder, bass: bassFolder, chord: chordFolder } = getStyleAudioFolders(buffer);
 
@@ -86,6 +143,13 @@ export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onP
 
   if (!handles[0][0]) throw new Error(`Missing LiveDrum folder: ${drumFolder}`);
 
+  const overrideHandles = new Map();
+  for (const [part, ref] of Object.entries(drumOverrides || {})) {
+    const handle = resolveDrumRef(rootDirJson, ref);
+    if (handle) overrideHandles.set(part, handle);
+    else logger(`Drum override ${part} -> ${ref} not found; using style default.`);
+  }
+
   const tasks = [];
   const uniquePaths = new Set();
   for (let i = 0; i < 3; i++) {
@@ -98,12 +162,16 @@ export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onP
           const key = i === 0 ? base : `${j}_${base}`;
           if (!loopAudioBuffers[instruments[i]][key]) {
             loopAudioBuffers[instruments[i]][key] = true; // reserve slot
-            tasks.push({ instrument: instruments[i], key, handle });
-            uniquePaths.add(handle.path);
+            const used = i === 0 ? (overrideHandles.get(key) || handle) : handle;
+            tasks.push({ instrument: instruments[i], key, handle: used });
+            uniquePaths.add(used.path);
           }
         }
       }
     }
+  }
+  for (const [key, handle] of overrideHandles) {
+    if (!tasks.some(t => t.instrument === 'drums' && t.key === key)) tasks.push({ instrument: 'drums', key, handle });
   }
 
   const uniqueHandles = [];

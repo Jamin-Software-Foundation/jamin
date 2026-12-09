@@ -78,6 +78,7 @@
 					</div>
 				</div>
 				<div id="storage-browser" hidden style="height:100%; min-height:0;"></div>
+				<div id="style-editor-browser" hidden style="height:100%; min-height:0;"></div>
 				<div id="style-inspect"></div>
 			</section>
             <section class="panel-body side-right voice-settings"><div class="voice-tools"><button id="select-voice1" class="selected">Voice 1</button><button id="select-voice2">Voice 2</button></div>
@@ -155,6 +156,11 @@
 	storageButton.id = 'btn-storage';
 	storageButton.textContent = 'Storage';
 	old('global-actions').appendChild(storageButton);
+
+	const styleEditButton = document.createElement('button');
+	styleEditButton.id = 'btn-style-edit';
+	styleEditButton.textContent = 'Style Edit';
+	old('global-actions').appendChild(styleEditButton);
 	
 
     old('reg-select').addEventListener('click', event => event.stopPropagation());
@@ -194,8 +200,8 @@
         for (const item of open.items) add(item.label, item.selected ? 'selected' : '', item.onClick, item.title);
     };
 
-	const browserViews = { style: 'style-browser', voice1: 'voice1-split', voice2: 'voice2-browser', rig: 'rig-browser', band: 'band-browser', ppt: 'ppt-browser', storage: 'storage-browser' };
-	const browserTitles = { style: 'Styles', voice1: 'Voice 1', voice2: 'Voice 2', rig: 'Guitar Pedalboard & IR Cabinet', band: 'Band chat', ppt: 'PPT Presenter', storage: 'IndexedDB Asset Storage' };
+	const browserViews = { style: 'style-browser', voice1: 'voice1-split', voice2: 'voice2-browser', rig: 'rig-browser', band: 'band-browser', ppt: 'ppt-browser', storage: 'storage-browser', styleEdit: 'style-editor-browser' };
+	const browserTitles = { style: 'Styles', voice1: 'Voice 1', voice2: 'Voice 2', rig: 'Guitar Pedalboard & IR Cabinet', band: 'Band chat', ppt: 'PPT Presenter', storage: 'IndexedDB Asset Storage', styleEdit: 'Style Editor' };
 	window.currentBrowserView = 'style';
 	window.showBrowser = view => {
 		window.currentBrowserView = view;
@@ -206,10 +212,12 @@
 		old('browser-title').textContent = browserTitles[view];
 		document.querySelectorAll('.browse-head').forEach(head => head.classList.toggle('browsing', head.dataset.browse === view));
 		old('btn-ppt')?.classList.toggle('active', view === 'ppt');
+		old('btn-style-edit')?.classList.toggle('active', view === 'styleEdit');
 		if (view === 'voice1' || view === 'voice2') old(`select-${view}`).click();
 		window.dispatchEvent(new Event('jamin-browser-shown'));
 		if (view === 'ppt') window.dispatchEvent(new Event('jamin-ppt-shown'));
-		if (view === 'storage') window.dispatchEvent(new Event('jamin-storage-shown'));		
+		if (view === 'storage') window.dispatchEvent(new Event('jamin-storage-shown'));
+		if (view === 'styleEdit') window.dispatchEvent(new Event('jamin-style-edit-shown'));		
 	};
 
     document.querySelectorAll('.browse-head').forEach(head => {

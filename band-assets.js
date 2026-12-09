@@ -1,4 +1,4 @@
-import { getStyleAudioFolders } from './kshp-loader.js';
+import { getStyleAudioFolders, parseDrumOverrides, resolveDrumRef } from './kshp-loader.js';
 import { readAsset } from './imported-assets.js';
 
 export function findBandAsset(root, path) {
@@ -27,6 +27,17 @@ export async function styleBandAssetPaths(root, entry) {
   const pptxPath = kstPath.replace(/\.kst$/i, '.pptx');
   if (findBandAsset(root, pptxPath)?.type === 'file') {
     paths.push(pptxPath);
+  }
+
+  const drumsPath = kstPath.replace(/\.kst$/i, '.drums.json');
+  const drumsEntry = findBandAsset(root, drumsPath);
+  if (drumsEntry?.type === 'file') {
+    paths.push(drumsPath);
+    const overrides = parseDrumOverrides(new TextDecoder().decode(await readAsset(drumsEntry)));
+    for (const ref of Object.values(overrides)) {
+      const file = resolveDrumRef(root, ref);
+      if (file) paths.push(file.path.replace(/^assets\//, ''));
+    }
   }
 
   for (const [type, names] of [['LiveDrum', [folders.drum]], ['RealBass', folders.bass], ['RealChord', folders.chord]]) {

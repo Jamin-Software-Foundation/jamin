@@ -67,7 +67,7 @@
   #voice1-split { height: auto !important; }
   #voice1-split > div { flex: none !important; max-height: none !important; }
   #voice1-split .patch-list { max-height: 30vh; }
-  #ppt-browser, #storage-browser { height: auto !important; }
+  #ppt-browser, #storage-browser, #style-editor-browser { height: auto !important; }
   #ppt-stage { min-height: 200px !important; }
   #st-list { max-height: 45vh; }
   .band-controls { flex-wrap: wrap; }

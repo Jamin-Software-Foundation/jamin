@@ -3,7 +3,8 @@ import { MoqBroadcaster } from './moq-broadcaster.js';
 import { createVoices } from './voices.js';
 import { importAssets, mergeImportedAssets, readAsset, readAssetForTransfer, saveImportedAsset, deleteImportedAsset } from './imported-assets.js';
 import { createStrumSeqBrowser } from './strumseq-browser.js';
-import { scanStyleFolderDeep, parseAndLoadKst } from './kshp-loader.js';
+import { scanStyleFolderDeep, parseAndLoadKst, parseDrumOverrides } from './kshp-loader.js';
+import { createStyleEditor, sidecarPath } from './style-editor.js';
 import { initMidiAndKeyboard } from './midi-keyboard.js';
 import { createArrangerPlayer } from './arranger-player.js';
 import { createCrkdBridge } from './crkd-bridge.js';
@@ -134,6 +135,31 @@ const assetManager = createAssetManager({
 });
 window.addEventListener('jamin-storage-shown', () => assetManager.refresh());
 
+async function readDrumSidecar(kstEntry) {
+  const entry = findBandAsset(rootDirJson, sidecarPath(kstEntry.path));
+  return entry?.type === 'file' ? new TextDecoder().decode(await readAsset(entry)) : '';
+}
+
+const styleEditor = createStyleEditor({
+  getRootDir: () => rootDirJson,
+  getSelectedStyle: () => selectedStyleInfo,
+  readSidecar: readDrumSidecar,
+  logger,
+  onSave: async ({ path, bytes, drums }) => {
+    await saveImportedAsset(path, bytes);
+    if (Object.keys(drums).length) await saveImportedAsset(sidecarPath(path), JSON.stringify({ drums }));
+    else await deleteImportedAsset(sidecarPath(path));
+    await initializeAssets();
+    const slash = path.lastIndexOf('/');
+    const folder = path.slice(0, slash).split('/').slice(1).join('/') || 'Root';
+    const entry = findBandAsset(rootDirJson, path);
+    const genre = [...styleGroups].find(([, list]) => list.includes(entry))?.[0] ?? folder;
+    await selectStyle(entry, genre);
+    styleEditor.refresh();
+  }
+});
+window.addEventListener('jamin-style-edit-shown', () => styleEditor.refresh());
+
 
 const arranger = createArrangerPlayer({
   getAudio, ensureMixer, logger,
@@ -238,7 +264,8 @@ async function selectStyle(entry, genre) {
         if (token !== styleLoadToken) return;
         const pct = total ? Math.round((done / total) * 100) : 100;
         statusEl.textContent = `Loading ${styleLabel}: ${done}/${total} (${pct}%)`;
-      }
+      },
+      parseDrumOverrides(await readDrumSidecar(entry))
     );
     if (token !== styleLoadToken) return;
     arranger.setStyleData(loaded.tempo, loaded.loopAudioBuffers);
