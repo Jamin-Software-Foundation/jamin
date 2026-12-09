@@ -1,6 +1,6 @@
 // style-editor.js
-import { readAsset } from './imported-assets.js';
-import { DRUM_PARTS, getStyleAudioFolders, parseDrumOverrides, parseFolderTempo, readKstTempo, resolveDrumRef, setStyleAudioFolders } from './kshp-loader.js';
+import { readAsset, readAssetForTransfer, saveImportedAssetsBatch } from './imported-assets.js';
+import { DRUM_PARTS, getStyleAudioFolders, parseFolderTempo, readKstTempo, resolveDrumRef, setStyleAudioFolders } from './kshp-loader.js';
 
 const audioFile = /\.(wav|ogg|flac)$/i;
 const VARIATIONS = ['ARRA', 'ARRB', 'ARRC', 'ARRD'];
@@ -14,11 +14,43 @@ function modelingFolders(root, type) {
   return root?.list?.['USER_MODELING']?.list?.[type]?.children?.filter(c => c.type === 'directory') || [];
 }
 
-export function sidecarPath(kstPath) {
-  return kstPath.replace(/\.kst$/i, '.drums.json');
+export function eligibleDrumFolders(root, tempo, currentFolder, part) {
+  return modelingFolders(root, 'LiveDrum')
+    .filter(folder => folder.name !== currentFolder && parseFolderTempo(folder.name) === tempo &&
+      resolveDrumRef(root, `${folder.name}/${part}`))
+    .map(folder => folder.name).sort((a, b) => a.localeCompare(b));
 }
 
-export function createStyleEditor({ getRootDir, getSelectedStyle, readSidecar, onSave, logger = () => {} } = {}) {
+export async function buildDrumAssets(root, currentFolder, tempo, selections) {
+  const folder = modelingFolders(root, 'LiveDrum').find(entry => entry.name === currentFolder);
+  if (!folder) throw new Error(`Missing LiveDrum folder: ${currentFolder}`);
+  const replacements = new Map();
+  for (const [part, sourceFolder] of Object.entries(selections)) {
+    if (!DRUM_PARTS.includes(part) || !eligibleDrumFolders(root, tempo, currentFolder, part).includes(sourceFolder)) {
+      throw new Error(`Invalid drum selection: ${part} from ${sourceFolder}`);
+    }
+    replacements.set(part, resolveDrumRef(root, `${sourceFolder}/${part}`));
+  }
+  if (!replacements.size) return { folder: currentFolder, assets: [] };
+  let name;
+  do {
+    name = `JE-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}_${tempo}`;
+  } while (modelingFolders(root, 'LiveDrum').some(entry => entry.name === name));
+  const files = new Map();
+  for (const file of folder.children || []) {
+    if (file.type !== 'file' || !audioFile.test(file.name)) continue;
+    const stem = file.name.replace(audioFile, '').toUpperCase();
+    if (!files.has(stem)) files.set(stem, file);
+  }
+  for (const [part, file] of replacements) files.set(part, file);
+  const assets = await Promise.all([...files.values()].map(async file => ({
+    path: `USER_MODELING/LiveDrum/${name}/${file.name}`,
+    ...await readAssetForTransfer(file)
+  })));
+  return { folder: name, assets };
+}
+
+export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, logger = () => {} } = {}) {
   const container = document.getElementById('style-editor-browser');
   const toggleBtn = document.getElementById('btn-style-edit');
   if (!container || !toggleBtn) {
@@ -44,23 +76,10 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, readSidecar, o
     return options.join('');
   }
 
-  function drumFiles(tempo) {
-    const refs = [];
-    for (const folder of modelingFolders(getRootDir(), 'LiveDrum').sort((a, b) => a.name.localeCompare(b.name))) {
-      if (parseFolderTempo(folder.name) !== tempo) continue;
-      const stems = new Set();
-      for (const file of folder.children || []) {
-        if (file.type === 'file' && audioFile.test(file.name)) stems.add(file.name.replace(audioFile, '').toUpperCase());
-      }
-      for (const stem of [...stems].sort()) refs.push(`${folder.name}/${stem}`);
-    }
-    return refs;
-  }
-
-  function drumOptions(refs, current, defaultFolder) {
-    const list = current && !refs.includes(current) ? [current, ...refs] : refs;
+  function drumOptions(part, tempo, defaultFolder) {
+    const list = eligibleDrumFolders(getRootDir(), tempo, defaultFolder, part);
     return `<option value="">Default (${esc(defaultFolder)})</option>` +
-      list.map(ref => `<option value="${esc(ref)}"${ref === current ? ' selected' : ''}>${esc(ref.replace('/', ' / '))}</option>`).join('');
+      list.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
   }
 
   function selectRow(label, id, options) {
@@ -72,11 +91,10 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, readSidecar, o
     const token = ++renderToken;
     const info = getSelectedStyle();
     if (!info?.handle) { session = null; message('Select a style to edit.'); return; }
-    let buffer, folders, overrides;
+    let buffer, folders;
     try {
       buffer = await readAsset(info.handle);
       folders = getStyleAudioFolders(buffer);
-      overrides = parseDrumOverrides(await readSidecar(info.handle));
     } catch (err) {
       message(`Cannot edit this style: ${err.message}`);
       return;
@@ -84,8 +102,7 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, readSidecar, o
     if (token !== renderToken) return;
 
     const tempo = parseFolderTempo(folders.drum) ?? readKstTempo(buffer);
-    session = { buffer, tempo, handle: info.handle, name: info.name };
-    const refs = drumFiles(tempo);
+    session = { buffer, tempo, folders, handle: info.handle };
     const bassCurrent = folders.bass.map((n, i) => (i && (!n || n === folders.bass[0]) ? SAME_AS_A : n));
     const chordCurrent = folders.chord.map((n, i) => (i && (!n || n === folders.chord[0]) ? SAME_AS_A : n));
 
@@ -93,8 +110,8 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, readSidecar, o
       <div style="display:flex; flex-direction:column; gap:8px; height:100%; min-height:0; overflow:auto;">
         <div><strong>${esc(info.name.replace(/\.kst$/i, ''))}</strong> <span style="opacity:0.75;">${tempo} BPM — only tempo-compatible loops are listed</span></div>
         <fieldset><legend>LiveDrum parts (${esc(folders.drum)})</legend>
-          <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:4px;">
-            ${DRUM_PARTS.map(part => selectRow(part, `se-drum-${part}`, drumOptions(refs, overrides[part], folders.drum))).join('')}
+          <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px;">
+            ${DRUM_PARTS.map(part => selectRow(part, `se-drum-${part}`, drumOptions(part, tempo, folders.drum))).join('')}
           </div>
         </fieldset>
         <fieldset><legend>RealBass variations</legend>
@@ -150,17 +167,22 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, readSidecar, o
     if ((!asNew || exists) &&
         !window.confirm(`${exists ? 'Overwrite' : 'Save'} "${targetPath}"${isImported || asNew ? '' : ' (built-in style; the saved copy will take precedence)'}?`)) return;
 
+    const buttons = container.querySelectorAll('#se-save, #se-save-as');
+    buttons.forEach(button => { button.disabled = true; });
     try {
+      if (getSelectedStyle()?.handle !== handle) throw new Error('The active style changed. Reopen the editor.');
       const { drums, bass, chord } = collect();
-      const bytes = setStyleAudioFolders(session.buffer, { bass, chord });
-      for (const ref of Object.values(drums)) {
-        if (!resolveDrumRef(root, ref)) throw new Error(`Missing drum loop: ${ref}`);
-      }
-      await onSave({ path: targetPath, bytes, drums });
+      const drum = await buildDrumAssets(root, session.folders.drum, session.tempo, drums);
+      if (getSelectedStyle()?.handle !== handle) throw new Error('The active style changed. Reopen the editor.');
+      const bytes = setStyleAudioFolders(session.buffer, { drum: drum.assets.length ? drum.folder : undefined, bass, chord });
+      await saveImportedAssetsBatch([...drum.assets, { path: targetPath, data: bytes }]);
+      await onSave({ path: targetPath, bytes });
       logger(`Style saved as ${targetPath}`);
     } catch (err) {
       logger(`Style save failed: ${err.message}`);
       window.alert(`Style save failed: ${err.message}`);
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
     }
   }
 

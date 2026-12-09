@@ -79,6 +79,13 @@ On a phone, use **Browse**, **Setup**, **Sound**, **Mixer**, and **Play** to swi
 - Applies a shared DynamicsCompressor limiter at the master output.
 - Saves and recalls 20 local registrations containing style and performance settings.
 
+Select a style and open **Style Edit** to replace drum parts with matching parts from other
+tempo-compatible LiveDrum folders, or choose tempo-compatible RealBass and RealChord variations.
+**Save** overwrites the style in browser storage after confirmation; **Save As** creates and
+selects a named copy. When drum parts change, the editor stores a new LiveDrum folder in
+IndexedDB and points the KST to it; the original loops remain unchanged. These folders are
+included in storage backups and band asset transfers.
+
 ### Guitar and `.strumseq`
 
 Connect a CRKD Les Paul-style receiver in PC/guitar-default mode (not KEYJAM or Festival). Press **Guitar Off** to enable the gamepad input.

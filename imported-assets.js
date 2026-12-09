@@ -339,16 +339,26 @@ export async function getImportedIrPaths() {
     }
 }
 
-export async function saveImportedAsset(path, data, audio) {
+function importedAssetValue(path, data, audio) {
     const parts = typeof path === 'string' ? path.split('/') : [];
     if (parts.length < 2 || !folders.has(parts[0]) || parts.some(part => !part || part === '.' || part === '..' || part.includes('\\'))) throw new Error(`Invalid asset path: ${path}`);
     if (audio && (!Number.isSafeInteger(audio.frames) || audio.frames <= 0 ||
         !Number.isFinite(audio.sampleRate) || audio.sampleRate <= 0)) throw new Error(`Invalid audio metadata: ${path}`);
+    const blob = new Blob([data]);
+    return audio ? { blob, frames: audio.frames, sampleRate: audio.sampleRate } : blob;
+}
+
+export async function saveImportedAssetsBatch(assets) {
+    const values = assets.map(({ path, data, audio }) => ({ path, value: importedAssetValue(path, data, audio) }));
     const db = await openDatabase();
     const tx = db.transaction('files', 'readwrite');
-    const blob = new Blob([data]);
-    tx.objectStore('files').put(audio ? { blob, frames: audio.frames, sampleRate: audio.sampleRate } : blob, path);
+    const store = tx.objectStore('files');
+    for (const { path, value } of values) store.put(value, path);
     await transactionDone(tx);
+}
+
+export async function saveImportedAsset(path, data, audio) {
+    await saveImportedAssetsBatch([{ path, data, audio }]);
 }
 
 export async function deleteImportedAsset(path) {
