@@ -6,6 +6,7 @@ import { createStrumSeqBrowser } from './strumseq-browser.js';
 import { scanStyleFolderDeep, parseAndLoadKst } from './kshp-loader.js';
 import { createStyleEditor, createStylePreview } from './style-editor.js';
 import { initMidiAndKeyboard } from './midi-keyboard.js';
+import { createControllerVoiceRouting } from './dual-guitar-voice.js';
 import { createArrangerPlayer } from './arranger-player.js';
 import { createCrkdBridge } from './crkd-bridge.js';
 import { initNeoUke } from './neouke-ble.js';
@@ -192,6 +193,7 @@ const guitar = createCrkdBridge({
   getRegs: () => rigBridge?.regs,
   logger,
   onGamepad: buttons => band?.sendGuitar(buttons),
+  onConnectionChange: connected => voiceRouting.setGuitarConnected(connected),
   onMixerChange: () => band?.publishState('mixer'),
   canControlTransport: () => !band?.active() || band.isLeader(),
   onNoFretStrum: direction => {
@@ -203,6 +205,7 @@ const guitar = createCrkdBridge({
 });
 
 const { strummer, isGuitarEnabled } = guitar;
+const voiceRouting = createControllerVoiceRouting(strummer.voice, () => midi.clearActiveNotes(true));
 bridgeRef.strummer = strummer;
 const strumSeqBrowser = createStrumSeqBrowser('strumseq-browser', 'strumseq-status', xml => strummer.loadStrumSeqXML(xml, Boolean(selectedStyleInfo)), logger);
 
@@ -375,7 +378,8 @@ keyInput.addEventListener('change', () => { syncKeyToVoices(); if (arranger.getS
 
 window.setVariation = arranger.setVariation; window.setVariationLetter = arranger.setVarLetter; window.toggleAltVariation = arranger.toggleAlt;
 window.playFillX = () => arranger.playFill(Math.max(0, arranger.getState().currentVariation)); window.playBreakX = arranger.playBreak;
-const midi = initMidiAndKeyboard({ getAudio, voices, mixer: () => mixer, mixerState, logger, canPlay: () => band?.canPlayMidi() ?? true, getVoiceIndex: () => band?.active() ? 1 : null, 
+const midi = initMidiAndKeyboard({ getAudio, voices, mixer: () => mixer, mixerState, logger, canPlay: () => band?.canPlayMidi() ?? true, getVoiceIndex: () => voiceRouting.getVoiceIndex(),
+onConnectionChange: connected => voiceRouting.setMidiConnected(connected),
 onMidi: (status, data1, data2, ...rest) => {
   moqBroadcaster.recordMidiNote(status, data1, data2);
   band?.sendMidi(status, data1, data2, ...rest);
@@ -405,7 +409,7 @@ band = initBandSession({
     syncedPlayback = null;
     midi.clearActiveNotes();
     strummer.stop();
-    strummer.voice.setPadEnabled(!active);
+    voiceRouting.setBandMode(active);
   },
   listBandAssets: async path => {
     await ensureBandAssets();

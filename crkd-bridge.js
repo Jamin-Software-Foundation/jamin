@@ -4,7 +4,7 @@ import { crkdProfile } from './crkd-gamepad.js';
 
 const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
-export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger, onGamepad = () => {}, onMixerChange = () => {}, canControlTransport = () => true, onNoFretStrum = () => {} }) {
+export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger, onGamepad = () => {}, onConnectionChange = () => {}, onMixerChange = () => {}, canControlTransport = () => true, onNoFretStrum = () => {} }) {
   const keyInput = document.getElementById('ctrl-key');
   const guitarBtn = document.getElementById('btn-guitar');
   const guitarStatus = document.getElementById('guitar-status');
@@ -21,6 +21,14 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
   let guitarIndex = null;
   let guitarFrame = null;
   let lastButtons = '';
+  let guitarConnected = false;
+
+  function setConnected(connected) {
+    if (connected === guitarConnected) return;
+    guitarConnected = connected;
+    if (!connected) strummer.stop();
+    onConnectionChange(connected);
+  }
 
   const strummer = new CRKDStrummerEngine({
     voices,
@@ -116,6 +124,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
       guitarIndex = pad ? pad.index : null;
       guitarStatus.textContent = pad ? `Guitar: On` : 'Waiting....';
     }
+    setConnected(Boolean(pad));
     if (pad) {
       const ctx = getAudio();
       if (ctx && strummer.clock.audioCtx !== ctx) strummer.setAudioContext(ctx);
@@ -137,7 +146,8 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
       pollGuitar();
     } else {
       cancelAnimationFrame(guitarFrame);
-      strummer.stop();
+      if (!guitarConnected) strummer.stop();
+      setConnected(false);
       strummer.gamepad.reset();
       guitarIndex = null;
       lastButtons = '';
