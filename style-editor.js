@@ -44,10 +44,13 @@ function selectedDrumFiles(root, currentFolder, tempo, selections) {
 export async function buildDrumAssets(root, currentFolder, tempo, selections) {
   const files = selectedDrumFiles(root, currentFolder, tempo, selections);
   if (!Object.keys(selections).length) return { folder: currentFolder, assets: [] };
+  const stem = /_\d+$/.test(currentFolder) ? currentFolder.replace(/_\d+$/, '') : currentFolder;
+  const existing = new Set((root?.list?.USER_MODELING?.list?.LiveDrum?.children || [])
+    .map(entry => entry.name.toLowerCase()));
   let name;
   do {
-    name = `JE-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}_${tempo}`;
-  } while (modelingFolders(root, 'LiveDrum').some(entry => entry.name === name));
+    name = `${stem}-edit-${crypto.randomUUID().replaceAll('-', '').slice(0, 8)}_${tempo}`;
+  } while (existing.has(name.toLowerCase()));
   const assets = await Promise.all(files.map(async file => ({
     path: `USER_MODELING/LiveDrum/${name}/${file.name}`,
     ...await readAssetForTransfer(file)

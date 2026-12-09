@@ -74,7 +74,7 @@ test('same-part tempo-compatible loops are copied into an independent style fold
   await assert.rejects(buildDrumAssets(root, current, 104, { INT1: 'Wrong_105' }), /Invalid drum selection/);
   await assert.rejects(buildDrumAssets(root, current, 104, { INT1: 'Missing_104' }), /Invalid drum selection/);
   const result = await buildDrumAssets(root, current, 104, { INT1: other });
-  assert.match(result.folder, /^JE-[0-9a-f]{16}_104$/);
+  assert.match(result.folder, /^Current-edit-[0-9a-f]{8}_104$/);
   const bytes = setStyleAudioFolders(buffer, { drum: result.folder, bass: ['B'], chord: ['C'] });
   assert.equal(getStyleAudioFolders(bytes.buffer).drum, result.folder);
   const stylePath = 'USER_STYLE/Test/generated.KST';
@@ -100,6 +100,24 @@ test('same-part tempo-compatible loops are copied into an independent style fold
     assert.equal(loaded.loopAudioBuffers.drums.ARRA.text, 'unchanged');
   } finally {
     globalThis.document = oldDocument;
+  }
+});
+
+test('edited drum names avoid existing folders and preserve the tempo suffix', async () => {
+  const prefix = 'USER_MODELING/LiveDrum/';
+  await saveImportedAsset(`${prefix}Source_104/INT1.wav`, 'source');
+  await saveImportedAsset(`${prefix}Alternative_104/INT1.wav`, 'alternative');
+  await saveImportedAsset(`${prefix}Source-edit-12345678_104/INT1.wav`, 'existing');
+  const root = await mergeImportedAssets({ type: 'directory', children: [] });
+  const original = crypto.randomUUID;
+  const uuids = ['12345678-0000-4000-8000-000000000000', 'abcdef12-0000-4000-8000-000000000000'];
+  crypto.randomUUID = () => uuids.shift();
+  try {
+    const result = await buildDrumAssets(root, 'Source_104', 104, { INT1: 'Alternative_104' });
+    assert.equal(result.folder, 'Source-edit-abcdef12_104');
+    assert.equal(result.assets[0].path, `${prefix}${result.folder}/INT1.wav`);
+  } finally {
+    crypto.randomUUID = original;
   }
 });
 
