@@ -1,5 +1,25 @@
 // dual-guitar-voice.js
 
+export function createControllerVoiceRouting(voice, clearMidiNotes) {
+  let guitar = false, midi = false, band = false, split = false, padEnabled = true;
+
+  function update() {
+    const nextSplit = !band && guitar && midi;
+    if (nextSplit !== split) clearMidiNotes();
+    split = nextSplit;
+    const nextPadEnabled = !band && !split;
+    if (nextPadEnabled !== padEnabled) voice.setPadEnabled(nextPadEnabled);
+    padEnabled = nextPadEnabled;
+  }
+
+  return {
+    setGuitarConnected(value) { guitar = value; update(); },
+    setMidiConnected(value) { midi = value; update(); },
+    setBandMode(value) { band = value; update(); },
+    getVoiceIndex() { return band || split ? 1 : null; }
+  };
+}
+
 export class DualGuitarVoice {
   constructor(voicesApi = null, onVoiceMute = () => {}) {
     this.voices = voicesApi;

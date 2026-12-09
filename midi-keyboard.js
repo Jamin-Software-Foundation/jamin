@@ -4,12 +4,19 @@ const LAUNCHKEY_CC = { 21: 'drums', 22: 'bass', 23: 'chords', 24: 'voice1', 25: 
 const GENERIC_CC = { 12: 'drums', 13: 'bass', 14: 'chords', 16: 'voice1', 17: 'voice2', 15: 'master', ...LAUNCHKEY_CC };
 const VOICE_GAIN_BOOST = 2.8;
 
-export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callbacks, logger, onMidi = () => {}, onMixerChange = () => {}, canPlay = () => true, getVoiceIndex = () => null }) {
+export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callbacks, logger, onMidi = () => {}, onConnectionChange = () => {}, onMixerChange = () => {}, canPlay = () => true, getVoiceIndex = () => null }) {
   const activeNotes = new Map();
   let chordTimer = null;
   let selectedDeviceId = 'all';
   let midiAccess = null;
   let midiRequest = 0;
+  let midiConnected = false;
+
+  function setConnected(connected) {
+    if (connected === midiConnected) return;
+    midiConnected = connected;
+    onConnectionChange(connected);
+  }
 
   function updateKeyVisual(note, state) {
     const el = document.getElementById(`note-${note}`);
@@ -147,6 +154,7 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
       }
       midiAccess = null;
     }
+    setConnected(false);
     selectedDeviceId = 'all';
     if (midiSelect) {
       midiSelect.replaceChildren(new Option('MIDI Input: ALL', 'all'));
@@ -206,6 +214,7 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
         }
 
         const count = connectedInputs.length;
+        setConnected(count > 0);
         midiBtn.classList.add('active');
         midiBtn.textContent = 'MIDI ON';
         midiBtn.setAttribute('aria-pressed', 'true');
