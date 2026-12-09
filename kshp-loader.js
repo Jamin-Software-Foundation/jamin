@@ -50,25 +50,87 @@ export function getStyleAudioFolders(buffer) {
   };
 }
 
-export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onProgress = () => {}) {
+const audioFile = /\.(wav|ogg|flac)$/i;
+const STYLE_SLOT_SIZE = 80;
+// The template's next field begins at 0x4eab, 383 bytes after the drum folder.
+const DRUM_FOLDER_SIZE = 0x4eab - 0x4d2c;
+
+export const DRUM_PARTS = [
+  'INT1', 'INT2', 'INT3',
+  'END1', 'END2', 'END3',
+  'ARRA', 'FILA', 'BRKA',
+  'ARRB', 'FILB', 'BRKB',
+  'ARRC', 'FILC', 'BRKC',
+  'ARRD', 'FILD', 'BRKD'
+];
+
+export function parseFolderTempo(name) {
+  const tempo = parseInt(String(name).split('_').at(-1), 10);
+  return Number.isFinite(tempo) && tempo > 0 ? tempo : null;
+}
+
+export function readKstTempo(buffer) {
   const view = new DataView(buffer);
-  let extractedBpm = 120;
   for (let i = 0; i < buffer.byteLength - 6; i++) {
     if (view.getUint8(i) === 0xFF && view.getUint8(i + 1) === 0x51 && view.getUint8(i + 2) === 0x03) {
       const micro = (view.getUint8(i + 3) << 16) | (view.getUint8(i + 4) << 8) | view.getUint8(i + 5);
-      if (micro > 0) extractedBpm = Math.round(60000000 / micro);
+      if (micro > 0) return Math.round(60000000 / micro);
       break;
     }
   }
+  return 120;
+}
+
+export function setStyleAudioFolders(buffer, { drum, bass, chord }) {
+  const origin = findStringOffset(buffer, '/media/USBACK/USER_MODELING/LiveDrum/');
+  if (origin < 0) throw new Error('LiveDrum path not found in KST; format not supported.');
+  const out = new Uint8Array(buffer.slice(0));
+  const encoder = new TextEncoder();
+  if (drum !== undefined) {
+    const base = origin + 37;
+    const bytes = encoder.encode(drum);
+    if (!bytes.length || bytes.length >= DRUM_FOLDER_SIZE || base + DRUM_FOLDER_SIZE > out.length) {
+      throw new Error(`Invalid LiveDrum folder name: ${drum}`);
+    }
+    const oldEnd = out.indexOf(0, base);
+    if (oldEnd < 0 || oldEnd >= base + DRUM_FOLDER_SIZE) throw new Error('Invalid LiveDrum folder field.');
+    out.set(bytes, base);
+    out[base + bytes.length] = 0;
+  }
+  for (const [names, base] of [[bass, origin + 2542], [chord, origin + 3022]]) {
+    if (!names?.[0]) throw new Error('Variation ARRA is mandatory.');
+    for (let i = 0; i < 4; i++) {
+      const bytes = encoder.encode(names[i] || names[0]);
+      if (bytes.length >= STYLE_SLOT_SIZE) throw new Error(`Folder name too long: ${names[i]}`);
+      out.fill(0, base + i * STYLE_SLOT_SIZE, base + (i + 1) * STYLE_SLOT_SIZE);
+      out.set(bytes, base + i * STYLE_SLOT_SIZE);
+    }
+  }
+  return out;
+}
+
+// A drum override is "<LiveDrum folder>/<PART STEM>", independent of the audio extension.
+export function resolveDrumRef(root, ref) {
+  const [folder, stem] = String(ref).split('/');
+  const dir = root?.list?.['USER_MODELING']?.list?.['LiveDrum']?.list?.[folder];
+  if (!dir || !stem) return null;
+  return (dir.children || []).find(c => c.type === 'file' && audioFile.test(c.name) &&
+    c.name.replace(audioFile, '').toUpperCase() === stem.toUpperCase()) || null;
+}
+
+export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onProgress = () => {}, { updateDisplay = true } = {}) {
+  const extractedBpm = readKstTempo(buffer);
 
   const { drum: drumFolder, bass: bassFolder, chord: chordFolder } = getStyleAudioFolders(buffer);
 
-  document.getElementById('out-tempo').innerText = `${extractedBpm} BPM`;
-  document.getElementById('style-tempo').textContent = `${extractedBpm} BPM`;
-  document.getElementById('out-drum').innerText = `USER_MODELING/LiveDrum/${drumFolder}`;
-  for (let i = 0; i < 4; i++) {
-    document.getElementById(`out-bass${i + 1}`).innerText = `USER_MODELING/RealBass/${bassFolder[i]}`;
-    document.getElementById(`out-chord${i + 1}`).innerText = `USER_MODELING/RealChord/${chordFolder[i]}`;
+  if (updateDisplay) {
+    document.getElementById('out-tempo').innerText = `${extractedBpm} BPM`;
+    document.getElementById('style-tempo').textContent = `${extractedBpm} BPM`;
+    document.getElementById('out-drum').innerText = `USER_MODELING/LiveDrum/${drumFolder}`;
+    for (let i = 0; i < 4; i++) {
+      document.getElementById(`out-bass${i + 1}`).innerText = `USER_MODELING/RealBass/${bassFolder[i]}`;
+      document.getElementById(`out-chord${i + 1}`).innerText = `USER_MODELING/RealChord/${chordFolder[i]}`;
+    }
   }
 
   const parts = drumFolder.split('_');
@@ -105,7 +167,6 @@ export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onP
       }
     }
   }
-
   const uniqueHandles = [];
   const seenTaskPaths = new Set();
   for (const t of tasks) {

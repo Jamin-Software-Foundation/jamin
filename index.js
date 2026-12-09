@@ -4,6 +4,7 @@ import { createVoices } from './voices.js';
 import { importAssets, mergeImportedAssets, readAsset, readAssetForTransfer, saveImportedAsset, deleteImportedAsset } from './imported-assets.js';
 import { createStrumSeqBrowser } from './strumseq-browser.js';
 import { scanStyleFolderDeep, parseAndLoadKst } from './kshp-loader.js';
+import { createStyleEditor, createStylePreview } from './style-editor.js';
 import { initMidiAndKeyboard } from './midi-keyboard.js';
 import { createArrangerPlayer } from './arranger-player.js';
 import { createCrkdBridge } from './crkd-bridge.js';
@@ -134,21 +135,54 @@ const assetManager = createAssetManager({
 });
 window.addEventListener('jamin-storage-shown', () => assetManager.refresh());
 
+const styleEditor = createStyleEditor({
+  getRootDir: () => rootDirJson,
+  getSelectedStyle: () => selectedStyleInfo,
+  onPreview: (session, selections) => stylePreview.start(session, selections),
+  onStopPreview: () => stylePreview.stop(),
+  logger,
+  onSave: async ({ path, bytes }) => {
+    await initializeAssets();
+    const slash = path.lastIndexOf('/');
+    const folder = path.slice(0, slash).split('/').slice(1).join('/') || 'Root';
+    const entry = findBandAsset(rootDirJson, path);
+    const genre = [...styleGroups].find(([, list]) => list.includes(entry))?.[0] ?? folder;
+    await selectStyle(entry, genre);
+    styleEditor.refresh();
+  }
+});
+window.addEventListener('jamin-style-edit-shown', () => { stylePreview.stop(); styleEditor.refresh(); });
+
 
 const arranger = createArrangerPlayer({
   getAudio, ensureMixer, logger,
   onTransport: () => {
-    band?.publishState('transport');
+    if (!stylePreview.isActive()) band?.publishState('transport');
     pptPresenter.onTransportStartOrStop();
   },
   onVariation: () => {
-    if (band?.isLeader()) band.publishState('transport');
+    if (!stylePreview.isActive() && band?.isLeader()) band.publishState('transport');
   },
   strummer: {
     set externalClockLocked(v) { if (bridgeRef.strummer) bridgeRef.strummer.externalClockLocked = v; },
     clock: { get isRunning() { return Boolean(bridgeRef.strummer?.clock.isRunning); }, get barStartTimeSec() { return bridgeRef.strummer?.clock.barStartTimeSec ?? null; }, set bpm(v) { if (bridgeRef.strummer) bridgeRef.strummer.clock.bpm = v; } },
     setVariationIndex: v => bridgeRef.strummer?.setVariationIndex(v), syncBarStart: t => bridgeRef.strummer?.syncBarStart(t), stop: () => bridgeRef.strummer?.stop()
   }
+});
+
+let savedStyleData = null;
+const stylePreview = createStylePreview({
+  getRootDir: () => rootDirJson,
+  getSelectedStyle: () => selectedStyleInfo,
+  getSavedStyle: () => styleLoaded ? savedStyleData : null,
+  isBandActive: () => Boolean(band?.active()),
+  getAudio,
+  load: (buffer, root, audio) => parseAndLoadKst(buffer, root, audio, () => {}, () => {}, { updateDisplay: false }),
+  player: arranger,
+  logger
+});
+window.addEventListener('jamin-browser-shown', () => {
+  if (window.currentBrowserView !== 'styleEdit') stylePreview.stop();
 });
 
 moqBroadcaster.observeMetadata(arranger);
@@ -173,6 +207,7 @@ bridgeRef.strummer = strummer;
 const strumSeqBrowser = createStrumSeqBrowser('strumseq-browser', 'strumseq-status', xml => strummer.loadStrumSeqXML(xml, Boolean(selectedStyleInfo)), logger);
 
 async function initializeAssets() {
+  stylePreview.stop();
   const json = await (await fetch('./manifest.json')).json();
   await mergeImportedAssets(json);
   if (arranger.getState().isPlaying) arranger.stopImmediate();
@@ -210,8 +245,10 @@ function findMatchingPptxEntry(rootJson, kstEntry) {
 }
 
 async function selectStyle(entry, genre) {
+  stylePreview.stop();
   const token = ++styleLoadToken;
   styleLoaded = false;
+  savedStyleData = null;
   if (arranger.getState().isPlaying) arranger.stopImmediate();
   arranger.setStyleData(120, { drums: {}, bass: {}, chords: {} });
 
@@ -241,6 +278,7 @@ async function selectStyle(entry, genre) {
       }
     );
     if (token !== styleLoadToken) return;
+    savedStyleData = loaded;
     arranger.setStyleData(loaded.tempo, loaded.loopAudioBuffers);
 
     const matchingPptx = findMatchingPptxEntry(rootDirJson, entry);
@@ -363,6 +401,7 @@ band = initBandSession({
   getAudio, ensureMixer, broadcaster: moqBroadcaster, guitar: { ...guitar, getAudio }, midi, registrations: rigBridge.regs, syncRig: rigBridge.syncMode, logger,
   onLeaderLeave: () => { if (arranger.getState().isPlaying) arranger.stopImmediate(); },
   setBandMode: active => {
+    if (active) stylePreview.stop();
     syncedPlayback = null;
     midi.clearActiveNotes();
     strummer.stop();

@@ -1,5 +1,5 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.44';
+const CACHE_NAME = 'jamin-offline-v1.48';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './mobile-layout.js', './trystero-nostr.min.js',
   './listen/', './listen/index.html', './listen/listen.css', './listen/listen.js',  
@@ -18,7 +18,7 @@ const SHELL = [
   './spessasynth/stb-vorbis.js', './vendor/encode-ogg/ogg-encode.js', 
   './band-audio-io.js', './band-audio-capture.js', './band-audio-remotes.js', 
   './band-ui.js', './band-asset-sync.js', './band-performance.js', './band-protocol.js',
-  './ppt-presenter.js', './audience.html', './audience.js', './vendor/pptx-viewer.bundle.js', './asset-manager.js'  
+  './ppt-presenter.js', './audience.html', './audience.js', './vendor/pptx-viewer.bundle.js', './asset-manager.js', './style-editor.js'  
 ];
 
 async function notify(message) {
