@@ -241,7 +241,7 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
     const altBtn = document.getElementById('btn-arr-x');
     if (altBtn) {
       altBtn.setAttribute('aria-pressed', String(altVariation));
-      altBtn.textContent = altVariation ? 'VAR 1-8' : 'VAR 1-4';
+      altBtn.textContent = altVariation ? 'VAR 5-8' : 'VAR 1-4';
     }
 
     const target = variations[varNo];
@@ -324,7 +324,7 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
       const altBtn = document.getElementById('btn-arr-x');
       if (altBtn) {
         altBtn.setAttribute('aria-pressed', String(altVariation));
-        altBtn.textContent = altVariation ? 'VAR 1-8' : 'VAR 1-4';
+        altBtn.textContent = altVariation ? 'VAR 5-8' : 'VAR 1-4';
       }
       if (isPlaying) setVariation((currentVariation % 4) + (altVariation ? 4 : 0), 'direct');
     },

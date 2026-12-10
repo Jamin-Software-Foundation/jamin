@@ -14,7 +14,7 @@
             <section class="panel-head browse-head" data-browse="voice2" tabindex="0" role="button"><small>SoundFont / Voice 2</small><strong id="voice2-name">NO VOICE SELECTED</strong></section>
             <section class="panel-head browse-head" data-browse="rig" tabindex="0" role="button"><small>Selected part / Rig</small><strong id="selected-voice-label">VOICE 1</strong></section>
             <section class="panel-body side-left"><div class="action-grid" id="global-actions"></div>
-                <div class="status" id="global-status"></div><p class="status" id="engine-status" role="status">Choose a root folder to begin.</p>
+                <div class="status" id="global-status"></div><p class="status" id="engine-status" role="status">Click on OFF to turn music on.</p>
                 <div id="beat-counter-container"><div id="beat-counter-display"></div><div id="beat-counter-chord"></div></div>
 			</section>
             <section class="panel-body browser-area" id="browser-area"><div class="browser-title" id="browser-title"></div>

@@ -122,20 +122,19 @@ export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onP
   const extractedBpm = readKstTempo(buffer);
 
   const { drum: drumFolder, bass: bassFolder, chord: chordFolder } = getStyleAudioFolders(buffer);
-
+  const parts = drumFolder.split('_');
+  const drumTempo = parseInt(parts[parts.length - 1], 10);
+  const finalTempo = (Number.isFinite(drumTempo) && drumTempo > 0) ? drumTempo : extractedBpm;
+  
   if (updateDisplay) {
-    document.getElementById('out-tempo').innerText = `${extractedBpm} BPM`;
-    document.getElementById('style-tempo').textContent = `${extractedBpm} BPM`;
+    document.getElementById('out-tempo').innerText = `${finalTempo} BPM`;
+    document.getElementById('style-tempo').textContent = `${finalTempo} BPM`;
     document.getElementById('out-drum').innerText = `USER_MODELING/LiveDrum/${drumFolder}`;
     for (let i = 0; i < 4; i++) {
       document.getElementById(`out-bass${i + 1}`).innerText = `USER_MODELING/RealBass/${bassFolder[i]}`;
       document.getElementById(`out-chord${i + 1}`).innerText = `USER_MODELING/RealChord/${chordFolder[i]}`;
     }
   }
-
-  const parts = drumFolder.split('_');
-  const drumTempo = parseInt(parts[parts.length - 1], 10);
-  const finalTempo = (Number.isFinite(drumTempo) && drumTempo > 0) ? drumTempo : extractedBpm;
 
   const loopAudioBuffers = { drums: {}, bass: {}, chords: {} };
   const decodedByPath = new Map();
