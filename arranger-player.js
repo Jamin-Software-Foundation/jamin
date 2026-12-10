@@ -99,7 +99,6 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
 	
     barStartTime = startTime - elapsed;
     currentVariation = -1;
-    altVariation = false;
     currentDrumKey = intros[introEnding];
     endingScheduled = false;
 
@@ -326,7 +325,7 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
         altBtn.setAttribute('aria-pressed', String(altVariation));
         altBtn.textContent = altVariation ? 'VAR 5-8' : 'VAR 1-4';
       }
-      if (isPlaying) setVariation((currentVariation % 4) + (altVariation ? 4 : 0), 'direct');
+      if (isPlaying) setVariation((Math.max(0, currentVariation) % 4) + (altVariation ? 4 : 0), 'direct');
     },
     nextVar: () => setVariation(((currentVariation + 1) % 4) + (altVariation ? 4 : 0), 'next'),
     prevVar: () => setVariation(((Math.max(0, currentVariation) + 3) % 4) + (altVariation ? 4 : 0), 'prev'),
