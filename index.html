@@ -94,11 +94,10 @@
             <option value="A">A</option><option value="A#">A#</option><option value="B">B</option>
         </select>
         
-        <br><br>
+        <div id="div-tempo">
         <label id="lbl-tempo">Tempo Shift Step: 0</label><br>
         <input type="range" id="ctrl-tempo" min="-6" max="6" value="0" step="1">
-
-        <br><br>
+		</div>
         <button id="btn-play" style="background: #555; color: #fff;">START</button>
         <button id="btn-stop" style="background: #555; color: #fff;">STOP</button>
     </div>
@@ -109,7 +108,7 @@
         <p>Play individual melody notes anywhere (lights up <span class="badge bg-melody">Green</span>). Strike a 3+ note chord voicing anywhere to drive accompaniment changes (lights up <span class="badge bg-chord">Red</span>).</p>
         
         <div class="data-card">
-            <div>🎼 Detected Accompaniment Chord: <span id="out-chord" class="highlight">NO CHORD (IDLE)</span></div>
+            <div>🎼 Detected Accompaniment Chord: <span id="out-chord" class="highlight"></span></div>
             <div style="margin-top: 8px;">💿 Target Loop Asset Mapping: <span id="out-asset" class="highlight">--</span></div>
         </div>
 

@@ -19,7 +19,8 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 .action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .action-grid button { min-width: 0; }
 .console select, .console input[type="file"] { width: 100%; background: #f0f3f1; color: #172229; border: 1px solid #92a7a6; padding: 5px; }
-.console input[type="range"] { accent-color: #1d7f77; }
+.console input[type='range'] { -webkit-appearance: none;	border-radius: 5px;	box-shadow: inset 0 0 5px #333;	background-color: #999; height: 10px;	vertical-align: middle;}
+.console input[type='range']::-webkit-slider-thumb {	-webkit-appearance: none !important;	border-radius: 20px;	background-color: #FFF; box-shadow:inset 0 0 10px rgba(000,000,000,0.5);	border: 1px solid #999;	height: 20px;	width: 20px;}
 .status { font-size: 11px; overflow-wrap: anywhere; color: #37504e; }
 #beat-counter-container { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border-radius: 8px; background: #1e1e2e; color: #cdd6f4; font-family: monospace; }
 #beat-counter-display { flex: none; white-space: nowrap; }

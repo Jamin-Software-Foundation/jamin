@@ -251,7 +251,7 @@
         toolbar.appendChild(button);
     }
     variationRacks.forEach(rack => toolbar.append(...rack.children));
-    toolbar.append(old('auto-fill').parentElement, old('ctrl-key'), old('lbl-tempo'), old('ctrl-tempo'), old('btn-play'), old('btn-stop'));
+    toolbar.append(old('auto-fill').parentElement, old('ctrl-key'), old('div-tempo'), old('btn-play'), old('btn-stop'));
     old('btn-play').textContent = 'Start/End';
     old('btn-play').disabled = true;
     old('btn-stop').textContent = 'Stop';

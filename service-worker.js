@@ -1,5 +1,5 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.54';
+const CACHE_NAME = 'jamin-offline-v1.67';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './mobile-layout.js', './trystero-nostr.min.js',
   './listen/', './listen/index.html', './listen/listen.css', './listen/listen.js',  
@@ -41,6 +41,12 @@ function assetPaths(node, paths = []) {
   return paths;
 }
 
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     try {
@@ -57,6 +63,7 @@ self.addEventListener('install', event => {
         await cache.put(url, response);
         await notify({ type: 'progress', done: i + 1, total: urls.length });
       }
+      await self.skipWaiting();
     } catch (error) {
       await caches.delete(CACHE_NAME);
       await notify({ type: 'error', message: error.message });
