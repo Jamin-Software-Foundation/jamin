@@ -5,7 +5,7 @@ button { background: #00e676; color: #000; font-weight: bold; padding: 10px 20px
 .file-list { margin-top: 10px; background: #2a2a32; padding: 10px; border-radius: 4px; font-size: 13px; max-height: 150px; overflow-y: auto;}
 .genre-tag { color: #00e676; font-weight: bold; font-size: 11px; text-transform: uppercase; background: #121214; padding: 2px 6px; border-radius: 3px; margin-right: 5px;}
 .data-card { background: #121214; padding: 15px; border-radius: 4px; margin-top: 10px; border-left: 4px solid #00e676; font-family: monospace; }
-.highlight { color: #fff; font-weight: bold; background: #222; padding: 2px 6px; border-radius: 3px; border: 1px solid #444; }
+.highlight { color: #fff; font-weight: bold; background: #222; padding: 2px 6px; border-radius: 3px; border: 1px solid #444; font-size: 32px;}
 .hex-view { background: #050505; color: #aaa; padding: 10px; border-radius: 4px; font-size: 11px; max-height: 120px; overflow-y: auto; margin-top: 10px; }
 .kbd-matrix { display: flex; gap: 4px; background: #121214; padding: 15px; border-radius: 6px; margin-top: 10px; overflow-x: auto; }
 .key { flex: 1; min-width: 25px; height: 90px; background: #fff; color: #000; text-align: center; line-height: 130px; font-size: 9px; font-weight: bold; border-radius: 0 0 3px 3px; cursor: pointer; position: relative; }
