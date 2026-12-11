@@ -66,7 +66,7 @@
       if (!rootDirHandle || !files.length) return;
 
       splitBtn.disabled = true;
-      const chunkMB = parseInt(document.getElementById('chunkSizeMB').value, 10) || 45;
+      const chunkMB = parseInt(document.getElementById('chunkSizeMB').value, 10) || 24;
       const chunkSize = chunkMB * 1024 * 1024;
 
       try {

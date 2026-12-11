@@ -20,6 +20,17 @@
   <pre id="output" hidden></pre>
 
   <script>
+    async function hashFile(fileHandle) {
+      const file = await fileHandle.getFile();
+      const buffer = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', buffer);
+      // First 16 hex chars (64-bit) keep manifest.json compact while avoiding collisions
+      return Array.from(new Uint8Array(digest))
+        .slice(0, 8)
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+
     async function buildTree(dirHandle, currentPath) {
       const entries = [];
       for await (const entry of dirHandle.values()) {
@@ -37,22 +48,23 @@
       });
 
       const children = [];
-	  const list = {};
-	  
+      const list = {};
+      
       for (const entry of entries) {
         const entryPath = `${currentPath}/${entry.name}`;
-		let item = null;
-		
+        let item = null;
+        
         if (entry.kind === 'directory') {
-		  item = await buildTree(entry, entryPath);
+          item = await buildTree(entry, entryPath);
         } else {
-		  item = {name: entry.name,  path: entryPath,  type: 'file'};	  
+          const hash = await hashFile(entry);
+          item = { name: entry.name, path: entryPath, type: 'file', hash };
         }
-		
-		if (item) {
+        
+        if (item) {
           children.push(item);
-		  list[entry.name] = item;			
-		}
+          list[entry.name] = item;
+        }
       }
 
       return {
@@ -60,7 +72,7 @@
         path: currentPath,
         type: 'directory',
         children,
-		list
+        list
       };
     }
 
@@ -80,7 +92,7 @@
           return;
         }
 
-        statusEl.textContent = 'Scanning...';
+        statusEl.textContent = 'Scanning and hashing assets...';
         const tree = await buildTree(assetsHandle, 'assets');
         const jsonString = JSON.stringify(tree, null, 2);
 
@@ -90,7 +102,7 @@
         await writable.write(jsonString);
         await writable.close();
 
-        statusEl.textContent = '✅ Saved manifest.json directly to your project folder!';
+        statusEl.textContent = '✅ Saved manifest.json with file hashes to your project folder!';
         outputEl.textContent = jsonString;
         outputEl.hidden = false;
       } catch (err) {

@@ -6,7 +6,7 @@
     const consoleElement = document.createElement('main');
     consoleElement.className = 'console';
     consoleElement.innerHTML = `
-        <div class="topline"><span>JAMIN</span><span>A WEB AUDIO LIVE MUSIC ARRANGER</span></div>
+        <div class="topline"><span id="app-version">JAMIN</span><span>A WEB AUDIO LIVE MUSIC ARRANGER</span></div>
         <div class="console-grid">
             <section class="panel-head browse-head" id="head-global" data-browse="band" tabindex="0" role="button"><small>System / Band chat</small><strong>GLOBAL</strong><select id="reg-select" aria-label="Registration"></select></section>
             <section class="panel-head browse-head" data-browse="style" tabindex="0" role="button"><small>Style / <span id="style-category">No category</span></small><strong id="style-name">SELECT A STYLE</strong><span id="style-tempo"></span></section>

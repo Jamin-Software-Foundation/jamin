@@ -11,8 +11,8 @@
       color: #ffffff;
       text-align: center;
       font-family: system-ui, sans-serif;
-	  font-size: 24px;
-	  font-weight: bold;	  
+      font-size: 24px;
+      font-weight: bold;
       padding: 20px;
       max-width: 90vw;
       width: 360px;
@@ -84,6 +84,24 @@
 
   overlay.addEventListener('cancel', event => event.preventDefault());
 
+  const formatAppVersion = cacheName => {
+    const match = cacheName?.match(/jamin-offline-(.+)/);
+    return match ? `Jamin ${match[1]}` : 'Jamin';
+  };
+
+  const updateDashboardVersion = cacheName => {
+    const el = document.getElementById('app-version');
+    if (el && cacheName) el.textContent = formatAppVersion(cacheName);
+  };
+
+  // Populate dashboard version immediately from Cache Storage if available
+  if ('caches' in window) {
+    caches.keys().then(names => {
+      const activeCache = names.find(name => name.startsWith('jamin-offline-'));
+      if (activeCache) updateDashboardVersion(activeCache);
+    });
+  }
+
   const lockScreen = (message, { showRetry = false, done = null, total = null } = {}) => {
     status.textContent = message;
     retryBtn.style.display = showRetry ? 'inline-block' : 'none';
@@ -130,11 +148,18 @@
   navigator.serviceWorker.addEventListener('message', event => {
     if (event.data?.source !== 'jamin-offline') return;
 
+    if (event.data.version) {
+      updateDashboardVersion(event.data.version);
+    }
+
     if (event.data.type === 'progress') {
-      lockScreen(
-        `Preparing offline: ${event.data.done}/${event.data.total} files. Keep this page open.`,
-        { done: event.data.done, total: event.data.total }
-      );
+      const { done, total, reused = 0 } = event.data;
+      const reusedNote = reused > 0 ? ` (${reused} cached)` : '';
+      const message = total === 0
+        ? `Verifying ${reused} cached files...`
+        : `Downloading offline update: ${done}/${total} files${reusedNote}. Keep this page open.`;
+
+      lockScreen(message, { done, total });
     } else if (event.data.type === 'error') {
       failed = true;
       lockScreen(
@@ -152,6 +177,7 @@
         lockScreen('Offline download complete; applying update...', { done: 1, total: 1 });
       } else if (worker.state === 'activated') {
         unlockScreen();
+        worker.postMessage({ type: 'GET_VERSION' });
       } else if (worker.state === 'redundant' && !failed) {
         lockScreen(
           'Offline preparation failed. Check connection and storage, then retry.',
@@ -173,6 +199,7 @@
       watch(registration.installing);
     } else if (registration.active) {
       unlockScreen();
+      registration.active.postMessage({ type: 'GET_VERSION' });
     } else {
       lockScreen('Preparing offline download...');
     }

@@ -1,5 +1,5 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.70';
+const CACHE_NAME = 'jamin-offline-v1.75';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './mobile-layout.js', './trystero-nostr.min.js',
   './listen/', './listen/index.html', './listen/listen.css', './listen/listen.js',  
@@ -23,7 +23,7 @@ const SHELL = [
 
 async function notify(message) {
   const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  for (const client of clients) client.postMessage({ source: 'jamin-offline', ...message });
+  for (const client of clients) client.postMessage({ source: 'jamin-offline', version: CACHE_NAME, ...message });
 }
 
 function assetPaths(node, paths = []) {
@@ -44,25 +44,116 @@ function assetPaths(node, paths = []) {
 self.addEventListener('message', event => {
   if (event.data?.type === 'SKIP_WAITING') {
     self.skipWaiting();
+  } else if (event.data?.type === 'GET_VERSION') {
+    event.source?.postMessage({ source: 'jamin-offline', type: 'version', version: CACHE_NAME });
   }
 });
+
+function assetEntries(node, map = new Map()) {
+  if (node.type === 'file') {
+    const parts = node.path.split('/');
+    if (parts[0] !== 'assets' || parts.some(part => !part || part === '.' || part === '..' || part.includes('\\'))) {
+      throw new Error(`Invalid asset path: ${node.path}`);
+    }
+    const url = './' + parts.map(encodeURIComponent).join('/');
+    const fingerprint = node.hash ?? (node.size != null && node.mtime != null ? `${node.size}-${node.mtime}` : null);
+    map.set(url, fingerprint);
+  } else if (node.type === 'directory' && Array.isArray(node.children)) {
+    for (const child of node.children) assetEntries(child, map);
+  } else {
+    throw new Error('Invalid asset manifest.');
+  }
+  return map;
+}
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     try {
-      const manifestResponse = await fetch(new URL('./manifest.json', self.registration.scope), { cache: 'no-store' });
+      const manifestUrl = new URL('./manifest.json', self.registration.scope);
+      const manifestResponse = await fetch(manifestUrl, { cache: 'no-store' });
       if (!manifestResponse.ok) throw new Error(`manifest.json: HTTP ${manifestResponse.status}`);
       const manifest = await manifestResponse.clone().json();
-      const urls = [...new Set([...SHELL, ...assetPaths(manifest)])];
-      const cache = await caches.open(CACHE_NAME);
-      await cache.put(new URL('./manifest.json', self.registration.scope), manifestResponse);
-      for (let i = 0; i < urls.length; i++) {
-        const url = new URL(urls[i], self.registration.scope);
-        const response = await fetch(url, { cache: 'no-store' });
-        if (!response.ok) throw new Error(`${urls[i]}: HTTP ${response.status}`);
-        await cache.put(url, response);
-        await notify({ type: 'progress', done: i + 1, total: urls.length });
+
+      // Locate previous cache and its manifest
+      const oldCacheName = (await caches.keys()).find(
+        name => name.startsWith('jamin-offline-') && name !== CACHE_NAME
+      );
+      const oldCache = oldCacheName ? await caches.open(oldCacheName) : null;
+      let oldAssets = new Map();
+      if (oldCache) {
+        const oldManifestRes = await oldCache.match(manifestUrl);
+        if (oldManifestRes) {
+          oldAssets = assetEntries(await oldManifestRes.json());
+        }
       }
+
+      const newAssets = assetEntries(manifest);
+      const allUrls = [...new Set([...SHELL, ...newAssets.keys()])];
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put(manifestUrl, manifestResponse);
+
+      const toDownload = [];
+      let reusedCount = 0;
+
+      // Pass 1: Immediately copy unchanged assets from the previous cache
+      for (const relUrl of allUrls) {
+        const url = new URL(relUrl, self.registration.scope);
+        const isAsset = newAssets.has(relUrl);
+        const newFp = newAssets.get(relUrl);
+
+        if (isAsset && oldCache && newFp && oldAssets.get(relUrl) === newFp) {
+          const cachedResponse = await oldCache.match(url);
+          if (cachedResponse) {
+            await cache.put(url, cachedResponse);
+            reusedCount++;
+            continue;
+          }
+        }
+        toDownload.push(relUrl);
+      }
+
+      // Notify UI before network downloads start (e.g., if 0 files need downloading)
+      await notify({
+        type: 'progress',
+        done: 0,
+        total: toDownload.length,
+        reused: reusedCount,
+        totalFiles: allUrls.length
+      });
+
+      // Pass 2: Download SHELL files + new/modified assets
+      for (let i = 0; i < toDownload.length; i++) {
+        const relUrl = toDownload[i];
+        const url = new URL(relUrl, self.registration.scope);
+        const isAsset = newAssets.has(relUrl);
+        const cachedResponse = (isAsset && oldCache) ? await oldCache.match(url) : null;
+
+        const headers = new Headers();
+        if (cachedResponse) {
+          const etag = cachedResponse.headers.get('ETag');
+          const lastModified = cachedResponse.headers.get('Last-Modified');
+          if (etag) headers.set('If-None-Match', etag);
+          else if (lastModified) headers.set('If-Modified-Since', lastModified);
+        }
+
+        const response = await fetch(url, { cache: 'no-store', headers });
+        if (response.status === 304 && cachedResponse) {
+          await cache.put(url, cachedResponse);
+        } else if (response.ok) {
+          await cache.put(url, response);
+        } else {
+          throw new Error(`${relUrl}: HTTP ${response.status}`);
+        }
+
+        await notify({
+          type: 'progress',
+          done: i + 1,
+          total: toDownload.length,
+          reused: reusedCount,
+          totalFiles: allUrls.length
+        });
+      }
+
       await self.skipWaiting();
     } catch (error) {
       await caches.delete(CACHE_NAME);
@@ -71,6 +162,7 @@ self.addEventListener('install', event => {
     }
   })());
 });
+
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
