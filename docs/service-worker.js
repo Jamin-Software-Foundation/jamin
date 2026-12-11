@@ -1,5 +1,5 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.76';
+const CACHE_NAME = 'jamin-offline-v1.77';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './mobile-layout.js', './trystero-nostr.min.js',
   './listen/', './listen/index.html', './listen/listen.css', './listen/listen.js',  
@@ -23,31 +23,10 @@ const SHELL = [
 
 async function notify(message) {
   const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  for (const client of clients) client.postMessage({ source: 'jamin-offline', version: CACHE_NAME, ...message });
-}
-
-function assetPaths(node, paths = []) {
-  if (node.type === 'file') {
-    const parts = node.path.split('/');
-    if (parts[0] !== 'assets' || parts.some(part => !part || part === '.' || part === '..' || part.includes('\\'))) {
-      throw new Error(`Invalid asset path: ${node.path}`);
-    }
-    paths.push('./' + parts.map(encodeURIComponent).join('/'));
-  } else if (node.type === 'directory' && Array.isArray(node.children)) {
-    for (const child of node.children) assetPaths(child, paths);
-  } else {
-    throw new Error('Invalid asset manifest.');
+  for (const client of clients) {
+	  client.postMessage({ source: 'jamin-offline', version: CACHE_NAME, ...message });
   }
-  return paths;
 }
-
-self.addEventListener('message', event => {
-  if (event.data?.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  } else if (event.data?.type === 'GET_VERSION') {
-    event.source?.postMessage({ source: 'jamin-offline', type: 'version', version: CACHE_NAME });
-  }
-});
 
 function assetEntries(node, map = new Map()) {
   if (node.type === 'file') {
@@ -65,6 +44,14 @@ function assetEntries(node, map = new Map()) {
   }
   return map;
 }
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  } else if (event.data?.type === 'GET_VERSION') {
+    event.source?.postMessage({ source: 'jamin-offline', type: 'version', version: CACHE_NAME });
+  }
+});
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -162,7 +149,6 @@ self.addEventListener('install', event => {
     }
   })());
 });
-
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
