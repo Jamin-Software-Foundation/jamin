@@ -1,5 +1,5 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.77';
+const CACHE_NAME = 'jamin-offline-v1.79';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './mobile-layout.js', './trystero-nostr.min.js',
   './listen/', './listen/index.html', './listen/listen.css', './listen/listen.js',  
@@ -24,7 +24,7 @@ const SHELL = [
 async function notify(message) {
   const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   for (const client of clients) {
-	  client.postMessage({ source: 'jamin-offline', version: CACHE_NAME, ...message });
+    client.postMessage({ source: 'jamin-offline', version: CACHE_NAME, ...message });
   }
 }
 
@@ -99,7 +99,7 @@ self.addEventListener('install', event => {
         toDownload.push(relUrl);
       }
 
-      // Notify UI before network downloads start (e.g., if 0 files need downloading)
+      // Notify UI before network downloads start
       await notify({
         type: 'progress',
         done: 0,
@@ -108,38 +108,49 @@ self.addEventListener('install', event => {
         totalFiles: allUrls.length
       });
 
-      // Pass 2: Download SHELL files + new/modified assets
-      for (let i = 0; i < toDownload.length; i++) {
-        const relUrl = toDownload[i];
-        const url = new URL(relUrl, self.registration.scope);
-        const isAsset = newAssets.has(relUrl);
-        const cachedResponse = (isAsset && oldCache) ? await oldCache.match(url) : null;
+      // Pass 2: Download SHELL files + new/modified assets in parallel (6 at a time)
+      const CONCURRENCY = 6;
+      let nextIndex = 0;
+      let doneCount = 0;
 
-        const headers = new Headers();
-        if (cachedResponse) {
-          const etag = cachedResponse.headers.get('ETag');
-          const lastModified = cachedResponse.headers.get('Last-Modified');
-          if (etag) headers.set('If-None-Match', etag);
-          else if (lastModified) headers.set('If-Modified-Since', lastModified);
+      const downloadWorker = async () => {
+        while (nextIndex < toDownload.length) {
+          const relUrl = toDownload[nextIndex++];
+          const url = new URL(relUrl, self.registration.scope);
+          const isAsset = newAssets.has(relUrl);
+          const cachedResponse = (isAsset && oldCache) ? await oldCache.match(url) : null;
+
+          const headers = new Headers();
+          if (cachedResponse) {
+            const etag = cachedResponse.headers.get('ETag');
+            const lastModified = cachedResponse.headers.get('Last-Modified');
+            if (etag) headers.set('If-None-Match', etag);
+            else if (lastModified) headers.set('If-Modified-Since', lastModified);
+          }
+
+          const response = await fetch(url, { cache: 'no-store', headers });
+          if (response.status === 304 && cachedResponse) {
+            await cache.put(url, cachedResponse);
+          } else if (response.ok) {
+            await cache.put(url, response);
+          } else {
+            throw new Error(`${relUrl}: HTTP ${response.status}`);
+          }
+
+          doneCount++;
+          await notify({
+            type: 'progress',
+            done: doneCount,
+            total: toDownload.length,
+            reused: reusedCount,
+            totalFiles: allUrls.length
+          });
         }
+      };
 
-        const response = await fetch(url, { cache: 'no-store', headers });
-        if (response.status === 304 && cachedResponse) {
-          await cache.put(url, cachedResponse);
-        } else if (response.ok) {
-          await cache.put(url, response);
-        } else {
-          throw new Error(`${relUrl}: HTTP ${response.status}`);
-        }
-
-        await notify({
-          type: 'progress',
-          done: i + 1,
-          total: toDownload.length,
-          reused: reusedCount,
-          totalFiles: allUrls.length
-        });
-      }
+      await Promise.all(
+        Array.from({ length: Math.min(CONCURRENCY, toDownload.length) }, downloadWorker)
+      );
 
       await self.skipWaiting();
     } catch (error) {
