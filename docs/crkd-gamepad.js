@@ -1,7 +1,15 @@
 // crkd-gamepad.js
 
+export function isIOSDevice() {
+  if (typeof navigator === 'undefined') return false;
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
 export const crkdProfile = {
-  frets: Array.of(1, 0, 2, 3, 4),
+  frets: isIOSDevice() ? Array.of(0, 1, 3, 2, 4) : Array.of(1, 0, 2, 3, 4),
   strum: Array.of(12, 13),
   star: 14,
   logo: 16,
