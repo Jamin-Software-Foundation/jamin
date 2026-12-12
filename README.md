@@ -14,7 +14,7 @@ Jamin is a static, browser-based live music arranger. It combines:
 
 The app has no server runtime or build step. The repository is served as static files, and the browser executes local JavaScript modules directly.
 
-<img width="1904" height="1079" alt="Jamin console" src="https://github.com/user-attachments/assets/43af808a-cd26-4e16-94e8-db39202fd809" />
+<img width="1660" height="1102" alt="image" src="https://github.com/user-attachments/assets/3ad60885-5a9f-4fe5-9fc7-c3dd39b0a4cd" />
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for module dependencies, persistence boundaries, and detailed Mermaid workflows.
 
