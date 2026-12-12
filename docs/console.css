@@ -24,7 +24,7 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 .status { font-size: 11px; overflow-wrap: anywhere; color: #37504e; }
 #beat-counter-container { display: flex; justify-content: space-between; gap: 8px; padding: 8px; border-radius: 8px; background: #1e1e2e; color: #cdd6f4; font-family: monospace; }
 #beat-counter-display { flex: none; white-space: nowrap; }
-#beat-counter-chord { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+#beat-counter-chord { min-width: 0; text-align: center; overflow-wrap: anywhere; }
 #beat-counter-chord #out-chord { padding: 0; border: 0; background: transparent; color: #cdd6f4; font-size: 32px; font-weight: normal}
 .style-list, .patch-list { height: 245px; overflow-y: auto; }
 .console .file-list { max-height: none; margin: 0; padding: 0; background: transparent; }

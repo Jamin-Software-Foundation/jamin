@@ -196,7 +196,7 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
 
   function changeChord(type, root, bass) {
     const key = noteNames.indexOf(keyInput.value);
-    document.getElementById('out-chord').innerHTML = noteNames[(key + root) % 12] + (root === bass ? '' : "/" + noteNames[(key + bass) % 12]) + "<br/><p style='font-size:14px'>" + (type == "Maj" ? "": type) + "</p>";
+    document.getElementById('out-chord').innerHTML = noteNames[(key + root) % 12] + (root === bass ? '' : "/" + noteNames[(key + bass) % 12]) + "<span style='margin-left:5px;font-size:14px'>" + (type == "Maj" ? "": type) + "</span>";
     if (currentChordType === type && currentChordRoot === root && currentBassRoot === bass && !variationRequested) return;
     currentChordType = type; currentChordRoot = root; currentBassRoot = bass;
     if (!isPlaying || endingScheduled) return;
