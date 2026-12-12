@@ -142,10 +142,10 @@ export function createBandUI({ guitar, midi, broadcaster, syncRig, onJoinClick, 
       $('band-leave').disabled = $('band-message').disabled = $('band-chat').querySelector('button').disabled = micBtn.disabled = $('band-sound').disabled = !active;
       roleSelect.disabled = !active || !ready;
       const mine = peerId ? assignments[peerId] || '' : '';
-      if (mine !== currentRole) { guitar.setEnabled(false); midi.disconnectMidi(); onRoleReset(); currentRole = mine; syncRig(); }
+      if (mine !== currentRole) { guitar.setEnabled(false); guitar.setKeyboardEnabled?.(false); midi.disconnectMidi(); onRoleReset(); currentRole = mine; syncRig(); }
       roleSelect.value = mine;
       for (const opt of roleSelect.options) opt.disabled = Boolean(opt.value && Object.entries(assignments).some(([id, r]) => id !== peerId && r === opt.value));
-      $('btn-guitar').disabled = active && mine !== 'guitar'; $('btn-midi-init').disabled = active && mine !== 'midi';
+      $('btn-guitar').disabled = $('btn-qwerty').disabled = active && mine !== 'guitar'; $('btn-midi-init').disabled = active && mine !== 'midi';
       const gOwner = Object.keys(assignments).find(id => assignments[id] === 'guitar') || null;
       const mOwner = Object.keys(assignments).find(id => assignments[id] === 'midi') || null;
       if (lastG && lastG !== gOwner && lastG !== peerId) { guitar.strummer.stop(); guitar.strummer.gamepad.reset(); }

@@ -1,0 +1,119 @@
+import { keyboardChordKeys, keyboardModifiers } from './guitar-voicing.js';
+
+const chordCodes = keyboardChordKeys.map(([code]) => code);
+const arrows = { ArrowUp: 'up', ArrowLeft: 'up', ArrowDown: 'down', ArrowRight: 'down' };
+const extraCommands = { Comma: 'break', Period: 'fill', Slash: 'tap', Minus: 'transposeDown', Equal: 'transposeUp' };
+
+export function isKeyboardPerformanceEvent(event) {
+  if (!event || typeof event !== 'object') return false;
+  switch (event.type) {
+    case 'chord': return Number.isInteger(event.value) && (event.value === 0 || (event.value >= 32 && event.value < 32 + chordCodes.length * keyboardModifiers.length));
+    case 'strum': return event.value === 'up' || event.value === 'down';
+    case 'release': case 'startEnd': case 'stop': case 'next': case 'previous': case 'toggleBank':
+    case 'break': case 'fill': case 'tap': case 'transposeDown': case 'transposeUp': return true;
+    case 'variation': return Number.isInteger(event.value) && event.value >= 0 && event.value < 8;
+    case 'registration': return Number.isInteger(event.value) && event.value >= 1 && event.value <= 20;
+    case 'command': return Number.isInteger(event.value) && event.value >= 0 && event.value <= 31;
+    default: return false;
+  }
+}
+
+export class QwertyController {
+  constructor(handlers, target = document, blurTarget = globalThis.window) {
+    this.handlers = handlers;
+    this.target = target;
+    this.blurTarget = blurTarget;
+    this.enabled = false;
+    this.held = new Set();
+    this.homeUsed = false;
+    this.down = event => this.keyDown(event);
+    this.up = event => this.keyUp(event);
+    this.blur = () => this.clear();
+  }
+
+  setEnabled(enabled) {
+    if (this.enabled === enabled) return;
+    this.enabled = enabled;
+    if (enabled) {
+      this.target.addEventListener('keydown', this.down);
+      this.target.addEventListener('keyup', this.up);
+      this.blurTarget.addEventListener('blur', this.blur);
+    } else {
+      this.clear();
+      this.target.removeEventListener('keydown', this.down);
+      this.target.removeEventListener('keyup', this.up);
+      this.blurTarget.removeEventListener('blur', this.blur);
+    }
+  }
+
+  send(type, value) { this.handlers.onEvent({ type, value }); }
+
+  updateChord() {
+    const codes = [...this.held];
+    const chord = codes.filter(code => chordCodes.includes(code)).at(-1);
+    const modifier = codes.filter(code => keyboardModifiers.includes(code)).at(-1) || 'none';
+    this.send('chord', chord ? 32 + chordCodes.indexOf(chord) * keyboardModifiers.length + keyboardModifiers.indexOf(modifier) : 0);
+  }
+
+  keyDown(event) {
+    if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+    const target = event.target;
+    if (target?.isContentEditable || target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    const code = event.code === 'IntlHash' ? 'Backslash' : event.code;
+    if (event.repeat || this.held.has(code)) {
+      if (this.held.has(code) || /^Digit[0-9]$/.test(code)) event.preventDefault();
+      return;
+    }
+    if (code === 'Enter' && target?.closest?.('button, a, [role="button"]')) return;
+
+    const digit = /^Digit([0-9])$/.exec(code);
+    const commandMode = this.held.has('KeyM');
+    let handled = true;
+    if (chordCodes.includes(code) || keyboardModifiers.includes(code)) {
+      this.held.add(code);
+      this.updateChord();
+    } else if (arrows[code]) {
+      this.held.add(code);
+      this.send('strum', arrows[code]);
+    } else if (code === 'Home' || code === 'KeyM') {
+      this.held.add(code);
+      if (code === 'Home') this.homeUsed = false;
+    } else if (digit) {
+      const number = Number(digit[1]) || 10;
+      if (this.held.has('Home')) {
+        this.homeUsed = true;
+        if (commandMode) this.send('registration', number + (event.shiftKey ? 10 : 0));
+        else if (number <= 8 && !event.shiftKey) this.send('variation', number - 1);
+      } else if (commandMode && event.shiftKey) {
+        if (number === 1) this.send('command', 31);
+        else if (number === 2) this.send('tap');
+      } else {
+        this.send('command', number + (commandMode ? 20 : event.shiftKey ? 10 : 0));
+      }
+    } else if (commandMode && extraCommands[code]) {
+      this.send(extraCommands[code]);
+    } else {
+      const action = { PageUp: 'next', PageDown: 'previous', End: 'toggleBank', Enter: 'startEnd', Escape: 'stop' }[code];
+      if (action) this.send(action);
+      else handled = false;
+    }
+    if (handled) event.preventDefault();
+  }
+
+  keyUp(event) {
+    const code = event.code === 'IntlHash' ? 'Backslash' : event.code;
+    if (!this.held.delete(code)) return;
+    event.preventDefault();
+    if (chordCodes.includes(code) || keyboardModifiers.includes(code)) this.updateChord();
+    else if (arrows[code] && ![...this.held].some(key => arrows[key])) this.send('release');
+    else if (code === 'Home' && !this.homeUsed) this.send('variation', 0);
+  }
+
+  clear() {
+    this.held.clear();
+    this.homeUsed = false;
+    this.send('chord', 0);
+    this.send('release');
+    this.send('command', 0);
+  }
+}

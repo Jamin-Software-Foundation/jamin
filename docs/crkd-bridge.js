@@ -1,12 +1,14 @@
 // crkd-bridge.js
 import { CRKDStrummerEngine } from './crkd-strummer-engine.js';
 import { crkdProfile } from './crkd-gamepad.js';
+import { QwertyController, isKeyboardPerformanceEvent } from './qwerty-controller.js';
 
 const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
-export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger, onGamepad = () => {}, onConnectionChange = () => {}, onMixerChange = () => {}, canControlTransport = () => true, onNoFretStrum = () => {} }) {
+export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger, onGamepad = () => {}, onKeyboard = () => {}, onConnectionChange = () => {}, onMixerChange = () => {}, canControlTransport = () => true, onNoFretStrum = () => {} }) {
   const keyInput = document.getElementById('ctrl-key');
   const guitarBtn = document.getElementById('btn-guitar');
+  const keyboardBtn = document.getElementById('btn-qwerty');
   const guitarStatus = document.getElementById('guitar-status');
   
   const MODE_COLORS = {
@@ -22,12 +24,13 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
   let guitarFrame = null;
   let lastButtons = '';
   let guitarConnected = false;
+  let keyboardEnabled = false;
 
   function setConnected(connected) {
     if (connected === guitarConnected) return;
     guitarConnected = connected;
-    if (!connected) strummer.stop();
-    onConnectionChange(connected);
+    if (!connected && !keyboardEnabled) strummer.stop();
+    onConnectionChange(connected || keyboardEnabled);
   }
 
   const strummer = new CRKDStrummerEngine({
@@ -114,6 +117,54 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
 	
   });
 
+  function applyKeyboardEvent(event) {
+    if (!isKeyboardPerformanceEvent(event)) return;
+    const ctx = getAudio();
+    if (ctx && strummer.clock.audioCtx !== ctx) strummer.setAudioContext(ctx);
+    switch (event.type) {
+      case 'chord': strummer.handleFretChange(event.value); break;
+      case 'strum': strummer.handleStrum(event.value); break;
+      case 'release': strummer.handleStrumRelease(); break;
+      case 'command': strummer.executeWhammyCommand(event.value); break;
+      case 'startEnd': strummer.onLogoPress(0); break;
+      case 'stop':
+        if (canControlTransport()) arranger.stopImmediate();
+        strummer.executeWhammyCommand(0);
+        break;
+      case 'next': arranger.nextVar(); break;
+      case 'previous': arranger.prevVar(); break;
+      case 'variation': arranger.setVariation(event.value); break;
+      case 'registration': strummer.onRecallReg(event.value); break;
+      case 'toggleBank': {
+        const state = arranger.getState();
+        arranger.setVariation((Math.max(0, state.currentVariation) % 4) + (state.altVariation ? 0 : 4));
+        break;
+      }
+      case 'break': arranger.playBreak(); break;
+      case 'fill': arranger.playFill(Math.max(0, arranger.getState().currentVariation)); break;
+      case 'tap': if (strummer.clock.registerTap()) { strummer.syncClock(); strummer.emitState(); } break;
+      case 'transposeDown': strummer.onTranspose(-1); break;
+      case 'transposeUp': strummer.onTranspose(1); break;
+    }
+  }
+
+  const keyboard = new QwertyController({
+    onEvent: event => { applyKeyboardEvent(event); onKeyboard(event); }
+  }, document, globalThis.window);
+
+  function setKeyboardEnabled(enabled) {
+    if (keyboardEnabled === enabled) return;
+    if (enabled && guitarEnabled) setEnabled(false);
+    keyboardEnabled = enabled;
+    keyboard.setEnabled(enabled);
+    if (!enabled) strummer.stop();
+    onConnectionChange(guitarConnected || enabled);
+    keyboardBtn.textContent = enabled ? 'Keyboard On' : 'Keyboard Off';
+    keyboardBtn.classList.toggle('active', enabled);
+    keyboardBtn.setAttribute('aria-pressed', String(enabled));
+    if (enabled) keyboardBtn.blur?.();
+  }
+
   function pollGuitar() {
     if (!guitarEnabled) return;
     const pads = navigator.getGamepads();
@@ -141,6 +192,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
 
   function setEnabled(enabled) {
     if (guitarEnabled === enabled) return;
+    if (enabled && keyboardEnabled) setKeyboardEnabled(false);
     guitarEnabled = enabled;
     if (guitarEnabled) {
       pollGuitar();
@@ -158,6 +210,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
     guitarBtn.classList.toggle('active', guitarEnabled);
   }
   guitarBtn.addEventListener('click', () => setEnabled(!guitarEnabled));
+  keyboardBtn.addEventListener('click', () => setKeyboardEnabled(!keyboardEnabled));
 
-  return { strummer, isGuitarEnabled: () => guitarEnabled, setEnabled };
+  return { strummer, isGuitarEnabled: () => guitarEnabled || keyboardEnabled, setEnabled, setKeyboardEnabled, applyKeyboardEvent };
 }

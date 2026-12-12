@@ -41,7 +41,7 @@ export function initBandSession({ getAudio, ensureMixer, broadcaster, guitar, mi
 
   async function leave() {
     const oldRoom = room; if (!oldRoom) return;
-    session++; room = null; setBandMode(false); guitar.setEnabled(false); midi.disconnectMidi(); syncRig();
+    session++; room = null; setBandMode(false); guitar.setEnabled(false); guitar.setKeyboardEnabled?.(false); midi.disconnectMidi(); syncRig();
     guitar.strummer.stop(); guitar.strummer.gamepad.reset();
     await bandAudioIO.deactivate(); ui.resetAll(); assetSync.reset(); perf.resetNotes();
     assignments = {}; self = null; leaderPeer = null; leader = false; ready = false; render();
@@ -54,7 +54,7 @@ export function initBandSession({ getAudio, ensureMixer, broadcaster, guitar, mi
   async function join(roomId, isLeader) {
     if (room || registrations.isRecalling()) return report(room ? '' : 'Wait for registration recall to finish before joining a band.');
     const token = ++session; perf.resetQueues();
-    ui.setJoinButton('Joining...', true); report('Joining band room...'); guitar.setEnabled(false); midi.disconnectMidi();
+    ui.setJoinButton('Joining...', true); report('Joining band room...'); guitar.setEnabled(false); guitar.setKeyboardEnabled?.(false); midi.disconnectMidi();
     try {
       const joined = joinRoomFn({ appId: APP_ID, identity: 'local', use: [rolePlugin(isLeader ? { selfAsAdmin: true } : {})] }, roomId);
       if (isLeader) ensureMixer();
@@ -103,6 +103,7 @@ export function initBandSession({ getAudio, ensureMixer, broadcaster, guitar, mi
     publishState: kind => { if (room && leader) { assetSync.bumpRevision(kind); const v = getLeaderState(kind); if (v) send(action, { type: 'state', kind, value: v }); assetSync.sendInventory(kind); } },
     hasGuitar: () => Boolean(room && Object.values(assignments).includes('guitar')), canPlayMidi: () => !room || ui.getCurrentRole() === 'midi',
     sendGuitar: buttons => { if (room && ui.getCurrentRole() === 'guitar') perf.sendGuitar(performanceAction, buttons); },
+    sendKeyboard: event => { if (room && ui.getCurrentRole() === 'guitar') perf.sendKeyboard(performanceAction, event); },
     sendMidi: (s, n, v, d) => { if (room && ui.getCurrentRole() === 'midi') perf.sendMidi(performanceAction, s, n, v, d); }
   };
 }

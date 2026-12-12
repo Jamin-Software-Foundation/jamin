@@ -195,6 +195,7 @@ const guitar = createCrkdBridge({
   getRegs: () => rigBridge?.regs,
   logger,
   onGamepad: buttons => band?.sendGuitar(buttons),
+  onKeyboard: event => band?.sendKeyboard(event),
   onConnectionChange: connected => voiceRouting.setGuitarConnected(connected),
   onMixerChange: () => band?.publishState('mixer'),
   canControlTransport: () => !band?.active() || band.isLeader(),

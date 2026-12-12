@@ -209,10 +209,12 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, logger, 
     activeSources = activeSources.map(old => {
       if (old.loopType === 'drums') return old;
       const idx = (key - parseInt(tempoInput.value, 10) + (old.loopType === 'bass' ? dBass : dRoot) + 24) % 12;
+      const minor = dType === 'Min' || dType === 'Min7' || dType === 'Min6';
       const k = old.loopType === 'bass'
-        ? `${v}_B${dType === 'Min' || dType === 'Min7' ? 'MIN' : 'MAJ'}_${noteNames[idx]}`
+        ? `${v}_B${minor ? 'MIN' : 'MAJ'}_${noteNames[idx]}`
         : `${v}_${dType === 'Sus2' || dType === 'Sus4' ? 'SUS' : dType.toUpperCase()}_${noteNames[idx]}`;
-      const buf = loopAudioBuffers[old.loopType][k];
+      const buf = loopAudioBuffers[old.loopType][k] || (old.loopType === 'chords' && ['6th', 'Min6', '7th', 'Min7'].includes(dType)
+        ? loopAudioBuffers.chords[`${v}_${minor ? 'MIN' : 'MAJ'}_${noteNames[idx]}`] : null);
       if (!buf) return old;
 
       if (old.startTime > now) {
