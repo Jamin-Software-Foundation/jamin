@@ -125,6 +125,8 @@ const pptPresenter = createPptPresenter({
     }
   }
 });
+
+window.addEventListener('load', initializeAssets);	
 window.addEventListener('jamin-ppt-shown', () => pptPresenter.refreshView());
 
 const assetManager = createAssetManager({
@@ -218,7 +220,6 @@ async function initializeAssets() {
 
   if (json.list['USER_STYLE']) await scanStyleFolderDeep(json.list['USER_STYLE'], styleGroups);
   renderStyles(); await voices.scan(json.list['VOICES']); await strumSeqBrowser.scan(json); rigBridge.scanManifestIRs(json);
-  document.getElementById('btn-link-dir').textContent = 'ON'; document.getElementById('btn-link-dir').classList.add('active');
   document.getElementById('btn-scan-sf2').disabled = false; logger('Assets ready.');
 }
 
@@ -316,8 +317,6 @@ function syncKeyToVoices() {
   strummer.voice.stopPadChord(); strummer.voice.muteAllStrings();
   voices.setTransposeBoth?.(idx > 6 ? idx - 12 : idx);
 }
-
-document.getElementById('btn-link-dir').addEventListener('click', initializeAssets);
 document.getElementById('btn-scan-sf2').addEventListener('click', () => rootDirJson && voices.scan(rootDirJson.list['VOICES']));
 document.getElementById('btn-import').addEventListener('click', () => document.getElementById('import-input').click());
 

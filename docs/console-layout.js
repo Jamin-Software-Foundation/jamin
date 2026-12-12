@@ -89,10 +89,15 @@
         <details style="display:none"><summary>Keyboard and diagnostics</summary><div id="diagnostics"></div></details>`;
     document.body.insertBefore(consoleElement, document.querySelector('script[type="module"]'));
     const move = (id, parent) => old(parent).appendChild(old(id));
-    move('btn-link-dir', 'global-actions');
+
+    const settingsButton = document.createElement('button');
+    settingsButton.id = 'btn-settings';
+    settingsButton.textContent = 'Settings';
+	
     const importButton = document.createElement('button');
     importButton.id = 'btn-import';
     importButton.textContent = 'Import';
+	
     const importInput = document.createElement('input');
     importInput.id = 'import-input';
     importInput.type = 'file';
@@ -103,7 +108,7 @@
     move('btn-midi-init', 'global-actions');	
     //move('btn-scan-sf2', 'global-actions');
     move('btn-solo', 'global-actions');	
-    old('global-actions').append(importButton, importInput);	
+    old('global-actions').append(settingsButton, importButton, importInput);	
     move('txt-dir', 'global-status');
     move('midi-status', 'global-status');
     move('guitar-status', 'global-status');
@@ -133,7 +138,6 @@
     old('file-display').remove();
     move('btn-parse', 'style-inspect');
     old('btn-parse').textContent = 'Load selected style';
-    old('btn-link-dir').textContent = 'OFF';
     old('btn-midi-init').textContent = 'MIDI';
     old('btn-scan-sf2').textContent = 'Scan SF2';
     for (const [id, text] of [['btn-reg-save', 'Save reg'], ['btn-reg-recall', 'Recall']]) {
