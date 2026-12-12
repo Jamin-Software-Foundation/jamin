@@ -144,6 +144,9 @@ export class CRKDStrummerEngine {
 
     if (this.clock.barStartTimeSec === null) this.clock.syncBarStart();
     if (chordChanged) {
+      if (this.autoHold && this.committedChordMask) {
+        this.voice.releasePreviousStringsAfter(4 * 60 * 1000 / this.clock.bpm);
+      }
       this.committedChordMask = targetMask;
       this.boomChickToggle = false;
       this.arpStep = 0;

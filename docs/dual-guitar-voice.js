@@ -28,7 +28,9 @@ export class DualGuitarVoice {
 
     this.activeStrings = Array.of(null, null, null, null, null, null);
     this.stringTimers = Array.of(null, null, null, null, null, null);
+    this.stringRevisions = Array.of(0, 0, 0, 0, 0, 0);
     this.pendingStrums = new Set();
+    this.chordReleaseTimers = new Set();
     this.activePadNotes = Array.of();
     this.currentPadKey = null;
 
@@ -61,6 +63,7 @@ export class DualGuitarVoice {
 
     clearTimeout(this.stringTimers[stringIdx]);
     this.stringTimers[stringIdx] = null;
+    this.stringRevisions[stringIdx]++;
     const prevNote = this.activeStrings.at(stringIdx);
     if (prevNote !== null) {
       this.voices.noteOffVoice(0, prevNote);
@@ -86,6 +89,8 @@ export class DualGuitarVoice {
   muteAllStrings() {
     this.pendingStrums.forEach(clearTimeout);
     this.pendingStrums.clear();
+    this.chordReleaseTimers.forEach(clearTimeout);
+    this.chordReleaseTimers.clear();
     this.stringTimers.forEach((timer, idx) => {
       clearTimeout(timer);
       this.stringTimers[idx] = null;
@@ -97,6 +102,28 @@ export class DualGuitarVoice {
         this.activeStrings[idx] = null;
       }
     });
+  }
+
+  releasePreviousStringsAfter(delayMs) {
+    this.pendingStrums.forEach(clearTimeout);
+    this.pendingStrums.clear();
+    const previous = this.activeStrings.map((note, idx) => ({
+      note, revision: this.stringRevisions[idx]
+    }));
+    const timer = setTimeout(() => {
+      this.chordReleaseTimers.delete(timer);
+      if (!this.voices) return;
+      previous.forEach(({ note, revision }, idx) => {
+        if (note === null || this.stringRevisions[idx] !== revision || this.activeStrings[idx] !== note) return;
+        const reused = this.activeStrings.some((active, other) =>
+          other !== idx && active === note && this.stringRevisions[other] !== previous[other].revision);
+        clearTimeout(this.stringTimers[idx]);
+        this.stringTimers[idx] = null;
+        this.activeStrings[idx] = null;
+        if (!reused) this.voices.noteOffVoice(0, note);
+      });
+    }, delayMs);
+    this.chordReleaseTimers.add(timer);
   }
 
   // --- Voice 2: Soft Pad / String Legato Block Chords ---
