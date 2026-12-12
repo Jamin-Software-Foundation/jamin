@@ -49,11 +49,10 @@ for (const mode of ['STRUMSEQ', 'BOOM_CHICK', 'ARP_YELLOW', 'ARP_BLUE', 'ARP_ORA
       const fret = crkdProfile.frets[2];
       update(fret);
       update(fret, crkdProfile.strum[1]);
-      update(fret);
+      update();
 
       if (autoHold) {
         assert.equal(calls.filter(call => call[0] === 'off').length, 0);
-        update();
         update(crkdProfile.whammy);
         update();
       }
@@ -73,12 +72,28 @@ test('manual STRUMSEQ cancels delayed strum notes when released', async () => {
   const fret = crkdProfile.frets[2];
   update(fret);
   update(fret, crkdProfile.strum[1]);
-  update(fret);
+  update();
   await new Promise(resolve => setTimeout(resolve, 70));
   assertReleased(calls);
   assert.equal(calls.filter(call => call[0] === 'on' && call[1] === 0).length, 1);
   engine.stop();
 });
+
+for (const mode of ['STRUMSEQ', 'BOOM_CHICK', 'ARP_YELLOW', 'ARP_BLUE', 'ARP_ORANGE']) {
+  test(`${mode} keeps notes sounding when neutral with a fret held`, async () => {
+    const { engine, calls, update } = setup(mode, false);
+    const fret = crkdProfile.frets[2];
+    update(fret);
+    update(fret, crkdProfile.strum[1]);
+    update(fret);
+    await new Promise(resolve => setTimeout(resolve, 70));
+    assert.ok(calls.some(call => call[0] === 'on' && call[1] === 0));
+    assert.ok(calls.some(call => call[0] === 'on' && call[1] === 1));
+    assert.equal(calls.filter(call => call[0] === 'off').length, 0);
+    assert.equal(engine.clock.isRunning, mode === 'STRUMSEQ');
+    engine.stop();
+  });
+}
 
 test('strum release is detected while the whammy is held', () => {
   const { engine, calls, update } = setup('ARP_YELLOW', false);
@@ -87,6 +102,19 @@ test('strum release is detected while the whammy is held', () => {
   update(fret, crkdProfile.strum[1]);
   update(crkdProfile.whammy);
   assertReleased(calls);
+  update();
+  engine.stop();
+});
+
+test('strum release uses physical frets while whammy commands suppress fret updates', () => {
+  const { engine, calls, update } = setup('ARP_YELLOW', false);
+  const fret = crkdProfile.frets[2];
+  update(fret);
+  update(fret, crkdProfile.strum[1]);
+  update(crkdProfile.strum[1]);
+  update(crkdProfile.whammy, fret, crkdProfile.strum[1]);
+  update(crkdProfile.whammy, fret);
+  assert.equal(calls.filter(call => call[0] === 'off').length, 0);
   update();
   engine.stop();
 });
