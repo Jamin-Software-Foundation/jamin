@@ -108,7 +108,7 @@ export class CRKDGamepadController {
     }
     if (this.strumActive && !strumUpHeld && !strumDownHeld) {
       this.strumActive = false;
-      this.handlers.onStrumRelease?.(fretMask);
+      this.handlers.onStrumRelease?.();
     }
 
     this.prevButtons = gp.buttons.map(b => Boolean(b?.pressed));

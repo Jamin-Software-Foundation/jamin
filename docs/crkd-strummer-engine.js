@@ -47,7 +47,7 @@ export class CRKDStrummerEngine {
       onWhammyCommand: (mask) => this.executeWhammyCommand(mask),
       onFretChange: (mask) => this.handleFretChange(mask),
       onStrum: (dir) => this.handleStrum(dir),
-      onStrumRelease: (mask) => this.handleStrumRelease(mask)
+      onStrumRelease: () => this.handleStrumRelease()
     });
   }
 
@@ -98,8 +98,8 @@ export class CRKDStrummerEngine {
     this.emitState();
   }
 
-  handleStrumRelease(fretMask = this.currentFretMask) {
-    if (!this.autoHold && fretMask === 0) {
+  handleStrumRelease() {
+    if (!this.autoHold) {
       this.clock.stopClock();
       this.voice.muteAllStrings();
       this.voice.stopPadChord();
