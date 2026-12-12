@@ -1,0 +1,192 @@
+// Change this version whenever the app shell or bundled assets change.
+const CACHE_NAME = 'jamin-offline-v1.101';
+const SHELL = [
+  './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './mobile-layout.js', './trystero-nostr.min.js',
+  './listen/', './listen/index.html', './listen/listen.css', './listen/listen.js',  
+  './listen/stage-renderer.js', './listen/stage-theme.js', './listen/stage-performers.js', './listen/stage-highway.js', './listen/stage-fx.js',
+  './index.js', './moq-broadcaster.js',  './vendor/moq/moq-publish.bundle.js', './vendor/moq/moq-watch-element.bundle.js',
+  './band-session.js', './band-assets.js', './band-mixer.js', './arranger-player.js', './crkd-bridge.js', './crkd-gamepad.js',
+  './crkd-strummer-engine.js', './dual-guitar-voice.js', './guitar-rig-ui.js',
+  './guitar-voicing.js', './imported-assets.js', './ir-cabinet.js', './kshp-loader.js',
+  './midi-keyboard.js', './neouke-ble.js', './offline.js', './registrations.js',
+  './rig-bridge.js', './sf2-bank-scanner.js', './strum-clock-runner.js',
+  './strumseq-browser.js', './strumseq-parser.js', './voice-ui.js', './voices.js',
+  './webaudio-controls.js', './xg-effects.js', './web-manifest.json', './favicon.png',
+  './icon-1024x1024.png', './icon-512x512.png', './icon-297x288.png',
+  './spessasynth/fflate.js', './spessasynth/spessasynth_core.js',
+  './spessasynth/spessasynth_lib.js', './spessasynth/spessasynth_processor.min.js',
+  './spessasynth/stb-vorbis.js', './vendor/encode-ogg/ogg-encode.js', 
+  './band-audio-io.js', './band-audio-capture.js', './band-audio-remotes.js', 
+  './band-ui.js', './band-asset-sync.js', './band-performance.js', './band-protocol.js',
+  './ppt-presenter.js', './audience.html', './audience.js', './vendor/pptx-viewer.bundle.js', './asset-manager.js', './style-editor.js'  
+];
+
+async function notify(message) {
+  const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  for (const client of clients) {
+    client.postMessage({ source: 'jamin-offline', version: CACHE_NAME, ...message });
+  }
+}
+
+function assetEntries(node, map = new Map()) {
+  if (node.type === 'file') {
+    const parts = node.path.split('/');
+    if (parts[0] !== 'assets' || parts.some(part => !part || part === '.' || part === '..' || part.includes('\\'))) {
+      throw new Error(`Invalid asset path: ${node.path}`);
+    }
+    const url = './' + parts.map(encodeURIComponent).join('/');
+    const fingerprint = node.hash ?? (node.size != null && node.mtime != null ? `${node.size}-${node.mtime}` : null);
+    map.set(url, fingerprint);
+  } else if (node.type === 'directory' && Array.isArray(node.children)) {
+    for (const child of node.children) assetEntries(child, map);
+  } else {
+    throw new Error('Invalid asset manifest.');
+  }
+  return map;
+}
+
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  } else if (event.data?.type === 'GET_VERSION') {
+    event.source?.postMessage({ source: 'jamin-offline', type: 'version', version: CACHE_NAME });
+  }
+});
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    try {
+      const manifestUrl = new URL('./manifest.json', self.registration.scope);
+      const manifestResponse = await fetch(manifestUrl, { cache: 'no-store' });
+      if (!manifestResponse.ok) throw new Error(`manifest.json: HTTP ${manifestResponse.status}`);
+      const manifest = await manifestResponse.clone().json();
+
+      // Locate previous cache and its manifest
+      const oldCacheName = (await caches.keys()).find(
+        name => name.startsWith('jamin-offline-') && name !== CACHE_NAME
+      );
+      const oldCache = oldCacheName ? await caches.open(oldCacheName) : null;
+      let oldAssets = new Map();
+      if (oldCache) {
+        const oldManifestRes = await oldCache.match(manifestUrl);
+        if (oldManifestRes) {
+          oldAssets = assetEntries(await oldManifestRes.json());
+        }
+      }
+
+      const newAssets = assetEntries(manifest);
+      const allUrls = [...new Set([...SHELL, ...newAssets.keys()])];
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put(manifestUrl, manifestResponse);
+
+      const toDownload = [];
+      let reusedCount = 0;
+
+      // Pass 1: Immediately copy unchanged assets from the previous cache
+      for (const relUrl of allUrls) {
+        const url = new URL(relUrl, self.registration.scope);
+        const isAsset = newAssets.has(relUrl);
+        const newFp = newAssets.get(relUrl);
+
+        if (isAsset && oldCache && newFp && oldAssets.get(relUrl) === newFp) {
+          const cachedResponse = await oldCache.match(url);
+          if (cachedResponse) {
+            await cache.put(url, cachedResponse);
+            reusedCount++;
+            continue;
+          }
+        }
+        toDownload.push(relUrl);
+      }
+
+      // Notify UI before network downloads start
+      await notify({
+        type: 'progress',
+        done: 0,
+        total: toDownload.length,
+        reused: reusedCount,
+        totalFiles: allUrls.length
+      });
+
+      // Pass 2: Download SHELL files + new/modified assets in parallel (6 at a time)
+      const CONCURRENCY = 6;
+      let nextIndex = 0;
+      let doneCount = 0;
+
+      const downloadWorker = async () => {
+        while (nextIndex < toDownload.length) {
+          const relUrl = toDownload[nextIndex++];
+          const url = new URL(relUrl, self.registration.scope);
+          const isAsset = newAssets.has(relUrl);
+          const cachedResponse = (isAsset && oldCache) ? await oldCache.match(url) : null;
+
+          const headers = new Headers();
+          if (cachedResponse) {
+            const etag = cachedResponse.headers.get('ETag');
+            const lastModified = cachedResponse.headers.get('Last-Modified');
+            if (etag) headers.set('If-None-Match', etag);
+            else if (lastModified) headers.set('If-Modified-Since', lastModified);
+          }
+
+          const response = await fetch(url, { cache: 'no-store', headers });
+          if (response.status === 304 && cachedResponse) {
+            await cache.put(url, cachedResponse);
+          } else if (response.ok) {
+            await cache.put(url, response);
+          } else {
+            throw new Error(`${relUrl}: HTTP ${response.status}`);
+          }
+
+          doneCount++;
+          await notify({
+            type: 'progress',
+            done: doneCount,
+            total: toDownload.length,
+            reused: reusedCount,
+            totalFiles: allUrls.length
+          });
+        }
+      };
+
+      await Promise.all(
+        Array.from({ length: Math.min(CONCURRENCY, toDownload.length) }, downloadWorker)
+      );
+
+      await self.skipWaiting();
+    } catch (error) {
+      await caches.delete(CACHE_NAME);
+      await notify({ type: 'error', message: error.message });
+      throw error;
+    }
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) {
+      if (name.startsWith('jamin-offline-') && name !== CACHE_NAME) await caches.delete(name);
+    }
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    return await cache.match(event.request, { ignoreSearch: true }) || fetch(event.request);
+  })());
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const client = clients.find(c => c.visibilityState === 'visible') || clients[0];
+    if (!client) return self.clients.openWindow(self.registration.scope);
+    client.postMessage({ source: 'jamin-notification', type: 'show-chat' });
+    return client.focus();
+  })());
+});
