@@ -106,3 +106,25 @@ test('no-fret whammy stops an auto-held sequence until the next strum', () => {
   assert.equal(engine.clock.isRunning, true);
   engine.stop();
 });
+
+test('old duration timers do not silence retriggered notes', async () => {
+  for (const mute of [false, true]) {
+    const { engine, calls } = setup('ARP_YELLOW', false);
+    engine.voice.pluckString(0, 60, 100, 30);
+    if (mute) engine.voice.muteAllStrings();
+    engine.voice.pluckString(0, 60, 100);
+    await new Promise(resolve => setTimeout(resolve, 60));
+    assert.deepEqual(calls, [['on', 0, 60, 100], ['off', 0, 60], ['on', 0, 60, 100]]);
+    assert.equal(engine.voice.activeStrings[0], 60);
+    engine.stop();
+  }
+});
+
+test('duration-limited notes still release normally', async () => {
+  const { engine, calls } = setup('ARP_YELLOW', false);
+  engine.voice.pluckString(0, 60, 100, 20);
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.deepEqual(calls, [['on', 0, 60, 100], ['off', 0, 60]]);
+  assert.equal(engine.voice.activeStrings[0], null);
+  engine.stop();
+});

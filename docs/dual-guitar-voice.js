@@ -27,6 +27,7 @@ export class DualGuitarVoice {
     this.mutes = { guitar: false, pad: false };
 
     this.activeStrings = Array.of(null, null, null, null, null, null);
+    this.stringTimers = Array.of(null, null, null, null, null, null);
     this.pendingStrums = new Set();
     this.activePadNotes = Array.of();
     this.currentPadKey = null;
@@ -58,6 +59,8 @@ export class DualGuitarVoice {
   pluckString(stringIdx, midiNote, velocity, durationMs = 0) {
     if (!this.voices) return;
 
+    clearTimeout(this.stringTimers[stringIdx]);
+    this.stringTimers[stringIdx] = null;
     const prevNote = this.activeStrings.at(stringIdx);
     if (prevNote !== null) {
       this.voices.noteOffVoice(0, prevNote);
@@ -69,7 +72,8 @@ export class DualGuitarVoice {
       this.activeStrings[stringIdx] = midiNote;
 
       if (durationMs > 0) {
-        setTimeout(() => {
+        this.stringTimers[stringIdx] = setTimeout(() => {
+          this.stringTimers[stringIdx] = null;
           if (this.activeStrings.at(stringIdx) === midiNote) {
             this.voices.noteOffVoice(0, midiNote);
             this.activeStrings[stringIdx] = null;
@@ -82,6 +86,10 @@ export class DualGuitarVoice {
   muteAllStrings() {
     this.pendingStrums.forEach(clearTimeout);
     this.pendingStrums.clear();
+    this.stringTimers.forEach((timer, idx) => {
+      clearTimeout(timer);
+      this.stringTimers[idx] = null;
+    });
     if (!this.voices) return;
     this.activeStrings.forEach((note, idx) => {
       if (note !== null) {
