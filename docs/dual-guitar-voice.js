@@ -27,6 +27,7 @@ export class DualGuitarVoice {
     this.mutes = { guitar: false, pad: false };
 
     this.activeStrings = Array.of(null, null, null, null, null, null);
+    this.pendingStrums = new Set();
     this.activePadNotes = Array.of();
     this.currentPadKey = null;
 
@@ -79,6 +80,8 @@ export class DualGuitarVoice {
   }
 
   muteAllStrings() {
+    this.pendingStrums.forEach(clearTimeout);
+    this.pendingStrums.clear();
     if (!this.voices) return;
     this.activeStrings.forEach((note, idx) => {
       if (note !== null) {
@@ -139,7 +142,11 @@ export class DualGuitarVoice {
       if (delay === 0) {
         this.pluckString(strIdx, voicing.strings.at(strIdx), vel, staccatoMs);
       } else {
-        setTimeout(() => this.pluckString(strIdx, voicing.strings.at(strIdx), vel, staccatoMs), delay);
+        const timer = setTimeout(() => {
+          this.pendingStrums.delete(timer);
+          this.pluckString(strIdx, voicing.strings.at(strIdx), vel, staccatoMs);
+        }, delay);
+        this.pendingStrums.add(timer);
       }
     });
   }

@@ -99,8 +99,10 @@ export class CRKDStrummerEngine {
   }
 
   handleStrumRelease() {
-    if (this.playMode === 'STRUMSEQ' && this.autoStrum && !this.autoHold) {
+    if (!this.autoHold) {
       this.clock.stopClock();
+      this.voice.muteAllStrings();
+      this.voice.stopPadChord();
       this.emitState();
     }
   }
@@ -197,7 +199,12 @@ export class CRKDStrummerEngine {
   executeWhammyCommand(mask) {
     const toggleTrack = (t) => { this.trackMutes[t] = !this.trackMutes[t]; this.onTrackMute(t, this.trackMutes[t]); };
     switch (mask) {
-      case 0:  this.voice.stopPadChord(); break;
+      case 0:
+        this.clock.stopClock();
+        this.voice.muteAllStrings();
+        this.voice.stopPadChord();
+        this.committedChordMask = 0;
+        break;
       case 1:  // Whammy + Green -> Switch to STRUMSEQ and ensure autoStrum is active
         this.playMode = 'STRUMSEQ';
         this.autoStrum = true;
