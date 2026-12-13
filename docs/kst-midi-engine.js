@@ -20,6 +20,8 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
   let sections = new Map();
   let tpq = 480;
   let audioCoverage = { drums: new Set(), bass: new Set(), chords: new Set() };
+  let mutedChannels = new Set();
+  let channelPrograms = new Map();
 
   let isPlaying = false;
   let activePart = 'ARRA';
@@ -32,11 +34,13 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
   let lastAudioTime = 0;
   let timerId = null;
   let onSectionEnded = null;
-  let queuedChange = null; // { targetTime, part, onEnd }
+  let queuedChange = null;
 
   async function loadKstMidi(kstBuffer, loopAudioBuffers, rootDirJson) {
     stop();
     sections.clear();
+    mutedChannels.clear();
+    channelPrograms.clear();
     audioCoverage = detectAudioCoverage(loopAudioBuffers);
 
     const parsed = parseKstMidiBuffer(kstBuffer, logger);
@@ -44,11 +48,24 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
 
     tpq = parsed.tpq;
     sections = parsed.sections;
+    mutedChannels = new Set(parsed.mutedChannels);
+    channelPrograms = new Map(parsed.channelPrograms);
     await synth.ensureReady(rootDirJson);
 
     const hasAnyAudio = audioCoverage.drums.size > 0 || audioCoverage.bass.size > 0 || audioCoverage.chords.size > 0;
     updateStemGates('ARRA');
-    return { hasMidi: true, mode: hasAnyAudio ? 'HYBRID_AUDIO_MIDI' : 'MIDI_ONLY', sections: [...sections.keys()] };
+    return {
+      hasMidi: true,
+      mode: hasAnyAudio ? 'HYBRID_AUDIO_MIDI' : 'MIDI_ONLY',
+      sections: [...sections.keys()],
+      mutedChannels: [...mutedChannels],
+      channelPrograms
+    };
+  }
+
+  function setMutedChannels(channelsIterable) {
+    mutedChannels = new Set(channelsIterable);
+    if (isPlaying) synth.allNotesOff();
   }
 
   function updateStemGates(part) {
@@ -93,9 +110,7 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
   function start(part = 'ARRA', bpm = 120, startTimeSec = null, elapsedSec = 0, onEndCallback = null) {
     if (!sections.size || !synth.isReady()) return false;
     effectiveBpm = bpm;
-    const ticksPerSec = (effectiveBpm / 60) * tpq;
-    switchImmediate(part, elapsedSec * ticksPerSec, onEndCallback);
-
+    switchImmediate(part, elapsedSec * (effectiveBpm / 60) * tpq, onEndCallback);
     isPlaying = true;
     lastAudioTime = startTimeSec ?? getAudio().currentTime;
     clearInterval(timerId);
@@ -103,25 +118,19 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
     return true;
   }
 
-  // Jumps into a Fill/Break at the exact current position within the bar so it finishes on Beat 1
   function playTransitionMidBar(fillPart, returnPart, barStartTime, barDuration) {
     if (!sections.size || !isPlaying) return false;
     const now = getAudio().currentTime;
-    const barElapsed = Math.max(0, now - barStartTime);
     const barDurationTicks = tpq * 4;
-    const phaseTicks = ((barElapsed / barDuration) * barDurationTicks) % barDurationTicks;
-
+    const phaseTicks = ((Math.max(0, now - barStartTime) / barDuration) * barDurationTicks) % barDurationTicks;
     const fillSec = sections.get(`${fillPart.toUpperCase()}_${currentChordType}`) || sections.get(`${fillPart.toUpperCase()}_MAJ`);
     if (!fillSec) return false;
-
-    // Align fill so its final bar finishes at the exact next bar boundary
     const startOffsetTicks = Math.max(0, fillSec.lengthTicks - barDurationTicks) + phaseTicks;
     return switchImmediate(fillPart, startOffsetTicks, () => {
       if (isPlaying) switchImmediate(returnPart, 0, null);
     });
   }
 
-  // Queues a section change (e.g., Variation without AutoFill, or Ending) for the exact bar boundary
   function queueSectionAtTime(part, targetAudioTime, onEndCallback = null) {
     if (!sections.size || !isPlaying) return false;
     queuedChange = { targetTime: targetAudioTime, part: part.toUpperCase(), onEnd: onEndCallback };
@@ -183,13 +192,13 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
     }
   }
 
-
   function processRange(sec, startTick, endTick) {
     const adaptFromMajor = sec.name.endsWith('_MAJ') && currentChordType !== 'MAJ';
     for (const ev of sec.playEvents) {
       if (ev.relTick < startTick || ev.relTick >= endTick) continue;
       const status = ev.messageStatusByte & 0xf0;
       const ch = ev.messageStatusByte & 0x0f;
+      if (mutedChannels.has(ch)) continue;
 
       if (status === 0x90 && ev.messageData[1] > 0) {
         synth.noteOn(ch, transposeNote(ev.messageData[0], ch, adaptFromMajor), ev.messageData[1]);
@@ -221,13 +230,15 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
 
   return {
     hasMidi: () => sections.size > 0,
-    hasSection: (part) => Array.of('MAJ', 'MIN', 'SEV').some(q => sections.has(`${part.toUpperCase()}_${q}`)),
+    hasSection: part => Array.of('MAJ', 'MIN', 'SEV').some(q => sections.has(`${part.toUpperCase()}_${q}`)),
     loadKstMidi,
+    setMutedChannels,
+    getChannelInfo: () => ({ mutedChannels: [...mutedChannels], channelPrograms }),
     start,
     playTransitionMidBar,
     queueSectionAtTime,
     setChord,
-    setBpm: (bpm) => { effectiveBpm = bpm; },
+    setBpm: bpm => { effectiveBpm = bpm; },
     stop
   };
 }

@@ -1,38 +1,32 @@
 // style-editor.js
 import { readAsset } from './imported-assets.js';
 import { DRUM_PARTS, getStyleAudioFolders, parseFolderTempo, readKstTempo } from './kshp-loader.js';
+import { parseKstMidiBuffer } from './kst-midi-parser.js';
 import { VARIATIONS, SAME_AS_A, MIDI_STEM, modelingFolders, eligibleDrumFolders } from './style-editor-builder.js';
 import { createStylePreview, runStyleSave } from './style-editor-actions.js';
 
 export { createStylePreview };
 
-function esc(text) {
-  return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-}
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const chRole = ch => (ch === 8 || ch === 9 ? 'Drum' : ch === 4 ? 'Bass' : 'Chord');
 
-export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPreview, onStopPreview, logger = () => {} } = {}) {
+export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPreview, onStopPreview, onChannelMuteChange, logger = () => {} } = {}) {
   const container = document.getElementById('style-editor-browser');
   const toggleBtn = document.getElementById('btn-style-edit');
-  if (!container || !toggleBtn) {
-    logger('Style editor UI elements (#btn-style-edit / #style-editor-browser) missing in console-layout.js.');
-    return { refresh: async () => {} };
-  }
+  if (!container || !toggleBtn) return { refresh: async () => {} };
   toggleBtn.addEventListener('click', () => window.showBrowser('styleEdit'));
 
   let session = null, renderToken = 0;
   const message = text => { container.innerHTML = `<p style="opacity:0.8;">${esc(text)}</p>`; };
 
   function baseDrumOptions(tempo, current) {
-    const names = modelingFolders(getRootDir(), 'LiveDrum').map(f => f.name)
-      .filter(name => parseFolderTempo(name) === tempo).sort((a, b) => a.localeCompare(b));
+    const names = modelingFolders(getRootDir(), 'LiveDrum').map(f => f.name).filter(n => parseFolderTempo(n) === tempo).sort((a, b) => a.localeCompare(b));
     if (current && !names.includes(current)) names.unshift(current);
-    return `<option value="">(None — MIDI Drums)</option>` +
-      names.map(n => `<option value="${esc(n)}"${n === current ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    return `<option value="">(None — MIDI Drums)</option>` + names.map(n => `<option value="${esc(n)}"${n === current ? ' selected' : ''}>${esc(n)}</option>`).join('');
   }
 
   function folderOptions(type, tempo, current, allowSame) {
-    const names = modelingFolders(getRootDir(), type).map(f => f.name)
-      .filter(name => parseFolderTempo(name) === tempo).sort((a, b) => a.localeCompare(b));
+    const names = modelingFolders(getRootDir(), type).map(f => f.name).filter(n => parseFolderTempo(n) === tempo).sort((a, b) => a.localeCompare(b));
     if (current && current !== SAME_AS_A && current !== MIDI_STEM && !names.includes(current)) names.unshift(current);
     const options = [`<option value="${MIDI_STEM}"${current === MIDI_STEM || !current ? ' selected' : ''}>(None — MIDI ${type === 'RealBass' ? 'Bass' : 'Chords'})</option>`];
     if (allowSame) options.push(`<option value="${SAME_AS_A}"${current === SAME_AS_A ? ' selected' : ''}>(same as ARRA)</option>`);
@@ -48,6 +42,23 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPrev
 
   const selectRow = (label, id, options) => `<label style="display:flex; gap:6px; align-items:center;"><span style="min-width:52px;">${esc(label)}</span><select id="${id}" style="flex:1; min-width:0;">${options}</select></label>`;
 
+  function midiChannelGrid(parsedMidi) {
+    if (!parsedMidi?.channelPrograms?.size) return '';
+    const channels = [...parsedMidi.channelPrograms.keys()].sort((a, b) => a - b);
+    const boxes = channels.map(ch => {
+      const prog = parsedMidi.channelPrograms.get(ch);
+      const checked = !parsedMidi.mutedChannels.has(ch) ? ' checked' : '';
+      const patchTag = prog !== null && prog !== undefined ? ` P${prog + 1}` : '';
+      return `<label style="display:flex; gap:4px; align-items:center; font-size:12px;">
+        <input type="checkbox" class="se-midi-ch" data-ch="${ch}"${checked}>
+        <span>Ch ${ch + 1} (${chRole(ch)}${patchTag})</span>
+      </label>`;
+    }).join('');
+    return `<fieldset><legend>Active MIDI channels (uncheck to mute)</legend>
+      <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px;">${boxes}</div>
+    </fieldset>`;
+  }
+
   async function render() {
     const token = ++renderToken;
     const info = getSelectedStyle();
@@ -58,12 +69,14 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPrev
     if (token !== renderToken) return;
 
     const tempo = parseFolderTempo(folders.drum) ?? readKstTempo(buffer);
+    const parsedMidi = parseKstMidiBuffer(buffer, () => {});
     session = { buffer, tempo, folders, handle: info.handle };
     const bassCur = folders.bass.map((n, i) => (!n ? MIDI_STEM : (i && n === folders.bass[0] ? SAME_AS_A : n)));
     const chordCur = folders.chord.map((n, i) => (!n ? MIDI_STEM : (i && n === folders.chord[0] ? SAME_AS_A : n)));
 
     container.innerHTML = `<div style="display:flex; flex-direction:column; gap:8px; height:100%; min-height:0; overflow:auto;">
       <div><strong>${esc(info.name.replace(/\.kst$/i, ''))}</strong> <span style="opacity:0.75;">${tempo} BPM — mix Audio loops & MIDI stems</span></div>
+      ${midiChannelGrid(parsedMidi)}
       <fieldset><legend>LiveDrum base & parts</legend>
         ${selectRow('Base', 'se-base-drum', baseDrumOptions(tempo, folders.drum))}
         <div id="se-drum-parts" style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin-top:6px;">
@@ -75,6 +88,9 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPrev
       <div style="display:flex; gap:8px; flex-wrap:wrap;"><button id="se-preview" type="button">Preview</button><button id="se-stop-preview" type="button">Stop Preview</button><button id="se-save" type="button">Save</button><button id="se-save-as" type="button">Save As…</button></div>
     </div>`;
 
+    container.querySelectorAll('.se-midi-ch').forEach(cb => cb.addEventListener('change', () => {
+      onChannelMuteChange?.(collect().mutedChannels);
+    }));
     container.querySelector('#se-base-drum').addEventListener('change', e => {
       container.querySelector('#se-drum-parts').innerHTML = DRUM_PARTS.map(p => selectRow(p, `se-drum-${p}`, drumOptions(p, tempo, e.target.value))).join('');
     });
@@ -89,7 +105,8 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPrev
     const baseDrum = val('se-base-drum'), drums = {};
     if (baseDrum) for (const part of DRUM_PARTS) if (val(`se-drum-${part}`)) drums[part] = val(`se-drum-${part}`);
     const resolve = list => list.map(n => (n === SAME_AS_A ? list[0] : n));
-    return { baseDrum, drums, bass: resolve(VARIATIONS.map((_, i) => val(`se-bass-${i}`))), chord: resolve(VARIATIONS.map((_, i) => val(`se-chord-${i}`))) };
+    const mutedChannels = [...container.querySelectorAll('.se-midi-ch')].filter(cb => !cb.checked).map(cb => Number(cb.dataset.ch));
+    return { baseDrum, drums, bass: resolve(VARIATIONS.map((_, i) => val(`se-bass-${i}`))), chord: resolve(VARIATIONS.map((_, i) => val(`se-chord-${i}`))), mutedChannels };
   }
 
   async function runAction(fn, errLabel) {

@@ -59,8 +59,8 @@ export async function runStyleSave({ root, session, selections, asNew, getSelect
       !window.confirm(`${exists ? 'Overwrite' : 'Save'} "${targetPath}"${isImported || asNew ? '' : ' (built-in style; saved copy takes precedence)'}?`)) return;
 
   if (getSelectedStyle()?.handle !== handle) throw new Error('The active style changed. Reopen the editor.');
-  const { baseDrum, drums, bass, chord } = selections;
-  const workingBuf = await ensureEditableKstBuffer(root, session.buffer);
+  const { baseDrum, drums, bass, chord, mutedChannels } = selections;
+  const workingBuf = await ensureEditableKstBuffer(root, session.buffer, mutedChannels);
   const drum = await buildDrumAssets(root, baseDrum, session.tempo, drums);
   const finalDrum = baseDrum ? (drum.assets.length ? drum.folder : baseDrum) : '';
   const bytes = setStyleAudioFolders(workingBuf, { drum: finalDrum, bass, chord });

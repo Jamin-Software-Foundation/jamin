@@ -83,6 +83,7 @@ const styleCtrl = createStyleAndTransportController({
 });
 
 const styleEditor = createStyleEditor({
+  onChannelMuteChange: (muted) => kstMidiEngine.setMutedChannels(muted),
   getRootDir: () => rootDirJson, getSelectedStyle: () => styleCtrl.getSelectedStyle(),
   onPreview: (session, selections) => stylePreview.start(session, selections), onStopPreview: () => stylePreview.stop(), logger,
   onSave: async ({ path }) => {
