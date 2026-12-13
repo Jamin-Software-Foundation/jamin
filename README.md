@@ -108,11 +108,14 @@ NeoUke can provide an alternate Bluetooth-capable input. The profile in `crkd-ga
 
 Select **Keyboard Off** to enable the computer keyboard instead of the guitar. It uses the same voices, modes, arranger-key transposition and guitar role in band sessions. Chord keys stage a chord; Up strums up and Down strums down. Releasing both strum keys releases the sound unless Auto-Hold is on. The most recently held chord and modifier take precedence.
 
+
+
 | Key | Q | W | E | R | T | Y | U | I | O | P | [ | ] |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Chord | F | C | G | D | A | E | B | F# | Db | Ab | Eb | Bb |
-| Key | A | S | D | F | G | H | J | K | L | ; | ' | # / \\ |
-| Chord | Dm | Am | Em | Bm | F#m | C#m | G#m | C#m | Bbm | Fm | Cm | Gm |
+| **Key** | **A** | **S** | **D** | **F** | **G** | **H** | **J** | **K** | **L** | **;** | **'** | **# / \\** |
+| Chord | Dm | Am | Em | Bm | F#m | C#m | G#m | D#m | Bbm | Fm | Cm | Gm |
+
 
 Hold **Z** for a slash bass on the second, **X** for the chord's major or minor third, **C** for sus4, **V** for sixth, **B** for the fifth bass, or **N** for a dominant/minor seventh. These are relative to the selected arranger key. If a style lacks an extended chord loop, its major or minor loop is used while the guitar voice plays the extension.
 
