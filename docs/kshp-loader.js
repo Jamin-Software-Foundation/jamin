@@ -42,17 +42,19 @@ export async function scanStyleFolderDeep(json, styleGroups, currentPath = '') {
 
 export function getStyleAudioFolders(buffer) {
   const origin = findStringOffset(buffer, '/media/USBACK/USER_MODELING/LiveDrum/');
-  if (origin < 0) throw new Error('LiveDrum path not found in KST; format not supported.');
+  if (origin < 0) {
+    return { drum: null, bass: [null, null, null, null], chord: [null, null, null, null], isMidiOnly: true };
+  }
   return {
-    drum: getStringFromBuffer(buffer, origin + 37),
-    bass: Array.of(0, 1, 2, 3).map(f => getStringFromBuffer(buffer, origin + 2542 + (f * 80))),
-    chord: Array.of(0, 1, 2, 3).map(f => getStringFromBuffer(buffer, origin + 3022 + (f * 80)))
+    drum: getStringFromBuffer(buffer, origin + 37) || null,
+    bass: Array.of(0, 1, 2, 3).map(f => getStringFromBuffer(buffer, origin + 2542 + (f * 80)) || null),
+    chord: Array.of(0, 1, 2, 3).map(f => getStringFromBuffer(buffer, origin + 3022 + (f * 80)) || null),
+    isMidiOnly: false
   };
 }
 
 const audioFile = /\.(wav|ogg|flac)$/i;
 const STYLE_SLOT_SIZE = 80;
-// The template's next field begins at 0x4eab, 383 bytes after the drum folder.
 const DRUM_FOLDER_SIZE = 0x4eab - 0x4d2c;
 
 export const DRUM_PARTS = [
@@ -81,6 +83,26 @@ export function readKstTempo(buffer) {
   return 120;
 }
 
+export function hasKshpAudioBlock(buffer) {
+  return findStringOffset(buffer, '/media/USBACK/USER_MODELING/LiveDrum/') >= 0;
+}
+
+export function attachKshpTemplate(midiBuffer, audioKstTemplateBuffer) {
+  if (hasKshpAudioBlock(midiBuffer)) return new Uint8Array(midiBuffer.slice(0));
+  const kshpOffset = findStringOffset(audioKstTemplateBuffer, 'KSHP');
+  const originOffset = findStringOffset(audioKstTemplateBuffer, '/media/USBACK/USER_MODELING/LiveDrum/');
+  const footerStart = kshpOffset >= 0 ? kshpOffset : Math.max(0, originOffset - 0x4d2c);
+  if (footerStart < 0 || originOffset < 0) {
+    throw new Error('No reference audio KST template available to create Hybrid KST header.');
+  }
+  const midiBytes = new Uint8Array(midiBuffer);
+  const footerBytes = new Uint8Array(audioKstTemplateBuffer, footerStart);
+  const combined = new Uint8Array(midiBytes.length + footerBytes.length);
+  combined.set(midiBytes, 0);
+  combined.set(footerBytes, midiBytes.length);
+  return combined;
+}
+
 export function setStyleAudioFolders(buffer, { drum, bass, chord }) {
   const origin = findStringOffset(buffer, '/media/USBACK/USER_MODELING/LiveDrum/');
   if (origin < 0) throw new Error('LiveDrum path not found in KST; format not supported.');
@@ -88,20 +110,19 @@ export function setStyleAudioFolders(buffer, { drum, bass, chord }) {
   const encoder = new TextEncoder();
   if (drum !== undefined) {
     const base = origin + 37;
-    const bytes = encoder.encode(drum);
-    if (!bytes.length || bytes.length >= DRUM_FOLDER_SIZE || base + DRUM_FOLDER_SIZE > out.length) {
+    const bytes = encoder.encode(drum || '');
+    if (bytes.length >= DRUM_FOLDER_SIZE || base + DRUM_FOLDER_SIZE > out.length) {
       throw new Error(`Invalid LiveDrum folder name: ${drum}`);
     }
-    const oldEnd = out.indexOf(0, base);
-    if (oldEnd < 0 || oldEnd >= base + DRUM_FOLDER_SIZE) throw new Error('Invalid LiveDrum folder field.');
+    out.fill(0, base, base + DRUM_FOLDER_SIZE);
     out.set(bytes, base);
-    out[base + bytes.length] = 0;
   }
   for (const [names, base] of [[bass, origin + 2542], [chord, origin + 3022]]) {
-    if (!names?.[0]) throw new Error('Variation ARRA is mandatory.');
+    if (!names) continue;
     for (let i = 0; i < 4; i++) {
-      const bytes = encoder.encode(names[i] || names[0]);
-      if (bytes.length >= STYLE_SLOT_SIZE) throw new Error(`Folder name too long: ${names[i]}`);
+      const val = names[i] === '__MIDI' ? '' : (names[i] || (names[0] === '__MIDI' ? '' : names[0]) || '');
+      const bytes = encoder.encode(val);
+      if (bytes.length >= STYLE_SLOT_SIZE) throw new Error(`Folder name too long: ${val}`);
       out.fill(0, base + i * STYLE_SLOT_SIZE, base + (i + 1) * STYLE_SLOT_SIZE);
       out.set(bytes, base + i * STYLE_SLOT_SIZE);
     }
@@ -109,7 +130,7 @@ export function setStyleAudioFolders(buffer, { drum, bass, chord }) {
   return out;
 }
 
-// A drum override is "<LiveDrum folder>/<PART STEM>", independent of the audio extension.
+
 export function resolveDrumRef(root, ref) {
   const [folder, stem] = String(ref).split('/');
   const dir = root?.list?.['USER_MODELING']?.list?.['LiveDrum']?.list?.[folder];
@@ -122,17 +143,17 @@ export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onP
   const extractedBpm = readKstTempo(buffer);
 
   const { drum: drumFolder, bass: bassFolder, chord: chordFolder } = getStyleAudioFolders(buffer);
-  const parts = drumFolder.split('_');
+  const parts = drumFolder ? drumFolder.split('_') : [];
   const drumTempo = parseInt(parts[parts.length - 1], 10);
   const finalTempo = (Number.isFinite(drumTempo) && drumTempo > 0) ? drumTempo : extractedBpm;
-  
+
   if (updateDisplay) {
     document.getElementById('out-tempo').innerText = `${finalTempo} BPM`;
     document.getElementById('style-tempo').textContent = `${finalTempo} BPM`;
-    document.getElementById('out-drum').innerText = `USER_MODELING/LiveDrum/${drumFolder}`;
+    document.getElementById('out-drum').innerText = drumFolder ? `USER_MODELING/LiveDrum/${drumFolder}` : 'MIDI Drums (GM Ch 9/10)';
     for (let i = 0; i < 4; i++) {
-      document.getElementById(`out-bass${i + 1}`).innerText = `USER_MODELING/RealBass/${bassFolder[i]}`;
-      document.getElementById(`out-chord${i + 1}`).innerText = `USER_MODELING/RealChord/${chordFolder[i]}`;
+      document.getElementById(`out-bass${i + 1}`).innerText = bassFolder[i] ? `USER_MODELING/RealBass/${bassFolder[i]}` : 'MIDI Bass (GM Ch 5)';
+      document.getElementById(`out-chord${i + 1}`).innerText = chordFolder[i] ? `USER_MODELING/RealChord/${chordFolder[i]}` : 'MIDI Chords (GM Ch 6-12)';
     }
   }
 
@@ -140,15 +161,12 @@ export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onP
   const decodedByPath = new Map();
   const instruments = ['drums', 'bass', 'chords'];
   const handles = [
-    [rootDirJson.list['USER_MODELING']?.list['LiveDrum']?.list[drumFolder]],
+    [drumFolder ? rootDirJson.list['USER_MODELING']?.list['LiveDrum']?.list[drumFolder] : null],
     bassFolder.map(f => f ? rootDirJson.list['USER_MODELING']?.list['RealBass']?.list[f] : null),
     chordFolder.map(f => f ? rootDirJson.list['USER_MODELING']?.list['RealChord']?.list[f] : null)
   ];
 
-  if (!handles[0][0]) throw new Error(`Missing LiveDrum folder: ${drumFolder}`);
-
   const tasks = [];
-  const uniquePaths = new Set();
   for (let i = 0; i < 3; i++) {
     for (let j = 0; j < handles[i].length; j++) {
       const folder = handles[i][j];
@@ -158,14 +176,14 @@ export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onP
           const base = handle.name.toUpperCase().split('.')[0];
           const key = i === 0 ? base : `${j}_${base}`;
           if (!loopAudioBuffers[instruments[i]][key]) {
-            loopAudioBuffers[instruments[i]][key] = true; // reserve slot
+            loopAudioBuffers[instruments[i]][key] = true;
             tasks.push({ instrument: instruments[i], key, handle });
-            uniquePaths.add(handle.path);
           }
         }
       }
     }
   }
+
   const uniqueHandles = [];
   const seenTaskPaths = new Set();
   for (const t of tasks) {
@@ -194,8 +212,6 @@ export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onP
     loopAudioBuffers[instrument][key] = decodedByPath.get(handle.path);
   }
 
-
-  // Fallback aliases for missing intro/ending chord & bass files
   for (let v = 0; v < 4; v++) {
     for (const root of noteNames) {
       for (const [prefix, fallback] of [['BIN_MAJ_', 'BMAJ_'], ['BIN_MIN_', 'BMIN_'], ['BEN_MAJ_', 'BMAJ_'], ['BEN_MIN_', 'BMIN_']]) {
@@ -208,5 +224,5 @@ export async function parseAndLoadKst(buffer, rootDirJson, audioCtx, logger, onP
   }
 
   logger(`Style loaded (${finalTempo} BPM).`);
-  return { tempo: finalTempo, loopAudioBuffers };
+  return { tempo: finalTempo, loopAudioBuffers, rawBuffer: buffer };
 }

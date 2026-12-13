@@ -90,6 +90,18 @@ included in storage backups and band asset transfers.
 to try variations. Press **Stop Preview** to restore the saved style; preview also stops when
 leaving the editor and is unavailable during a band session.
 
+### Full Ketron .KST compatibility
+
+Jamin supports all three Ketron .KST style formats out of the box:
+• Audio-Only .KST: Plays LiveDrum, RealBass, and RealChord audio loops referenced in the style's KSHP block.
+• MIDI-Only .KST: Parses embedded Standard MIDI File (SMF) Ketron sections (ARRA–ARRD, FILA–FILD, BRKA–BRKD, INT1–INT3, and END1–END3 across _MAJ, _MIN, and _SEV tables) and renders them through an isolated three-stem AudioWorklet synthesizer backed by the General MIDI SoundFont in VOICES/.
+• Hybrid Audio + MIDI .KST: Combines audio loops and MIDI tracks within the same style. Audio always takes priority per stem and per section—wherever a LiveDrum, RealBass, or RealChord audio loop is present, its corresponding MIDI stem is muted automatically, while MIDI fills in any missing stems or sections (such as MIDI intros, fills, or chord tracks paired with audio drums).
+Key details of the MIDI style engine:
+• Three Isolated Mixer Stems: Ketron MIDI channels are split into independent Drums (MIDI Ch 9–10), Bass (MIDI Ch 5), and Chords (MIDI Ch 3–4, 6–8, 11–12) AudioWorklet outputs wired directly into Jamin's Drums, Bass, and Chord mixer sliders, mute buttons, master limiter, and MoQ broadcast.
+• Real-Time Chord Adaptation: Automatically transposes C-Major/Minor/Seventh Ketron accompaniment patterns to any detected chord root and quality, adapting _MAJ-only patterns for Minor and Seventh chords when dedicated _MIN/_SEV tables are empty.
+• Bar-Phase Transitions: Synchronizes MIDI playback to AudioContext.currentTime so mid-bar fills/breaks pick up at the exact current beat position and land cleanly on Beat 1 of the target variation.
+
+
 ### Guitar and `.strumseq`
 
 Connect a CRKD Les Paul-style receiver in PC/guitar-default mode (not KEYJAM or Festival). Press **Guitar Off** to enable the gamepad input.
@@ -134,7 +146,8 @@ The number row invokes guitar whammy masks 1–10 (keys 1–0), 11–20 (Shift+1
 | M+, / M+. | Break / fill |
 | M+-, M+= | Transpose down, up |
 
-Right/Left cycle variations forward/backward within the active 1–4 or 5–8 bank (Left acts on release); hold Left+1–8 to select a variation directly. Insert switches banks. M+Left+1–0 recalls registrations 1–10; add Shift for 11–20. Enter starts/ends; Escape stops immediately and silences guitar notes. Keyboard input is ignored in editable fields and while Control, Alt or Meta is held. Losing window focus silences the keyboard; turn it off when typing elsewhere.
+Right/Left cycle variations forward/backward within the active 1–4 or 5–8 bank immediately on press; hold AltGr+1–8 to select Variations 1–8 directly. Insert switches banks. AltGr+M+1–0 recalls registrations 1–10; add Shift for 11–20. Enter starts/ends; Escape stops immediately and silences guitar notes. Keyboard input is ignored in editable fields and while Control, Alt or Meta is held. Losing window focus silences the keyboard; turn it off when typing elsewhere.
+
 
 ### Importing assets
 

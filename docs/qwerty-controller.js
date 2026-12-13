@@ -4,6 +4,7 @@ const chordCodes = keyboardChordKeys.map(([code]) => code);
 const arrows = { ArrowUp: 'up', ArrowDown: 'down' };
 const extraCommands = { Comma: 'break', Period: 'fill', Slash: 'tap', Minus: 'transposeDown', Equal: 'transposeUp' };
 const modeKeys = { Delete: 1, Home: 2, End: 4, PageUp: 8, PageDown: 16 };
+const directActions = { ArrowLeft: 'previous', ArrowRight: 'next', Insert: 'toggleBank', Enter: 'startEnd', Escape: 'stop' };
 
 export function isKeyboardPerformanceEvent(event) {
   if (!event || typeof event !== 'object') return false;
@@ -26,7 +27,6 @@ export class QwertyController {
     this.blurTarget = blurTarget;
     this.enabled = false;
     this.held = new Set();
-    this.leftUsed = false;
     this.down = event => this.keyDown(event);
     this.up = event => this.keyUp(event);
     this.blur = () => this.clear();
@@ -56,11 +56,17 @@ export class QwertyController {
     this.send('chord', chord ? 32 + chordCodes.indexOf(chord) * keyboardModifiers.length + keyboardModifiers.indexOf(modifier) : 0);
   }
 
+  isAltGrActive(event) {
+    return this.held.has('AltRight') || Boolean(event.getModifierState?.('AltGraph'));
+  }
+
   keyDown(event) {
-    if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+    const code = event.code === 'IntlHash' ? 'Backslash' : event.code;
+    const altGr = code === 'AltRight' || this.isAltGrActive(event);
+    if (event.isComposing || event.metaKey || (!altGr && (event.ctrlKey || event.altKey))) return;
+
     const target = event.target;
     if (target?.isContentEditable || target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
-    const code = event.code === 'IntlHash' ? 'Backslash' : event.code;
     if (event.repeat || this.held.has(code)) {
       if (this.held.has(code) || /^Digit[0-9]$/.test(code)) event.preventDefault();
       return;
@@ -70,22 +76,23 @@ export class QwertyController {
     const digit = /^Digit([0-9])$/.exec(code);
     const commandMode = this.held.has('KeyM');
     let handled = true;
-    if (chordCodes.includes(code) || keyboardModifiers.includes(code)) {
+
+    if (code === 'AltRight') {
+      this.held.add(code);
+    } else if (chordCodes.includes(code) || keyboardModifiers.includes(code)) {
       this.held.add(code);
       this.updateChord();
     } else if (arrows[code]) {
       this.held.add(code);
       this.send('strum', arrows[code]);
-    } else if (code === 'ArrowLeft' || code === 'KeyM') {
+    } else if (code === 'KeyM') {
       this.held.add(code);
-      if (code === 'ArrowLeft') this.leftUsed = false;
     } else if (Object.hasOwn(modeKeys, code)) {
       this.held.add(code);
       this.send('command', modeKeys[code]);
     } else if (digit) {
       const number = Number(digit[1]) || 10;
-      if (this.held.has('ArrowLeft')) {
-        this.leftUsed = true;
+      if (altGr) {
         if (commandMode) this.send('registration', number + (event.shiftKey ? 10 : 0));
         else if (number <= 8 && !event.shiftKey) this.send('variation', number - 1);
       } else if (commandMode && event.shiftKey) {
@@ -96,13 +103,11 @@ export class QwertyController {
       }
     } else if (commandMode && extraCommands[code]) {
       this.send(extraCommands[code]);
+    } else if (Object.hasOwn(directActions, code)) {
+      if (code === 'ArrowLeft' || code === 'ArrowRight' || code === 'Insert') this.held.add(code);
+      this.send(directActions[code]);
     } else {
-      const action = { ArrowRight: 'next', Insert: 'toggleBank', Enter: 'startEnd', Escape: 'stop' }[code];
-      if (action) {
-        if (code === 'ArrowRight' || code === 'Insert') this.held.add(code);
-        this.send(action);
-      }
-      else handled = false;
+      handled = false;
     }
     if (handled) event.preventDefault();
   }
@@ -113,12 +118,10 @@ export class QwertyController {
     event.preventDefault();
     if (chordCodes.includes(code) || keyboardModifiers.includes(code)) this.updateChord();
     else if (arrows[code] && ![...this.held].some(key => arrows[key])) this.send('release');
-    else if (code === 'ArrowLeft' && !this.leftUsed) this.send('previous');
   }
 
   clear() {
     this.held.clear();
-    this.leftUsed = false;
     this.send('chord', 0);
     this.send('release');
     this.send('command', 0);

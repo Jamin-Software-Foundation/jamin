@@ -109,7 +109,7 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null, on
 
   showSettings();
   return {
-    scan: scanner.scan, cancelScan: scanner.cancelScan,
+    scan: scanner.scan, cancelScan: scanner.cancelScan, getItems: scanner.getLastItems,
     getState: () => ({
       selected,
       voices: voices.map(v => ({

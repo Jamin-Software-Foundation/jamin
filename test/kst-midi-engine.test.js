@@ -1,0 +1,134 @@
+// test/kst-midi-engine.test.js
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createKstMidiEngine } from '../kst-midi-engine.js';
+
+function createMockAudioEnv() {
+  let now = 0;
+  const sentMessages = [];
+  const makeGain = () => ({
+    gain: {
+      value: 1,
+      setTargetAtTime(v) { this.value = v; }
+    },
+    connect() {}
+  });
+
+  globalThis.AudioBuffer = class AudioBuffer {};
+  globalThis.AudioWorkletNode = class AudioWorkletNode {
+    constructor() {
+      this.port = {
+        onmessage: null,
+        postMessage: (msg) => {
+          sentMessages.push(msg);
+          if (msg.type === 'init') {
+            queueMicrotask(() => this.port.onmessage?.({ data: { type: 'ready' } }));
+          }
+        }
+      };
+    }
+    connect() {}
+  };
+
+  const audioCtx = {
+    get currentTime() { return now; },
+    set currentTime(t) { now = t; },
+    audioWorklet: { addModule: async () => {} },
+    createGain: makeGain
+  };
+
+  const mixer = { drums: makeGain(), bass: makeGain(), chords: makeGain() };
+  const rootDirJson = {
+    list: {
+      VOICES: {
+        children: [{ name: 'General MIDI.sf2', type: 'file', path: 'assets/VOICES/General MIDI.sf2', imported: false }]
+      }
+    }
+  };
+
+  globalThis.fetch = async () => ({
+    ok: true,
+    arrayBuffer: async () => new ArrayBuffer(16)
+  });
+
+  return { audioCtx, mixer, rootDirJson, sentMessages, advanceTime: (sec) => { now += sec; } };
+}
+
+function buildChordTestKst(tpq = 480) {
+  const bytes = [];
+  const pushVar = (v) => {
+    const out = [v & 0x7f];
+    while ((v >>= 7)) out.unshift((v & 0x7f) | 0x80);
+    bytes.push(...out);
+  };
+  const label = new TextEncoder().encode('ARRA_MAJ');
+  pushVar(0);
+  bytes.push(0xff, 0x06, label.length, ...label);
+  // Chord note E4 (64) on Ch 6 (index 5) at tick 10
+  pushVar(10);
+  bytes.push(0x95, 64, 90);
+  pushVar(tpq * 4 - 10);
+  bytes.push(0x85, 64, 0);
+  pushVar(0);
+  bytes.push(0xff, 0x2f, 0x00);
+
+  const buf = new ArrayBuffer(22 + bytes.length);
+  const view = new DataView(buf);
+  view.setUint32(0, 0x4d546864);
+  view.setUint32(4, 6);
+  view.setUint16(8, 0);
+  view.setUint16(10, 1);
+  view.setUint16(12, tpq);
+  view.setUint32(14, 0x4d54726b);
+  view.setUint32(18, bytes.length);
+  new Uint8Array(buf).set(bytes, 22);
+  return buf;
+}
+
+test('createKstMidiEngine transposes _MAJ patterns to Minor chords and fires notes', async () => {
+  const env = createMockAudioEnv();
+  const engine = createKstMidiEngine({
+    getAudio: () => env.audioCtx,
+    ensureMixer: () => env.mixer,
+    logger: () => {}
+  });
+
+  const info = await engine.loadKstMidi(buildChordTestKst(), { drums: { ARRA: new globalThis.AudioBuffer() }, bass: {}, chords: {} }, env.rootDirJson);
+  assert.equal(info.hasMidi, true);
+  assert.equal(info.mode, 'HYBRID_AUDIO_MIDI');
+
+  // Set chord to A Minor (root = 9, type = 'Min'): E4 (64, major 3rd of C) -> C5 (72, minor 3rd of A)
+  engine.setChord('Min', 9, 9);
+  engine.start('ARRA', 120, 0, 0);
+
+  env.advanceTime(0.05); // Advance 50ms (~48 ticks at 120 BPM)
+  await new Promise(r => setTimeout(r, 15));
+
+  const noteOns = env.sentMessages.filter(m => m.type === 'noteOn');
+  assert.equal(noteOns.length, 1);
+  assert.equal(noteOns[0].ch, 5);
+  assert.equal(noteOns[0].note, 72);
+
+  engine.stop();
+});
+
+test('createKstMidiEngine fires onSectionEnded once without wrapping into a second loop', async () => {
+  const env = createMockAudioEnv();
+  const engine = createKstMidiEngine({
+    getAudio: () => env.audioCtx,
+    ensureMixer: () => env.mixer,
+    logger: () => {}
+  });
+
+  await engine.loadKstMidi(buildChordTestKst(), { drums: {}, bass: {}, chords: {} }, env.rootDirJson);
+
+  let endCount = 0;
+  engine.start('ARRA', 120, 0, 0, () => { endCount++; });
+
+  // 1 bar at 120 BPM = 2.0 seconds; advance 2.1 seconds
+  env.advanceTime(2.1);
+  await new Promise(r => setTimeout(r, 15));
+
+  assert.equal(endCount, 1);
+  engine.stop();
+});
