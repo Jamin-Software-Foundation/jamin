@@ -12,15 +12,20 @@ class KetronStemWorkletProcessor extends AudioWorkletProcessor {
     this.port.onmessage = async (event) => {
       const msg = event.data;
       if (msg.type === 'init') {
-        const bank = SoundBankLoader.fromArrayBuffer(msg.sf2Buffer);
-        this.synths = [0, 1, 2].map(() => {
-          const s = new SpessaSynthProcessor(sampleRate);
-          s.soundBankManager.addSoundBank(bank, 'gm');
-          s.setSystemParameter('autoAllocateVoices', true);
-          return s;
-        });
-        await Promise.all(this.synths.map(s => s.ready));
-        this.port.postMessage({ type: 'ready' });
+        try {
+          const bank = SoundBankLoader.fromArrayBuffer(msg.sf2Buffer);
+          const synths = [0, 1, 2].map(() => {
+            const s = new SpessaSynthProcessor(sampleRate);
+            s.soundBankManager.addSoundBank(bank, 'gm');
+            s.setSystemParameter('autoAllocateVoices', true);
+            return s;
+          });
+          await Promise.all(synths.map(s => s.ready));
+          this.synths = synths;
+          this.port.postMessage({ type: 'ready' });
+        } catch (error) {
+          this.port.postMessage({ type: 'error', message: error.message });
+        }
         return;
       }
 

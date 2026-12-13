@@ -1,7 +1,7 @@
 // test/band-audio-io.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBandAudioIO } from '../band-audio-io.js';
+import { createBandAudioIO } from '../docs/band-audio-io.js';
 
 function createMockDOM() {
   const elements = new Map();
@@ -63,7 +63,7 @@ function createMockDOM() {
     getElementById: id => elements.get(id) || null,
     createElement: tag => makeEl(tag)
   };
-  globalThis.navigator =  Object.defineProperty(globalThis, 'navigator', {
+  Object.defineProperty(globalThis, 'navigator', {
     value: {
       mediaDevices: {
         enumerateDevices: async () => [
@@ -72,7 +72,7 @@ function createMockDOM() {
         ]
       }
     },
-    configurable: true
+    configurable: true, writable: true
   });
 
 

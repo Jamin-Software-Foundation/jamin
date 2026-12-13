@@ -78,13 +78,14 @@ export function parseKstMidiBuffer(kstBuffer, logger = console.log) {
   if (!markers.length) return null;
 
   const sections = new Map();
+  const claimedBoundaryOffs = new Set();
   const ticksPerBar = tpq * 4;
   const lastTick = midi.lastVoiceEventTick ?? getEvTick(allEvents.at(-1));
 
   for (let i = 0; i < markers.length; i++) {
     const startTick = markers[i].tick;
     const endTick = i + 1 < markers.length ? markers[i + 1].tick : lastTick;
-    const rawEvents = allEvents.filter(e => getEvTick(e) >= startTick && getEvTick(e) < endTick);
+    const rawEvents = allEvents.filter(e => getEvTick(e) >= startTick && getEvTick(e) < endTick && !claimedBoundaryOffs.has(e));
 
     const initEvents = [];
     const playEvents = [];
@@ -102,6 +103,25 @@ export function parseKstMidiBuffer(kstBuffer, logger = console.log) {
     }
 
     if (playEvents.length > 0) {
+      const held = new Set();
+      for (const ev of playEvents) {
+        const status = ev.messageStatusByte & 0xf0, key = `${ev.messageStatusByte & 15}:${ev.messageData[0]}`;
+        if (status === 0x90 && ev.messageData[1] > 0) held.add(key);
+        else if (status === 0x80 || (status === 0x90 && ev.messageData[1] === 0)) held.delete(key);
+      }
+      for (const ev of allEvents) {
+        if (getEvTick(ev) !== endTick || claimedBoundaryOffs.has(ev)) continue;
+        const status = getEvStatus(ev), data = getEvData(ev);
+        const key = `${status & 15}:${data?.[0]}`;
+        if ((status & 0xf0) === 0x90 && data?.[1] > 0) {
+          held.delete(key);
+          continue;
+        }
+        if (((status & 0xf0) === 0x80 || ((status & 0xf0) === 0x90 && data?.[1] === 0)) && held.delete(key)) {
+          playEvents.push({ messageStatusByte: status, messageData: data, relTick: endTick - startTick });
+          claimedBoundaryOffs.add(ev);
+        }
+      }
       const bars = Math.max(1, Math.round(Math.max(ticksPerBar, endTick - startTick) / ticksPerBar));
       sections.set(markers[i].name, {
         name: markers[i].name, part: markers[i].part,

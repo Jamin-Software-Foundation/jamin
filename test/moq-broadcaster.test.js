@@ -1,7 +1,10 @@
 // test/moq-broadcaster.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MoqBroadcaster } from '../moq-broadcaster.js';
+const oldNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+if (!oldNavigator) globalThis.navigator = { userAgent: 'Node.js' };
+const { MoqBroadcaster } = await import('../docs/moq-broadcaster.js');
+if (!oldNavigator) delete globalThis.navigator;
 
 function createMockMoqDeps({ pendingOrigin = false, failBroadcast = false } = {}) {
   const state = {
@@ -92,6 +95,26 @@ function createMockAudio({ tracks = null } = {}) {
   };
   return { audioCtx, outputNode, connected, fakeTrack };
 }
+
+test('live metadata counts occupied remote slots rather than empty placeholders', t => {
+  const savedDocument = globalThis.document, savedObserver = globalThis.MutationObserver;
+  t.after(() => { globalThis.document = savedDocument; globalThis.MutationObserver = savedObserver; });
+  let occupied = 0;
+  const slots = { querySelectorAll: selector => {
+    assert.equal(selector, '.band-remote-slot:not(.inactive)');
+    return Array(occupied).fill({});
+  } };
+  globalThis.document = {
+    getElementById: id => id === 'band-remote-streams' ? slots : null,
+    querySelectorAll: () => []
+  };
+  globalThis.MutationObserver = class { observe() {} };
+  const broadcaster = new MoqBroadcaster(createMockMoqDeps());
+  broadcaster.observeMetadata({ getState: () => ({}) });
+  assert.equal(broadcaster.readMetadata().extCount, 0);
+  occupied = 2;
+  assert.equal(broadcaster.readMetadata().extCount, 2);
+});
 test('joinRelayUrl handles local URLs and trims slashes when appending JWT tokens', () => {
   const { Moq, Publish } = createMockMoqDeps();
   const broadcaster = new MoqBroadcaster({ Moq, Publish });

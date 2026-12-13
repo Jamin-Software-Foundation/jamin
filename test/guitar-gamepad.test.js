@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGuitarInput, crkdProfile } from '../guitar-gamepad.js';
+import { createGuitarInput, crkdProfile } from '../docs/guitar-gamepad.js';
 
 function setup() {
     const calls = [];
@@ -41,30 +41,30 @@ test('all twenty fret shapes trigger their Nashville chord only on strum edges',
 
 test('starpower selects variations in either press order, and alone advances on release', () => {
     const { calls, update } = setup();
-    for (const [button, variation] of [[0, 0], [1, 1], [3, 2], [2, 3]]) {
-        update(button); update(button, 8); update(button, 8, 12); update(); update();
+    for (const [variation, button] of crkdProfile.frets.slice(0, 4).entries()) {
+        update(button); update(button, crkdProfile.star); update(button, crkdProfile.star, crkdProfile.strum[0]); update(); update();
         assert.deepEqual(calls.splice(0), [['variation', variation]]);
-        update(8); update(8, button); update(8); update();
+        update(crkdProfile.star); update(crkdProfile.star, button); update(crkdProfile.star); update();
         assert.deepEqual(calls.splice(0), [['variation', variation]]);
     }
-    update(8); update();
-    update(4, 8); update();
+    update(crkdProfile.star); update();
+    update(crkdProfile.frets[4], crkdProfile.star); update();
     assert.deepEqual(calls.splice(0), [['nextVariation'], ['nextVariation']]);
-    update(0, 1, 8); update();
+    update(crkdProfile.frets[0], crkdProfile.frets[1], crkdProfile.star); update();
     assert.deepEqual(calls, []);
 });
 
 test('logo and headstock controls are edge triggered and reset on disconnect', () => {
     const { calls, update, input } = setup();
-    update(16, 14); update(16, 14); update(); update(15); update();
-    assert.deepEqual(calls.splice(0), [['toggle'], ['transpose', -1], ['transpose', 1]]);
+    update(crkdProfile.logo, crkdProfile.transposeDown); update(crkdProfile.logo, crkdProfile.transposeDown); update(); update(crkdProfile.transposeUp); update();
+    assert.deepEqual(calls.splice(0), [['toggle', 0], ['transpose', -1], ['transpose', 1]]);
     input.reset();
-    update(16);
+    update(crkdProfile.logo);
     assert.deepEqual(calls, []);
-    update(); update(16);
-    assert.deepEqual(calls, [['toggle']]);
+    update(); update(crkdProfile.logo);
+    assert.deepEqual(calls, [['toggle', 0]]);
     calls.length = 0;
     input.reset();
-    update(8); update();
+    update(crkdProfile.star); update();
     assert.deepEqual(calls, []);
 });

@@ -7,7 +7,7 @@ import 'fake-indexeddb/auto';
 // Load vendored UMD fflate.js onto globalThis so ESM top-level `this === undefined` does not throw
 globalThis.self = globalThis;
 if (!globalThis.fflate) {
-  const fflateCode = fs.readFileSync(new URL('../spessasynth/fflate.js', import.meta.url), 'utf8');
+  const fflateCode = fs.readFileSync(new URL('../docs/spessasynth/fflate.js', import.meta.url), 'utf8');
   vm.runInThisContext(fflateCode);
 }
 
@@ -20,9 +20,9 @@ const {
   deleteImportedAssetsBatch,
   clearStagingStore,
   exportBackupZip,
-} = await import('../imported-assets.js');
+} = await import('../docs/imported-assets.js');
 
-const { styleBandAssetPaths, missingBandAssetPaths } = await import('../band-assets.js');
+const { styleBandAssetPaths, missingBandAssetPaths } = await import('../docs/band-assets.js');
 
 
 // Helper to reset the 'jamin' IndexedDB between tests

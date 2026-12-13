@@ -1,5 +1,7 @@
 import { getStyleAudioFolders } from './kshp-loader.js';
 import { readAsset } from './imported-assets.js';
+import { parseKstMidiBuffer } from './kst-midi-parser.js';
+import { findGeneralMidiEntry } from './kst-midi-synth.js';
 
 export function findBandAsset(root, path) {
   let node = root;
@@ -8,7 +10,10 @@ export function findBandAsset(root, path) {
 }
 
 export function listBandAssetFiles(root, path) {
-  const node = findBandAsset(root, path);
+  return collectBandAssetFiles(findBandAsset(root, path));
+}
+
+function collectBandAssetFiles(node) {
   if (!node) return [];
   const files = [];
   function walk(entry) {
@@ -20,9 +25,14 @@ export function listBandAssetFiles(root, path) {
 }
 
 export async function styleBandAssetPaths(root, entry) {
-  const folders = getStyleAudioFolders(await readAsset(entry));
+  const buffer = await readAsset(entry);
+  const folders = getStyleAudioFolders(buffer);
   const kstPath = entry.path.replace(/^assets\//, '');
   const paths = [kstPath];
+  if (parseKstMidiBuffer(buffer, () => {})) {
+    const soundfont = findGeneralMidiEntry(root?.list?.VOICES);
+    if (soundfont) paths.push(...collectBandAssetFiles(soundfont).map(file => file.path.replace(/^assets\//, '')));
+  }
 
   const pptxPath = kstPath.replace(/\.kst$/i, '.pptx');
   if (findBandAsset(root, pptxPath)?.type === 'file') {

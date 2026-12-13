@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCrkdBridge } from '../crkd-bridge.js';
-import { createControllerVoiceRouting } from '../dual-guitar-voice.js';
-import { initMidiAndKeyboard } from '../midi-keyboard.js';
+import { createCrkdBridge } from '../docs/crkd-bridge.js';
+import { createControllerVoiceRouting } from '../docs/dual-guitar-voice.js';
+import { initMidiAndKeyboard } from '../docs/midi-keyboard.js';
 
 test('standalone devices share voices only while both are connected, without changing band routing', async () => {
   const saved = Object.getOwnPropertyDescriptors(globalThis);

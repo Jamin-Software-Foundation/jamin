@@ -77,6 +77,7 @@ export function createBandBridge({
         key: keyInput.value,
         tempoShift: Number(tempoInput.value),
         introEnding: state.introEnding,
+        variation: state.currentVariation,
         playing: state.isPlaying,
         position: arranger.getPlaybackPosition(),
         playbackId: arranger.getPlaybackId()
@@ -115,7 +116,8 @@ export function createBandBridge({
       if (typeof state.playing !== 'boolean' || !Number.isSafeInteger(state.playbackId) || state.playbackId < 0 ||
         !Number.isFinite(state.position) || state.position < 0 ||
         !noteNames.includes(state.key) || !Number.isFinite(state.tempoShift) || state.tempoShift < -6 || state.tempoShift > 6 ||
-        !Number.isInteger(state.introEnding) || state.introEnding < 0 || state.introEnding > 2) {
+        !Number.isInteger(state.introEnding) || state.introEnding < 0 || state.introEnding > 2 ||
+        (state.variation !== undefined && (!Number.isInteger(state.variation) || state.variation < -1 || state.variation > 7))) {
         throw new Error('Invalid style playback state.');
       }
 
@@ -158,6 +160,7 @@ export function createBandBridge({
         const elapsed = state.position + Math.max(0, (Date.now() - receivedAt) / 1000);
         arranger.syncPlayback(state.playing, elapsed);
       }
+      if (state.variation >= 0 && arranger.getState().currentVariation !== state.variation) arranger.setVariation(state.variation);
       syncedPlayback = state.playing ? state.playbackId : null;
     }
   });

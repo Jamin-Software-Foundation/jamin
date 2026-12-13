@@ -5,9 +5,9 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
-const source = await readFile(new URL('../service-worker.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../docs/service-worker.js', import.meta.url), 'utf8');
 const cacheName = source.match(/const CACHE_NAME = '([^']+)'/)[1];
-const manifest = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8'));
+const manifest = JSON.parse(await readFile(new URL('../docs/manifest.json', import.meta.url), 'utf8'));
 const scope = 'https://example.test/jamin/';
 
 
@@ -32,6 +32,7 @@ function harness({ failPath } = {}) {
     const self = {
         registration: { scope },
         location: new URL(scope),
+        skipWaiting: async () => {},
         clients: { matchAll: async () => [{ postMessage: message => messages.push(message) }], claim: async () => {} },
         addEventListener: (type, handler) => { listeners[type] = handler; }
     };
@@ -43,7 +44,7 @@ function harness({ failPath } = {}) {
         }
         return new Response('asset', { status: url.includes(failPath || '\0') ? 404 : 200 });
     };
-    vm.runInNewContext(source, { self, caches, fetch, URL, encodeURIComponent });
+    vm.runInNewContext(source, { self, caches, fetch, URL, Headers, encodeURIComponent });
     const run = async type => {
         let result;
         listeners[type]({ waitUntil: promise => { result = promise; } });
@@ -59,7 +60,7 @@ test('precache includes every deployed manifest asset and serves it offline unde
     assert.ok(cached);
     for (const url of cached.keys()) {
         const path = decodeURIComponent(new URL(url).pathname.slice('/jamin/'.length)) || 'index.html';
-        await access(resolve(fileURLToPath(new URL('..', import.meta.url)), path));
+        await access(resolve(fileURLToPath(new URL('../docs/', import.meta.url)), path));
     }
     const asset = 'assets/STRUMSEQ/Pop/Four_On_The_Floor_Pop.strumseq';
     assert.ok(cached.has(scope + asset));

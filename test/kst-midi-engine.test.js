@@ -1,17 +1,19 @@
 // test/kst-midi-engine.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createKstMidiEngine } from '../kst-midi-engine.js';
+globalThis.self = globalThis;
+const { createKstMidiEngine } = await import('../docs/kst-midi-engine.js');
 
-function createMockAudioEnv() {
+function createMockAudioEnv({ initError = false } = {}) {
   let now = 0;
   const sentMessages = [];
+  const connections = [];
   const makeGain = () => ({
     gain: {
       value: 1,
       setTargetAtTime(v) { this.value = v; }
     },
-    connect() {}
+    connect(target) { connections.push([this, target]); }
   });
 
   globalThis.AudioBuffer = class AudioBuffer {};
@@ -22,12 +24,12 @@ function createMockAudioEnv() {
         postMessage: (msg) => {
           sentMessages.push(msg);
           if (msg.type === 'init') {
-            queueMicrotask(() => this.port.onmessage?.({ data: { type: 'ready' } }));
+            queueMicrotask(() => this.port.onmessage?.({ data: initError ? { type: 'error', message: 'invalid bank' } : { type: 'ready' } }));
           }
         }
       };
     }
-    connect() {}
+    connect(target, output) { connections.push([this, target, output]); }
   };
 
   const audioCtx = {
@@ -51,7 +53,7 @@ function createMockAudioEnv() {
     arrayBuffer: async () => new ArrayBuffer(16)
   });
 
-  return { audioCtx, mixer, rootDirJson, sentMessages, advanceTime: (sec) => { now += sec; } };
+  return { audioCtx, mixer, rootDirJson, sentMessages, connections, advanceTime: (sec) => { now += sec; } };
 }
 
 function buildChordTestKst(tpq = 480) {
@@ -83,6 +85,34 @@ function buildChordTestKst(tpq = 480) {
   view.setUint32(18, bytes.length);
   new Uint8Array(buf).set(bytes, 22);
   return buf;
+}
+
+function buildRoundedSectionKst(zeroVelocity) {
+  const bytes = [];
+  const pushVar = value => {
+    const encoded = [value & 0x7f];
+    while ((value >>= 7)) encoded.unshift((value & 0x7f) | 0x80);
+    bytes.push(...encoded);
+  };
+  const marker = (delta, text) => {
+    const label = new TextEncoder().encode(text);
+    pushVar(delta); bytes.push(0xff, 6, label.length, ...label);
+  };
+  marker(0, 'ARRA_MAJ');
+  bytes.push(0, 0x95, 64, 90);
+  pushVar(1920); bytes.push(zeroVelocity ? 0x95 : 0x85, 64, 0);
+  bytes.push(0, 0x95, 65, 90, 0, 0xb5, 7, 42);
+  pushVar(280); bytes.push(0x85, 65, 0);
+  marker(200, 'ARRB_MAJ');
+  bytes.push(0, 0x95, 67, 90);
+  pushVar(480); bytes.push(0x85, 67, 0, 0, 0xff, 0x2f, 0);
+  const buffer = new ArrayBuffer(22 + bytes.length);
+  const view = new DataView(buffer);
+  view.setUint32(0, 0x4d546864); view.setUint32(4, 6);
+  view.setUint16(10, 1); view.setUint16(12, 480);
+  view.setUint32(14, 0x4d54726b); view.setUint32(18, bytes.length);
+  new Uint8Array(buffer).set(bytes, 22);
+  return buffer;
 }
 
 test('createKstMidiEngine transposes _MAJ patterns to Minor chords and fires notes', async () => {
@@ -131,4 +161,60 @@ test('createKstMidiEngine fires onSectionEnded once without wrapping into a seco
 
   assert.equal(endCount, 1);
   engine.stop();
+});
+
+test('MIDI style loading reports a missing soundfont and retries after it appears', async () => {
+  const env = createMockAudioEnv();
+  const engine = createKstMidiEngine({ getAudio: () => env.audioCtx, ensureMixer: () => env.mixer, logger() {} });
+  const loops = { drums: {}, bass: {}, chords: {} };
+  await assert.rejects(engine.loadKstMidi(buildChordTestKst(), loops, { list: {} }), /VOICES directory missing/);
+  const info = await engine.loadKstMidi(buildChordTestKst(), loops, env.rootDirJson);
+  assert.equal(info.hasMidi, true);
+  assert.equal(engine.start('ARRA', 120, 0), true);
+  engine.stop();
+});
+
+test('MIDI soundfont initialization errors are surfaced to the caller', async () => {
+  const env = createMockAudioEnv({ initError: true });
+  const engine = createKstMidiEngine({ getAudio: () => env.audioCtx, ensureMixer: () => env.mixer, logger() {} });
+  await assert.rejects(engine.loadKstMidi(buildChordTestKst(), { drums: {}, bass: {}, chords: {} }, env.rootDirJson),
+    /General MIDI initialization failed: invalid bank/);
+});
+
+test('MIDI style synthesizer connects each output to its mixer stem', async () => {
+  const env = createMockAudioEnv();
+  const engine = createKstMidiEngine({ getAudio: () => env.audioCtx, ensureMixer: () => env.mixer, logger() {} });
+  await engine.loadKstMidi(buildChordTestKst(), { drums: {}, bass: {}, chords: {} }, env.rootDirJson);
+  for (const [index, stem] of ['drums', 'bass', 'chords'].entries()) {
+    const gate = env.connections.find(([, target]) => target === env.mixer[stem])?.[0];
+    assert.ok(gate, `${stem} mixer gate`);
+    assert.ok(env.connections.some(([, target, output]) => target === gate && output === index));
+  }
+});
+
+test('notes ending exactly on a loop boundary are released', async () => {
+  const env = createMockAudioEnv();
+  const engine = createKstMidiEngine({ getAudio: () => env.audioCtx, ensureMixer: () => env.mixer, logger() {} });
+  await engine.loadKstMidi(buildChordTestKst(), { drums: {}, bass: {}, chords: {} }, env.rootDirJson);
+  engine.start('ARRA', 120, 0);
+  env.advanceTime(2.01);
+  await new Promise(resolve => setTimeout(resolve, 15));
+  assert.ok(env.sentMessages.some(message => message.type === 'noteOff' && message.note === 64));
+  engine.stop();
+});
+
+test('rounded loop boundary admits releases but not new notes or controller events', async () => {
+  for (const zeroVelocity of [false, true]) {
+    const env = createMockAudioEnv();
+    const engine = createKstMidiEngine({ getAudio: () => env.audioCtx, ensureMixer: () => env.mixer, logger() {} });
+    await engine.loadKstMidi(buildRoundedSectionKst(zeroVelocity), { drums: {}, bass: {}, chords: {} }, env.rootDirJson);
+    engine.start('ARRA', 120, 0);
+    try {
+      env.advanceTime(2.01);
+      await new Promise(resolve => setTimeout(resolve, 15));
+      assert.ok(env.sentMessages.some(message => message.type === 'noteOff' && message.note === 64));
+      assert.ok(!env.sentMessages.some(message => message.type === 'noteOn' && message.note === 65));
+      assert.ok(!env.sentMessages.some(message => message.type === 'cc' && message.cc === 7 && message.val === 42));
+    } finally { engine.stop(); }
+  }
 });

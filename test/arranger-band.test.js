@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createArrangerPlayer } from '../arranger-player.js';
+import { createArrangerPlayer } from '../docs/arranger-player.js';
 
 test('synchronized playback starts loops and beat counter at the received phase and stops them', () => {
   const oldDocument = globalThis.document, oldCounter = globalThis.BeatCounterWidget;
@@ -36,7 +36,7 @@ test('synchronized playback starts loops and beat counter at the received phase 
     player.setStyleData(120, { drums: { INT3: { duration: 8 } }, bass: {}, chords: {} });
     assert.equal(counters[0].container, '#beat-counter-display');
     player.changeChord('Min7', 1, 8);
-    assert.equal(elements['out-chord'].innerText, 'C# Min7 / G#');
+    assert.match(elements['out-chord'].innerHTML, /^C#\/G#<span[^>]*>Min7<\/span>$/);
     player.syncPlayback(true, 3);
     assert.equal(player.getState().isPlaying, true);
     assert.deepEqual(starts, [[10.03, 3]]);

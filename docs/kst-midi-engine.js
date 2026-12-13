@@ -176,7 +176,7 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
     const nextTick = prevTick + dt * (effectiveBpm / 60) * tpq;
 
     if (nextTick >= sec.lengthTicks) {
-      processRange(sec, prevTick, sec.lengthTicks);
+      processRange(sec, prevTick, sec.lengthTicks, true);
       if (onSectionEnded) {
         const cb = onSectionEnded;
         onSectionEnded = null;
@@ -192,17 +192,18 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
     }
   }
 
-  function processRange(sec, startTick, endTick) {
+  function processRange(sec, startTick, endTick, includeEnd = false) {
     const adaptFromMajor = sec.name.endsWith('_MAJ') && currentChordType !== 'MAJ';
     for (const ev of sec.playEvents) {
-      if (ev.relTick < startTick || ev.relTick >= endTick) continue;
       const status = ev.messageStatusByte & 0xf0;
+      const release = status === 0x80 || (status === 0x90 && ev.messageData[1] === 0);
+      if (ev.relTick < startTick || ev.relTick > endTick || (ev.relTick === endTick && (!includeEnd || !release))) continue;
       const ch = ev.messageStatusByte & 0x0f;
       if (mutedChannels.has(ch)) continue;
 
       if (status === 0x90 && ev.messageData[1] > 0) {
         synth.noteOn(ch, transposeNote(ev.messageData[0], ch, adaptFromMajor), ev.messageData[1]);
-      } else if (status === 0x80 || (status === 0x90 && ev.messageData[1] === 0)) {
+      } else if (release) {
         synth.noteOff(ch, transposeNote(ev.messageData[0], ch, adaptFromMajor));
       } else if (status === 0xb0) {
         synth.controllerChange(ch, ev.messageData[0], ev.messageData[1]);

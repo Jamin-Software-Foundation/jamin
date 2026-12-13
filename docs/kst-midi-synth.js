@@ -28,7 +28,7 @@ async function assembleEntryBuffer(entry) {
   return merged.buffer;
 }
 
-function findGeneralMidiEntry(folder) {
+export function findGeneralMidiEntry(folder) {
   for (const entry of folder?.children || []) {
     const clean = entry.name.replace(/\.sf2$/i, '').replace(/[\s_-]+/g, '').toLowerCase();
     if (clean === 'generalmidi') return entry;
@@ -84,18 +84,17 @@ export function createKstMidiSynth({ getAudio, ensureMixer, logger }) {
           if (!entry) throw new Error('"General MIDI" not found in VOICES.');
 
           const sf2Buffer = await assembleEntryBuffer(entry);
-          await new Promise((resolve) => {
-            workletNode.port.onmessage = (e) => { if (e.data?.type === 'ready') resolve(); };
+          await new Promise((resolve, reject) => {
+            workletNode.port.onmessage = (e) => {
+              if (e.data?.type === 'ready') resolve();
+              else if (e.data?.type === 'error') reject(new Error(`General MIDI initialization failed: ${e.data.message}`));
+            };
             workletNode.port.postMessage({ type: 'init', sf2Buffer }, [sf2Buffer]);
           });
           sf2Loaded = true;
           logger(`MIDI Style Synth ready (${entry.name} — 3 isolated stems).`);
         }
         return sf2Loaded;
-      } catch (err) {
-        console.error('[kst-midi-synth]', err);
-        logger(`MIDI Style Synth error: ${err.message}`);
-        return false;
       } finally {
         initPromise = null;
       }

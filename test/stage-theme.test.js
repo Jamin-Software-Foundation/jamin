@@ -1,7 +1,7 @@
 // test/stage-theme.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseChord, chordToHue, styleHueOffset, CHORD_HUES } from '../listen/stage-theme.js';
+import { parseChord, chordToHue, styleHueOffset, CHORD_HUES } from '../docs/listen/stage-theme.js';
 
 test('parseChord extracts root, semitone, quality, and 5-lane index', () => {
   assert.deepEqual(parseChord('C'), { root: 'C', semitone: 0, isMinor: false, lane: 0 });

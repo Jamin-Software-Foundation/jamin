@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-const source = await readFile(new URL('../mobile-layout.js', import.meta.url), 'utf8');
-const consoleSource = await readFile(new URL('../console-layout.js', import.meta.url), 'utf8');
-const mobileStyles = await readFile(new URL('../mobile-layout.css', import.meta.url), 'utf8');
+const source = await readFile(new URL('../docs/mobile-layout.js', import.meta.url), 'utf8');
+const consoleSource = await readFile(new URL('../docs/console-layout.js', import.meta.url), 'utf8');
+const mobileStyles = await readFile(new URL('../docs/mobile-layout.css', import.meta.url), 'utf8');
 
 function harness(mobile = true) {
     class Element {

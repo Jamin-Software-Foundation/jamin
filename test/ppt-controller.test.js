@@ -29,8 +29,8 @@ if (!globalThis.Worker) {
   };
 }
 
-import { crkdProfile } from '../crkd-gamepad.js';
-import { CRKDStrummerEngine } from '../crkd-strummer-engine.js';
+import { crkdProfile } from '../docs/crkd-gamepad.js';
+import { CRKDStrummerEngine } from '../docs/crkd-strummer-engine.js';
 
 
 

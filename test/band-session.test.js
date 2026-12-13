@@ -1,26 +1,62 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initBandSession } from '../band-session.js';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+import { initBandSession } from '../docs/band-session.js';
 
 globalThis.self = globalThis;
-const { missingStyleAssetPaths } = await import('../band-assets.js');
+const { missingStyleAssetPaths } = await import('../docs/band-assets.js');
+
+test('leader variation is restored for late members and updated without restarting playback', async () => {
+  const source = await readFile(new URL('../docs/band-session-bridge.js', import.meta.url), 'utf8');
+  const start = source.indexOf('applyLeaderState: async');
+  const end = source.indexOf('\n    }\n  });', start) + '\n    }'.length;
+  const state = { tempo: 120, isPlaying: false, currentVariation: -1 };
+  const calls = [];
+  const context = {
+    document: { querySelectorAll: () => [], getElementById: () => ({}) },
+    noteNames: ['C'], keyInput: { value: 'C' }, tempoInput: { value: '0' },
+    renderTempoLabel() {}, syncKeyToVoices() {}, rigBridge: { syncTempo() {} },
+    getRootDir: () => ({}), ensureBandAssets: async () => {},
+    getSelectedStyle: () => ({ path: 'Pop', name: 'Song.kst' }),
+    isStyleLoaded: () => true, syncedPlayback: null,
+    arranger: {
+      getState: () => state, setIntroEnding() {},
+      syncPlayback(playing) { calls.push('sync'); state.isPlaying = playing; state.currentVariation = -1; },
+      setVariation(value) { calls.push(value); state.currentVariation = value; }
+    }
+  };
+  const apply = vm.runInNewContext(`({${source.slice(start, end)}}).applyLeaderState`, context);
+  const transport = { style: { path: 'Pop', name: 'Song.kst' }, key: 'C', tempoShift: 0,
+    introEnding: 2, playing: true, playbackId: 1, position: 4, variation: 5 };
+  await apply('transport', transport, Date.now(), () => true);
+  await apply('transport', { ...transport, variation: 2 }, Date.now(), () => true);
+  assert.deepEqual(calls, ['sync', 5, 2]);
+});
 
 function setup(hash = '', sync = {}) {
   class Element {
     constructor(id) {
       this.id = id; this.handlers = {}; this.children = []; this.textContent = ''; this.value = ''; this.disabled = false;
+      this.style = {}; this.classList = { add() {}, remove() {}, toggle() {} };
       this.options = id === 'band-role' ? ['', 'guitar', 'midi'].map(value => ({ value, disabled: false })) : [];
     }
     addEventListener(type, fn) { this.handlers[type] = fn; }
-    dispatch(type, event = {}) { return this.handlers[type]?.({ preventDefault() {}, ...event }); }
+    dispatch(type, event = {}) {
+      const result = this.handlers[type]?.({ preventDefault() {}, ...event });
+      return this.id === 'btn-band' && type === 'click' ? new Promise(resolve => setImmediate(resolve)) : result;
+    }
     appendChild(child) { this.children.push(child); }
-    querySelector() { return this.submit ||= new Element('submit'); }
+    replaceChildren() { this.children = []; }
+    querySelector(selector) { this.parts ||= new Map(); if (!this.parts.has(selector)) this.parts.set(selector, new Element(selector)); return this.parts.get(selector); }
     setAttribute() {}
     remove() {}
   }
   const elements = new Map();
   const get = id => { if (!elements.has(id)) elements.set(id, new Element(id)); return elements.get(id); };
   const old = { document: globalThis.document, window: globalThis.window, location: globalThis.location, history: globalThis.history };
+  const oldNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true, writable: true });
   globalThis.document = { getElementById: get, createElement: id => new Element(id) };
   globalThis.window = { showBrowser() {} };
   globalThis.location = { href: `https://example.test/${hash}`, hash };
@@ -44,15 +80,24 @@ function setup(hash = '', sync = {}) {
     removeStream: async () => {}
   };
   const received = [], releases = [];
+  const audio = { currentTime: 0, destination: {}, resume: async () => {},
+    createGain: () => ({ gain: { setValueAtTime() {} }, connect() {}, disconnect() {} }) };
   const guitar = {
     setEnabled: value => releases.push(['guitar', value]),
-    getAudio: () => ({ resume: async () => {} }),
+    getAudio: () => audio,
     strummer: { stop: () => releases.push(['stop']), gamepad: { reset() {}, update: pad => received.push(pad) }, setAudioContext() {} }
   };
   const midi = { disconnectMidi() {}, clearActiveNotes: () => releases.push(['midi']), routeMidi: (...args) => received.push(args) };
   const registrations = { isRecalling: () => false, getLastRecalled: () => ({ version: 1 }), applyRegistration: async reg => received.push(reg) };
-  const band = initBandSession({ guitar, midi, registrations, logger() {}, joinRoomFn: () => fakeRoom, rolePlugin: () => ({}), ...sync });
-  return { get, handlers, sent, band, received, releases, restore: () => Object.assign(globalThis, old) };
+  const band = initBandSession({ guitar, midi, registrations, logger() {}, ensureMixer: () => ({ master: {} }), joinRoomFn: () => fakeRoom, rolePlugin: () => ({}), ...sync });
+  return { get, handlers, sent, band, received, releases, restore: async () => {
+    try { if (band.active()) await get('band-leave').dispatch('click'); }
+    finally {
+      Object.assign(globalThis, old);
+      if (oldNavigator) Object.defineProperty(globalThis, 'navigator', oldNavigator);
+      else delete globalThis.navigator;
+    }
+  } };
 }
 
 test('leader arbitrates exclusive roles, routes only assigned performers, and releases on disconnect', async () => {
@@ -86,7 +131,7 @@ test('leader arbitrates exclusive roles, routes only assigned performers, and re
     await h.get('band-leave').dispatch('click');
     assert.equal(h.get('btn-reg-recall').disabled, false);
     assert.equal(h.band.active(), false);
-  } finally { h.restore(); }
+  } finally { await h.restore(); }
 });
 
 test('acknowledges audio only after storage and rejects unrequested paths', async () => {
@@ -114,7 +159,7 @@ test('acknowledges audio only after storage and rejects unrequested paths', asyn
     await writing;
     assert.deepEqual(stored[0][2], metadata.audio);
     assert.equal(member.sent.at(-1).data.type, 'asset-stored');
-  } finally { release(); member.restore(); }
+  } finally { release(); await member.restore(); }
 });
 
 test('leader publishes voice and transport state to late joiners and on changes', async () => {
@@ -126,7 +171,7 @@ test('leader publishes voice and transport state to late joiners and on changes'
     h.band.publishState('transport');
     assert.equal(h.sent.at(-1).data.value.playing, true);
     await h.get('band-leave').dispatch('click');
-  } finally { h.restore(); }
+  } finally { await h.restore(); }
 });
 
 test('mixer and rig changes are accepted only from the leader', async () => {
@@ -142,7 +187,7 @@ test('mixer and rig changes are accepted only from the leader', async () => {
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(applied, [['mixer', 'mix'], ['rig', 'effects']]);
     await h.get('band-leave').dispatch('click');
-  } finally { h.restore(); }
+  } finally { await h.restore(); }
 });
 
 test('guest applies only leader state without blocking transport on voice loading', async () => {
@@ -168,7 +213,7 @@ test('guest applies only leader state without blocking transport on voice loadin
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(applied, [['transport', 'start'], ['voices', 'piano']]);
     await h.get('band-leave').dispatch('click');
-  } finally { h.restore(); }
+  } finally { await h.restore(); }
 });
 
 test('guest requests a missing style from transport state and retries after receiving it', async () => {
@@ -201,7 +246,7 @@ test('guest requests a missing style from transport state and retries after rece
     await h.handlers['band-control']({ type: 'state', kind: 'transport', value: { style } }, from);
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(applied, 1);
-  } finally { h.restore(); }
+  } finally { await h.restore(); }
 });
 
 test('guest waits for leader settings, then pauses roles on leader disconnect', async () => {
@@ -219,7 +264,7 @@ test('guest waits for leader settings, then pauses roles on leader disconnect', 
     assert.equal(h.get('band-role').disabled, true);
     assert.equal(h.band.canPlayMidi(), false);
     await h.get('band-leave').dispatch('click');
-  } finally { h.restore(); }
+  } finally { await h.restore(); }
 });
 
 test('leader serves requested assets to members and members store leader files then reload', async () => {
@@ -234,7 +279,7 @@ test('leader serves requested assets to members and members store leader files t
     await leader.handlers['band-control']({ type: 'asset-stored', id: '1' }, { peerId: 'm' });
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(leader.sent.at(-1).data.unavailable, ['VOICES/../x', 'VOICES/b.sf2']);
-  } finally { leader.restore(); }
+  } finally { await leader.restore(); }
   let reloaded = 0;
   const member = setup('#band=room~leader', {
     storeBandAsset: async (path, data) => stored.push([path, data]), onAssetsReceived: async () => { reloaded++; },
@@ -254,7 +299,7 @@ test('leader serves requested assets to members and members store leader files t
     await member.handlers['band-control']({ type: 'assets-done', unavailable: [] }, from);
     assert.deepEqual(stored.map(([path]) => path), ['VOICES/a.sf2']);
     assert.equal(reloaded, 1);
-  } finally { member.restore(); }
+  } finally { await member.restore(); }
 });
 
 test('style and IR inventory requests missing files and serializes overlapping transfers', async () => {
@@ -271,7 +316,7 @@ test('style and IR inventory requests missing files and serializes overlapping t
     }, from);
     assert.deepEqual(member.sent.find(m => m.data.type === 'need').data.paths,
       ['USER_IR/cab.ogg', 'USER_STYLE/Pop/a.kst', 'USER_MODELING/RealBass/Bass/missing.ogg']);
-  } finally { member.restore(); }
+  } finally { await member.restore(); }
 
   const leader = setup('', {
     listBandAssets: async path => [{ path, read: async () => ({ data: new Uint8Array([1]).buffer, audio: { frames: 10, sampleRate: 44100 } }) }]
@@ -289,5 +334,5 @@ test('style and IR inventory requests missing files and serializes overlapping t
     await leader.handlers['band-control']({ type: 'asset-stored', id: '2' }, { peerId: 'm' });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(leader.sent.filter(m => m.data.type === 'assets-done').length, 2);
-  } finally { leader.restore(); }
+  } finally { await leader.restore(); }
 });
