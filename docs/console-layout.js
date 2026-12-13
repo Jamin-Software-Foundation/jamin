@@ -104,6 +104,7 @@
     importInput.accept = '.zip,application/zip';
     importInput.hidden = true;
     move('btn-guitar', 'global-actions');
+    move('btn-qwerty', 'global-actions');
     move('btn-neouke', 'global-actions');	
     move('btn-midi-init', 'global-actions');	
     //move('btn-scan-sf2', 'global-actions');

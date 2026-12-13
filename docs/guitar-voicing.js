@@ -11,6 +11,30 @@ export const guitarChords = {
   14: ['Maj', 9, 9],  6: ['Maj', 10, 10]
 };
 
+// Keyboard chord IDs occupy a separate range from the five-bit fret masks.
+export const keyboardChordKeys = [
+  ['KeyQ', 'Maj', 5], ['KeyW', 'Maj', 0], ['KeyE', 'Maj', 7], ['KeyR', 'Maj', 2],
+  ['KeyT', 'Maj', 9], ['KeyY', 'Maj', 4], ['KeyU', 'Maj', 11], ['KeyI', 'Maj', 6],
+  ['KeyO', 'Maj', 1], ['KeyP', 'Maj', 8], ['BracketLeft', 'Maj', 3], ['BracketRight', 'Maj', 10],
+  ['KeyA', 'Min', 2], ['KeyS', 'Min', 9], ['KeyD', 'Min', 4], ['KeyF', 'Min', 11],
+  ['KeyG', 'Min', 6], ['KeyH', 'Min', 1], ['KeyJ', 'Min', 8], ['KeyK', 'Min', 1],
+  ['KeyL', 'Min', 10], ['Semicolon', 'Min', 5], ['Quote', 'Min', 0], ['Backslash', 'Min', 7]
+];
+
+export const keyboardModifiers = ['none', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN'];
+keyboardChordKeys.forEach(([, quality, root], keyIndex) => {
+  keyboardModifiers.forEach((modifier, modifierIndex) => {
+    let type = quality, bass = root;
+    if (modifier === 'KeyZ') bass = (root + 2) % 12;
+    if (modifier === 'KeyX') bass = (root + (quality === 'Min' ? 3 : 4)) % 12;
+    if (modifier === 'KeyC') type = 'Sus4';
+    if (modifier === 'KeyV') type = quality === 'Min' ? 'Min6' : '6th';
+    if (modifier === 'KeyB') bass = (root + 7) % 12;
+    if (modifier === 'KeyN') type = quality === 'Min' ? 'Min7' : '7th';
+    guitarChords[32 + keyIndex * keyboardModifiers.length + modifierIndex] = [type, root, bass];
+  });
+});
+
 export const ARPEGGIO_SEQUENCES = {
   // 8 Folk / Travis & Alternating Bass Rolls (Yellow)
   ARP_YELLOW: Array.of(
@@ -54,7 +78,11 @@ const OPEN_STRINGS = Array.of(40, 45, 50, 55, 59, 64); // E2, A2, D3, G3, B3, E4
 const CHORD_INTERVALS = {
   Maj:  Array.of(0, 4, 7),
   Min:  Array.of(0, 3, 7),
-  Sus4: Array.of(0, 5, 7)
+  Sus4: Array.of(0, 5, 7),
+  '6th': Array.of(0, 4, 7, 9),
+  Min6: Array.of(0, 3, 7, 9),
+  '7th': Array.of(0, 4, 7, 10),
+  Min7: Array.of(0, 3, 7, 10)
 };
 
 /**
@@ -99,6 +127,31 @@ export function resolveSixStringVoicing(chordDef, transpose = 0) {
         break;
       }
     }
+  }
+
+  if (intervals.length > 3) {
+    let best = null, bestScore = Infinity;
+    const notes = Array.of(null, null, null, null, null, null);
+    notes[bassString] = bassMidi;
+    const search = (s, previous, present, maxFret, totalFret, muted) => {
+      if (s === 6) {
+        if (!chordPcs.every(pc => present.has(pc))) return;
+        const score = maxFret * 100 + muted * 30 + totalFret;
+        if (score < bestScore) { bestScore = score; best = [...notes]; }
+        return;
+      }
+      notes[s] = null;
+      search(s + 1, previous, present, maxFret, totalFret, muted + 1);
+      for (let fret = 0; fret <= 11; fret++) {
+        const note = OPEN_STRINGS[s] + fret, pc = note % 12;
+        if (note <= previous || !chordPcs.includes(pc)) continue;
+        notes[s] = note;
+        search(s + 1, note, new Set([...present, pc]), Math.max(maxFret, fret), totalFret + fret, muted);
+      }
+      notes[s] = null;
+    };
+    search(bassString + 1, bassMidi, new Set([bassPc]), bassMidi - OPEN_STRINGS[bassString], 0, 0);
+    if (best) return { strings: best, bassString };
   }
 
   return { strings, bassString };

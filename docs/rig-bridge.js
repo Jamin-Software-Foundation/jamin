@@ -21,7 +21,7 @@ export function initRigBridge({
     rig.setActive(bandGuitar === null ? isGuitarEnabled() && !midiActive : bandGuitar);
   }
 
-  ['btn-guitar', 'btn-midi-init'].forEach(id => {
+  ['btn-guitar', 'btn-qwerty', 'btn-midi-init'].forEach(id => {
     document.getElementById(id)?.addEventListener('click', () => setTimeout(syncMode, 0));
   });
 

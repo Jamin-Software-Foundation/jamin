@@ -104,6 +104,35 @@ The controller stages chord voicings from fret combinations, commits them throug
 
 NeoUke can provide an alternate Bluetooth-capable input. The profile in `crkd-gamepad.js` can be adapted to compatible controller layouts.
 
+### QWERTY controller
+
+Select **Keyboard Off** to enable the computer keyboard instead of the guitar. It uses the same voices, modes, arranger-key transposition and guitar role in band sessions. Chord keys stage a chord; Up strums up and Down strums down. Releasing both strum keys releases the sound unless Auto-Hold is on. The most recently held chord and modifier take precedence.
+
+| Key | Q | W | E | R | T | Y | U | I | O | P | [ | ] |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Chord | F | C | G | D | A | E | B | F# | Db | Ab | Eb | Bb |
+| Key | A | S | D | F | G | H | J | K | L | ; | ' | # / \\ |
+| Chord | Dm | Am | Em | Bm | F#m | C#m | G#m | C#m | Bbm | Fm | Cm | Gm |
+
+Hold **Z** for a slash bass on the second, **X** for the chord's major or minor third, **C** for sus4, **V** for sixth, **B** for the fifth bass, or **N** for a dominant/minor seventh. These are relative to the selected arranger key. If a style lacks an extended chord loop, its major or minor loop is used while the guitar voice plays the extension.
+
+The number row invokes guitar whammy masks 1–10 (keys 1–0), 11–20 (Shift+1–0), and 21–30 (M+1–0). M+Shift+1 invokes mask 31, the full reset. Control+number is deliberately left to the browser and OS. Unassigned masks do nothing. The available commands are:
+
+| Keys | Action |
+| --- | --- |
+| Delete, Home, End, Page Up, Page Down | StrumSeq, Boom-Chick, yellow/blue/orange arpeggio |
+| 1, 2, 4, 8, Shift+6 | StrumSeq, Boom-Chick, yellow/blue/orange arpeggio |
+| 3, 5 | Toggle Auto-Hold, Auto-Strum |
+| Shift+2 | Toggle guitar noise mode |
+| 7, Shift+4, M+8 | Toggle drums, bass, chord tracks |
+| Shift+9 or M+4, M+5 | Toggle pad, guitar voice |
+| M+Shift+1 | Stop and reset Auto-Hold |
+| M+/ | Tap tempo |
+| M+, / M+. | Break / fill |
+| M+-, M+= | Transpose down, up |
+
+Right/Left cycle variations forward/backward within the active 1–4 or 5–8 bank (Left acts on release); hold Left+1–8 to select a variation directly. Insert switches banks. M+Left+1–0 recalls registrations 1–10; add Shift for 11–20. Enter starts/ends; Escape stops immediately and silences guitar notes. Keyboard input is ignored in editable fields and while Control, Alt or Meta is held. Losing window focus silences the keyboard; turn it off when typing elsewhere.
+
 ### Importing assets
 
 Use **Import** to select a ZIP containing:
