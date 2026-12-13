@@ -60,15 +60,55 @@ test('chords stage on either modifier order, strum releases only after all arrow
   key('keydown', 'KeyW');
   assert.deepEqual(guitarChords[events.at(-1).value], ['Maj', 0, 4]);
   key('keydown', 'ArrowUp');
-  key('keydown', 'ArrowRight');
+  key('keydown', 'ArrowDown');
   key('keyup', 'ArrowUp');
   assert.equal(events.at(-1).type, 'strum');
-  key('keyup', 'ArrowRight');
+  key('keyup', 'ArrowDown');
   assert.equal(events.at(-1).type, 'release');
   key('keyup', 'KeyX');
   assert.deepEqual(guitarChords[events.at(-1).value], ['Maj', 0, 0]);
   blur();
   assert.deepEqual(events.slice(-3).map(event => [event.type, event.value]), [['chord', 0], ['release', undefined], ['command', 0]]);
+});
+
+test('left and right navigate variations without strumming or releasing held notes', () => {
+  const { events, key } = setup();
+  key('keydown', 'ArrowUp');
+  assert.equal(key('keydown', 'ArrowRight'), true);
+  assert.equal(key('keydown', 'ArrowRight', { repeat: true }), true);
+  key('keyup', 'ArrowRight');
+  assert.equal(key('keydown', 'ArrowLeft'), true);
+  key('keyup', 'ArrowLeft');
+  assert.deepEqual(events.map(event => [event.type, event.value]), [
+    ['strum', 'up'], ['next', undefined], ['previous', undefined]
+  ]);
+  key('keyup', 'ArrowUp');
+  assert.equal(events.at(-1).type, 'release');
+});
+
+test('navigation keys select modes and switch banks with no repeated commands', t => {
+  mockAudioRuntime(t);
+  const { events, key } = setup();
+  const engine = new CRKDStrummerEngine();
+  const modes = [
+    ['Delete', 1, 'STRUMSEQ'], ['Home', 2, 'BOOM_CHICK'], ['End', 4, 'ARP_YELLOW'],
+    ['PageUp', 8, 'ARP_BLUE'], ['PageDown', 16, 'ARP_ORANGE']
+  ];
+  for (const [code, mask, mode] of modes) {
+    const count = events.length;
+    assert.equal(key('keydown', code), true);
+    assert.equal(key('keydown', code, { repeat: true }), true);
+    key('keyup', code);
+    assert.equal(events.length, count + 1);
+    assert.deepEqual(events.at(-1), { type: 'command', value: mask });
+    engine.executeWhammyCommand(mask);
+    assert.equal(engine.playMode, mode);
+  }
+  key('keydown', 'Insert');
+  key('keydown', 'Insert', { repeat: true });
+  key('keyup', 'Insert');
+  assert.equal(events.filter(event => event.type === 'toggleBank').length, 1);
+  engine.stop();
 });
 
 test('numeric commands, variations and shortcuts do not capture browser shortcuts or typing', () => {
@@ -82,17 +122,18 @@ test('numeric commands, variations and shortcuts do not capture browser shortcut
   key('keydown', 'Digit1', { shiftKey: true });
   key('keyup', 'KeyM');
   assert.deepEqual(events.map(event => event.value), [10, 11, 30, 31]);
-  key('keydown', 'Home');
-  key('keydown', 'Digit8');
-  key('keyup', 'Home');
-  assert.deepEqual(events.at(-1), { type: 'variation', value: 7 });
-  key('keydown', 'Home');
-  key('keyup', 'Home');
-  assert.deepEqual(events.at(-1), { type: 'variation', value: 0 });
+  for (let number = 1; number <= 8; number++) {
+    const before = events.length;
+    key('keydown', 'ArrowLeft');
+    key('keydown', `Digit${number}`);
+    key('keyup', `Digit${number}`);
+    key('keyup', 'ArrowLeft');
+    assert.deepEqual(events.slice(before), [{ type: 'variation', value: number - 1 }]);
+  }
   key('keydown', 'KeyM');
-  key('keydown', 'Home');
+  key('keydown', 'ArrowLeft');
   key('keydown', 'Digit0', { shiftKey: true });
-  key('keyup', 'Home');
+  key('keyup', 'ArrowLeft');
   key('keyup', 'KeyM');
   assert.deepEqual(events.at(-1), { type: 'registration', value: 20 });
 });

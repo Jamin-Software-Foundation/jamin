@@ -1,8 +1,9 @@
 import { keyboardChordKeys, keyboardModifiers } from './guitar-voicing.js';
 
 const chordCodes = keyboardChordKeys.map(([code]) => code);
-const arrows = { ArrowUp: 'up', ArrowLeft: 'up', ArrowDown: 'down', ArrowRight: 'down' };
+const arrows = { ArrowUp: 'up', ArrowDown: 'down' };
 const extraCommands = { Comma: 'break', Period: 'fill', Slash: 'tap', Minus: 'transposeDown', Equal: 'transposeUp' };
+const modeKeys = { Delete: 1, Home: 2, End: 4, PageUp: 8, PageDown: 16 };
 
 export function isKeyboardPerformanceEvent(event) {
   if (!event || typeof event !== 'object') return false;
@@ -25,7 +26,7 @@ export class QwertyController {
     this.blurTarget = blurTarget;
     this.enabled = false;
     this.held = new Set();
-    this.homeUsed = false;
+    this.leftUsed = false;
     this.down = event => this.keyDown(event);
     this.up = event => this.keyUp(event);
     this.blur = () => this.clear();
@@ -75,13 +76,16 @@ export class QwertyController {
     } else if (arrows[code]) {
       this.held.add(code);
       this.send('strum', arrows[code]);
-    } else if (code === 'Home' || code === 'KeyM') {
+    } else if (code === 'ArrowLeft' || code === 'KeyM') {
       this.held.add(code);
-      if (code === 'Home') this.homeUsed = false;
+      if (code === 'ArrowLeft') this.leftUsed = false;
+    } else if (Object.hasOwn(modeKeys, code)) {
+      this.held.add(code);
+      this.send('command', modeKeys[code]);
     } else if (digit) {
       const number = Number(digit[1]) || 10;
-      if (this.held.has('Home')) {
-        this.homeUsed = true;
+      if (this.held.has('ArrowLeft')) {
+        this.leftUsed = true;
         if (commandMode) this.send('registration', number + (event.shiftKey ? 10 : 0));
         else if (number <= 8 && !event.shiftKey) this.send('variation', number - 1);
       } else if (commandMode && event.shiftKey) {
@@ -93,8 +97,11 @@ export class QwertyController {
     } else if (commandMode && extraCommands[code]) {
       this.send(extraCommands[code]);
     } else {
-      const action = { PageUp: 'next', PageDown: 'previous', End: 'toggleBank', Enter: 'startEnd', Escape: 'stop' }[code];
-      if (action) this.send(action);
+      const action = { ArrowRight: 'next', Insert: 'toggleBank', Enter: 'startEnd', Escape: 'stop' }[code];
+      if (action) {
+        if (code === 'ArrowRight' || code === 'Insert') this.held.add(code);
+        this.send(action);
+      }
       else handled = false;
     }
     if (handled) event.preventDefault();
@@ -106,12 +113,12 @@ export class QwertyController {
     event.preventDefault();
     if (chordCodes.includes(code) || keyboardModifiers.includes(code)) this.updateChord();
     else if (arrows[code] && ![...this.held].some(key => arrows[key])) this.send('release');
-    else if (code === 'Home' && !this.homeUsed) this.send('variation', 0);
+    else if (code === 'ArrowLeft' && !this.leftUsed) this.send('previous');
   }
 
   clear() {
     this.held.clear();
-    this.homeUsed = false;
+    this.leftUsed = false;
     this.send('chord', 0);
     this.send('release');
     this.send('command', 0);

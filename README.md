@@ -106,7 +106,7 @@ NeoUke can provide an alternate Bluetooth-capable input. The profile in `crkd-ga
 
 ### QWERTY controller
 
-Select **Keyboard Off** to enable the computer keyboard instead of the guitar. It uses the same voices, modes, arranger-key transposition and guitar role in band sessions. Chord keys stage a chord; use the arrow keys to strum it. Up/Left strum up, Down/Right strum down. Releasing all arrows releases the sound unless Auto-Hold is on. The most recently held chord and modifier take precedence.
+Select **Keyboard Off** to enable the computer keyboard instead of the guitar. It uses the same voices, modes, arranger-key transposition and guitar role in band sessions. Chord keys stage a chord; Up strums up and Down strums down. Releasing both strum keys releases the sound unless Auto-Hold is on. The most recently held chord and modifier take precedence.
 
 | Key | Q | W | E | R | T | Y | U | I | O | P | [ | ] |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -120,6 +120,7 @@ The number row invokes guitar whammy masks 1–10 (keys 1–0), 11–20 (Shift+1
 
 | Keys | Action |
 | --- | --- |
+| Delete, Home, End, Page Up, Page Down | StrumSeq, Boom-Chick, yellow/blue/orange arpeggio |
 | 1, 2, 4, 8, Shift+6 | StrumSeq, Boom-Chick, yellow/blue/orange arpeggio |
 | 3, 5 | Toggle Auto-Hold, Auto-Strum |
 | Shift+2 | Toggle guitar noise mode |
@@ -130,7 +131,7 @@ The number row invokes guitar whammy masks 1–10 (keys 1–0), 11–20 (Shift+1
 | M+, / M+. | Break / fill |
 | M+-, M+= | Transpose down, up |
 
-Page Up/Down cycle variations within the active 1–4 or 5–8 bank; Home selects variation 1, Home+1–8 selects a variation directly, and End switches banks. M+Home+1–0 recalls registrations 1–10; add Shift for 11–20. Enter starts/ends; Escape stops immediately and silences guitar notes. Keyboard input is ignored in editable fields and while Control, Alt or Meta is held. Losing window focus silences the keyboard; turn it off when typing elsewhere.
+Right/Left cycle variations forward/backward within the active 1–4 or 5–8 bank (Left acts on release); hold Left+1–8 to select a variation directly. Insert switches banks. M+Left+1–0 recalls registrations 1–10; add Shift for 11–20. Enter starts/ends; Escape stops immediately and silences guitar notes. Keyboard input is ignored in editable fields and while Control, Alt or Meta is held. Losing window focus silences the keyboard; turn it off when typing elsewhere.
 
 ### Importing assets
 
