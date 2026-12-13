@@ -206,7 +206,7 @@ sequenceDiagram
 - Members open a private invitation link and join automatically.
 - Guitar and MIDI roles are held by at most one member each.
 - The leader snapshots the latest recalled registration, style, transport, voice, rig, synth, and mixer state.
-- Missing SoundFonts, selected style loops, and cabinet IRs are transferred into member IndexedDB storage.
+- Missing SoundFonts (including the General MIDI bank for MIDI styles), selected style loops, and cabinet IRs are transferred into member IndexedDB storage. Large soundfont banks may take time and storage to transfer.
 - Strum patterns are not transferred and must be installed by each browser.
 - Controller events are rendered locally, so playback timing may differ with network and audio latency.
 - External instrument inputs send mono PCM through an unreliable, unordered WebRTC data channel.
@@ -230,7 +230,7 @@ Jamin creates a random public broadcast ID, decoupled from the private band room
 
 The standalone `listen/` page uses `moq-watch`, taps the live Web Audio output for an analyser, and renders an animated canvas stage. Band text chat and private WebRTC voice are not included in the broadcast.
 
-Relay URLs and tokens are stored separately in `localStorage`. The MoQ bundles can be rebuilt with `npm run vendor:moq` or `create-moq-bundles.ps1`.
+Relay URLs and tokens are stored separately in `localStorage`. Rebuild the bundles in `docs/vendor/moq/` with `npm run vendor:moq` or `create-moq-bundles.ps1`.
 
 ## PPTX presentations
 
@@ -255,10 +255,10 @@ Clear site data to remove both offline app data and imported assets.
 
 ## Development and tests
 
-There is no application build or install step. Node 20+ and npm are used for vendoring and tests:
+The app is served from `docs/`. Node 20+ and npm are used for vendoring and tests:
 
 ```sh
-npm install
+npm ci
 npm test
 ```
 

@@ -25,9 +25,10 @@ export function initBandSession({ getAudio, ensureMixer, broadcaster, guitar, mi
     onSendChat: text => Boolean(room && (send(chatAction, text), true))
   });
 
-  const bandAudioIO = createBandAudioIO({ getAudio, ensureMixer, report });
+  const bandAudioIO = createBandAudioIO({ getAudio: resolveAudio, ensureMixer, report });
   const assetSync = createBandAssetSync({ report, send, getContext: getState, listBandAssets, getBandAssetPaths, findMissingAssets, storeBandAsset, onAssetsReceived, registrations });
-  const perf = createBandPerformance({ guitar, midi, getState, send, report, applyLeaderState, assetSync });
+  const perf = createBandPerformance({ guitar, midi, getState, send, report, applyLeaderState, assetSync,
+    onRemoteMidi: (...bytes) => broadcaster?.recordMidiNote?.(...bytes) });
   const onControl = createBandProtocol({ ui, assetSync, perf, registrations, send, report, assign, getState, setLeaderPeer: p => { leaderPeer = p; }, setReady: r => { ready = r; }, setAssignments: a => { assignments = a; }, render });
 
   function assign(peerId, role) {

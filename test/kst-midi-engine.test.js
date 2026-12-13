@@ -1,17 +1,19 @@
 // test/kst-midi-engine.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createKstMidiEngine } from '../kst-midi-engine.js';
+globalThis.self = globalThis;
+const { createKstMidiEngine } = await import('../docs/kst-midi-engine.js');
 
-function createMockAudioEnv() {
+function createMockAudioEnv({ initError = false } = {}) {
   let now = 0;
   const sentMessages = [];
+  const connections = [];
   const makeGain = () => ({
     gain: {
       value: 1,
       setTargetAtTime(v) { this.value = v; }
     },
-    connect() {}
+    connect(target) { connections.push([this, target]); }
   });
 
   globalThis.AudioBuffer = class AudioBuffer {};
@@ -22,12 +24,12 @@ function createMockAudioEnv() {
         postMessage: (msg) => {
           sentMessages.push(msg);
           if (msg.type === 'init') {
-            queueMicrotask(() => this.port.onmessage?.({ data: { type: 'ready' } }));
+            queueMicrotask(() => this.port.onmessage?.({ data: initError ? { type: 'error', message: 'invalid bank' } : { type: 'ready' } }));
           }
         }
       };
     }
-    connect() {}
+    connect(target, output) { connections.push([this, target, output]); }
   };
 
   const audioCtx = {
@@ -51,7 +53,7 @@ function createMockAudioEnv() {
     arrayBuffer: async () => new ArrayBuffer(16)
   });
 
-  return { audioCtx, mixer, rootDirJson, sentMessages, advanceTime: (sec) => { now += sec; } };
+  return { audioCtx, mixer, rootDirJson, sentMessages, connections, advanceTime: (sec) => { now += sec; } };
 }
 
 function buildChordTestKst(tpq = 480) {
@@ -130,5 +132,45 @@ test('createKstMidiEngine fires onSectionEnded once without wrapping into a seco
   await new Promise(r => setTimeout(r, 15));
 
   assert.equal(endCount, 1);
+  engine.stop();
+});
+
+test('MIDI style loading reports a missing soundfont and retries after it appears', async () => {
+  const env = createMockAudioEnv();
+  const engine = createKstMidiEngine({ getAudio: () => env.audioCtx, ensureMixer: () => env.mixer, logger() {} });
+  const loops = { drums: {}, bass: {}, chords: {} };
+  await assert.rejects(engine.loadKstMidi(buildChordTestKst(), loops, { list: {} }), /VOICES directory missing/);
+  const info = await engine.loadKstMidi(buildChordTestKst(), loops, env.rootDirJson);
+  assert.equal(info.hasMidi, true);
+  assert.equal(engine.start('ARRA', 120, 0), true);
+  engine.stop();
+});
+
+test('MIDI soundfont initialization errors are surfaced to the caller', async () => {
+  const env = createMockAudioEnv({ initError: true });
+  const engine = createKstMidiEngine({ getAudio: () => env.audioCtx, ensureMixer: () => env.mixer, logger() {} });
+  await assert.rejects(engine.loadKstMidi(buildChordTestKst(), { drums: {}, bass: {}, chords: {} }, env.rootDirJson),
+    /General MIDI initialization failed: invalid bank/);
+});
+
+test('MIDI style synthesizer connects each output to its mixer stem', async () => {
+  const env = createMockAudioEnv();
+  const engine = createKstMidiEngine({ getAudio: () => env.audioCtx, ensureMixer: () => env.mixer, logger() {} });
+  await engine.loadKstMidi(buildChordTestKst(), { drums: {}, bass: {}, chords: {} }, env.rootDirJson);
+  for (const [index, stem] of ['drums', 'bass', 'chords'].entries()) {
+    const gate = env.connections.find(([, target]) => target === env.mixer[stem])?.[0];
+    assert.ok(gate, `${stem} mixer gate`);
+    assert.ok(env.connections.some(([, target, output]) => target === gate && output === index));
+  }
+});
+
+test('notes ending exactly on a loop boundary are released', async () => {
+  const env = createMockAudioEnv();
+  const engine = createKstMidiEngine({ getAudio: () => env.audioCtx, ensureMixer: () => env.mixer, logger() {} });
+  await engine.loadKstMidi(buildChordTestKst(), { drums: {}, bass: {}, chords: {} }, env.rootDirJson);
+  engine.start('ARRA', 120, 0);
+  env.advanceTime(2.01);
+  await new Promise(resolve => setTimeout(resolve, 15));
+  assert.ok(env.sentMessages.some(message => message.type === 'noteOff' && message.note === 64));
   engine.stop();
 });

@@ -130,7 +130,7 @@ test('duration-limited notes still release normally', async () => {
 });
 
 for (const mode of ['STRUMSEQ', 'BOOM_CHICK', 'ARP_YELLOW', 'ARP_BLUE', 'ARP_ORANGE']) {
-  test(`${mode} releases only old auto-held strings one bar after a chord change`, t => {
+  test(`${mode} releases only old auto-held strings one beat after a chord change`, t => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const { engine, calls } = setup(mode, true);
     engine.clock.bpm = 120;
@@ -141,7 +141,7 @@ for (const mode of ['STRUMSEQ', 'BOOM_CHICK', 'ARP_YELLOW', 'ARP_BLUE', 'ARP_ORA
     engine.handleFretChange(8);
     engine.handleStrum('down');
     engine.voice.pluckString(4, 91, 100);
-    t.mock.timers.tick(1999);
+    t.mock.timers.tick(499);
     assert.equal(calls.filter(call => call[0] === 'off' && call[2] === 90).length, 0);
     t.mock.timers.tick(1);
     assert.equal(calls.filter(call => call[0] === 'off' && call[2] === 90).length, 1);
@@ -190,7 +190,7 @@ test('whammy stops previous and current notes and cancels pending chord cleanup'
   engine.stop();
 });
 
-test('successive chord changes retain independent one-bar deadlines', t => {
+test('successive chord changes retain independent one-beat deadlines', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { engine, calls } = setup('ARP_YELLOW', true);
   engine.clock.bpm = 120;
@@ -200,14 +200,14 @@ test('successive chord changes retain independent one-bar deadlines', t => {
   engine.voice.pluckString(5, 90, 100);
   engine.handleFretChange(8);
   engine.handleStrum('down');
-  t.mock.timers.tick(1000);
+  t.mock.timers.tick(250);
   engine.voice.pluckString(4, 91, 100);
   engine.handleFretChange(16);
   engine.handleStrum('down');
-  t.mock.timers.tick(1000);
+  t.mock.timers.tick(250);
   assert.equal(calls.filter(call => call[0] === 'off' && call[2] === 90).length, 1);
   assert.equal(calls.filter(call => call[0] === 'off' && call[2] === 91).length, 0);
-  t.mock.timers.tick(1000);
+  t.mock.timers.tick(250);
   assert.equal(calls.filter(call => call[0] === 'off' && call[2] === 91).length, 1);
   engine.stop();
 });

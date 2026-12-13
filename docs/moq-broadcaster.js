@@ -81,7 +81,7 @@ export class MoqBroadcaster {
       if (/guitar/i.test(membersText)) roles.push('guitar');
       if (/midi/i.test(membersText)) roles.push('midi');
 
-      const extCount = $('band-remote-streams')?.children?.length || 0;
+      const extCount = $('band-remote-streams')?.querySelectorAll('.band-remote-slot:not(.inactive)').length || 0;
 
       return {
         style: $('style-name')?.textContent?.trim() || 'NO STYLE',

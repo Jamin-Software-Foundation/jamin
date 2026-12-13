@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DualGuitarVoice } from '../dual-guitar-voice.js';
+import { DualGuitarVoice } from '../docs/dual-guitar-voice.js';
 
 test('band mode releases the guitar pad and never plays or mutes the MIDI voice', () => {
   const calls = [];

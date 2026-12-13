@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-const tempoControls = source.slice(source.indexOf('\n', source.indexOf("document.getElementById('btn-solo').addEventListener")) + 1, source.indexOf("keyInput.addEventListener('change'"));
-const applyState = source.slice(source.indexOf('  applyLeaderState: async'), source.indexOf('\n  }\n});', source.indexOf('  applyLeaderState: async')) + 4);
+const styleSource = await readFile(new URL('../docs/mixer-style-bridge.js', import.meta.url), 'utf8');
+const bandSource = await readFile(new URL('../docs/band-session-bridge.js', import.meta.url), 'utf8');
+const tempoControls = styleSource.slice(styleSource.indexOf("  const lblTempo ="), styleSource.indexOf("  keyInput.addEventListener('change'"));
+const applyStart = bandSource.indexOf('applyLeaderState: async');
+const applyState = bandSource.slice(applyStart, bandSource.indexOf('\n    }\n  });', applyStart) + '\n    }'.length);
 
 function harness() {
   class Element {
@@ -39,7 +41,7 @@ function harness() {
   const entry = { name: 'Song.kst' };
   const context = {
     document, tempoInput, keyInput, arranger, Event,
-    strummer: { clock: {} },
+    strummer: { clock: {} }, kstMidiEngine: { setBpm() {} },
     rigBridge: { syncTempo: bpm => calls.rig.push(bpm) },
     band: { publishState: () => { calls.publish++; } },
     noteNames: ['C', 'D'], syncKeyToVoices: () => { calls.key++; },
@@ -48,6 +50,10 @@ function harness() {
     selectedStyleInfo: null, styleLoaded: false, syncedPlayback: null,
     selectStyle: async (item, path) => { calls.select.push([item.name, path]); context.selectedStyleInfo = { name: item.name, path }; context.styleLoaded = true; }
   };
+  context.getBand = () => context.band;
+  context.getRigBridge = () => context.rigBridge;
+  context.getSelectedStyle = () => context.selectedStyleInfo;
+  context.isStyleLoaded = () => context.styleLoaded;
   const applyLeaderState = vm.runInNewContext(`${tempoControls}\n({${applyState}}).applyLeaderState`, context);
   return { tempoInput, keyInput, elements, choices, state, calls, context, applyLeaderState };
 }

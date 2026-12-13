@@ -1,7 +1,7 @@
 // test/kst-midi-parser.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detectAudioCoverage, parseKstMidiBuffer } from '../kst-midi-parser.js';
+import { detectAudioCoverage, parseKstMidiBuffer } from '../docs/kst-midi-parser.js';
 
 // Helper to build a valid SMF Type 0 MIDI buffer with Ketron section markers
 function buildSyntheticKst(sectionsSpec, tpq = 480) {

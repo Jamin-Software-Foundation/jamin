@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import 'fake-indexeddb/auto';
 globalThis.self = globalThis;
-const { DRUM_PARTS, getStyleAudioFolders, setStyleAudioFolders, parseAndLoadKst } = await import('../kshp-loader.js');
-const { eligibleDrumFolders, buildDrumAssets, buildPreviewStyle, createStylePreview, createStyleEditor } = await import('../style-editor.js');
-const { saveImportedAsset, saveImportedAssetsBatch, mergeImportedAssets, readAssetForTransfer, listAllImportedAssets } = await import('../imported-assets.js');
-const { styleBandAssetPaths } = await import('../band-assets.js');
+const { DRUM_PARTS, getStyleAudioFolders, setStyleAudioFolders, parseAndLoadKst } = await import('../docs/kshp-loader.js');
+const { createStylePreview, createStyleEditor } = await import('../docs/style-editor.js');
+const { eligibleDrumFolders, buildDrumAssets, buildPreviewStyle } = await import('../docs/style-editor-builder.js');
+const { saveImportedAsset, saveImportedAssetsBatch, mergeImportedAssets, readAssetForTransfer, listAllImportedAssets } = await import('../docs/imported-assets.js');
+const { styleBandAssetPaths } = await import('../docs/band-assets.js');
 
-const kst = readFileSync(new URL('../assets/USER_STYLE/Pop/AFRO BEATS DREAM.KST', import.meta.url));
+const kst = readFileSync(new URL('../docs/assets/USER_STYLE/Pop/AFRO BEATS DREAM.KST', import.meta.url));
 const buffer = kst.buffer.slice(kst.byteOffset, kst.byteOffset + kst.byteLength);
 
 test('setStyleAudioFolders rewrites variation folders and fills missing ones from ARRA', () => {
@@ -17,7 +18,7 @@ test('setStyleAudioFolders rewrites variation folders and fills missing ones fro
   assert.deepEqual(folders.bass, ['B-ARRA_104', 'B-ARRB_104', 'B-ARRA_104', 'B-ARRA_104']);
   assert.deepEqual(folders.chord, Array(4).fill('C-ARRA_104'));
   assert.equal(folders.drum, getStyleAudioFolders(buffer).drum);
-  assert.throws(() => setStyleAudioFolders(buffer, { bass: [], chord: ['C'] }), /ARRA/);
+  assert.deepEqual(getStyleAudioFolders(setStyleAudioFolders(buffer, { bass: [], chord: ['C'] }).buffer).bass, Array(4).fill(null));
 });
 
 test('drum folder names fit before the assumed field boundary despite leftover bytes', () => {
@@ -42,7 +43,7 @@ test('drum parts are arranged in six rows of three', async () => {
     'ARRA', 'FILA', 'BRKA', 'ARRB', 'FILB', 'BRKB',
     'ARRC', 'FILC', 'BRKC', 'ARRD', 'FILD', 'BRKD'];
   assert.deepEqual(DRUM_PARTS, expected);
-  const container = { innerHTML: '', querySelector: () => ({ addEventListener() {} }) };
+  const container = { innerHTML: '', querySelector: () => ({ addEventListener() {} }), querySelectorAll: () => [] };
   const button = { addEventListener() {} };
   const oldDocument = globalThis.document;
   globalThis.document = { getElementById: id => id === 'btn-style-edit' ? button : container };
@@ -52,7 +53,7 @@ test('drum parts are arranged in six rows of three', async () => {
     const editor = createStyleEditor({ getRootDir: () => ({ list: {} }), getSelectedStyle: () => ({ handle, name: handle.name }) });
     await editor.refresh();
     assert.match(container.innerHTML, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
-    assert.deepEqual([...container.innerHTML.matchAll(/id="se-drum-([^"]+)"/g)].map(m => m[1]), expected);
+    assert.deepEqual([...container.innerHTML.matchAll(/<select id="se-drum-([^"]+)"/g)].map(m => m[1]), expected);
   } finally {
     globalThis.document = oldDocument;
   }
@@ -130,9 +131,9 @@ test('preview loads unsaved selections without changing stored assets', async ()
   ]) await saveImportedAsset(path, data);
   const root = await mergeImportedAssets({ type: 'directory', children: [] });
   const session = { buffer, tempo: 104, folders: getStyleAudioFolders(buffer), handle: {} };
-  const selections = { drums: { INT1: 'Preview_104' }, bass: Array(4).fill('PreviewBass_104'), chord: Array(4).fill('PreviewChord_104') };
+  const selections = { baseDrum: 'AFRO-BEATS_104', drums: { INT1: 'Preview_104' }, bass: Array(4).fill('PreviewBass_104'), chord: Array(4).fill('PreviewChord_104'), mutedChannels: [] };
   const before = await listAllImportedAssets();
-  const preview = buildPreviewStyle(root, session, selections);
+  const preview = await buildPreviewStyle(root, session, selections);
   assert.equal(getStyleAudioFolders(preview.buffer).bass[0], 'PreviewBass_104');
   assert.equal(root.list.USER_MODELING.list.LiveDrum.list['AFRO-BEATS_104'].children[0].name, 'INT1.wav');
   const audio = { decodeAudioData: async data => new TextDecoder().decode(data) };
@@ -144,9 +145,11 @@ test('preview loads unsaved selections without changing stored assets', async ()
 });
 
 test('preview restores the saved style and cancels pending loads', async () => {
+  await saveImportedAsset('USER_MODELING/RealBass/PreviewBass_104/BMAJ_C.wav', 'bass');
+  await saveImportedAsset('USER_MODELING/RealChord/PreviewChord_104/MAJ_C.wav', 'chord');
   const root = await mergeImportedAssets({ type: 'directory', children: [] });
   const session = { buffer, tempo: 104, folders: getStyleAudioFolders(buffer), handle: {} };
-  const selections = { drums: {}, bass: Array(4).fill('PreviewBass_104'), chord: Array(4).fill('PreviewChord_104') };
+  const selections = { baseDrum: '', drums: {}, bass: Array(4).fill('PreviewBass_104'), chord: Array(4).fill('PreviewChord_104'), mutedChannels: [] };
   const saved = { tempo: 104, loopAudioBuffers: { saved: true } };
   const preview = { tempo: 104, loopAudioBuffers: { preview: true } };
   let playing = false, activeData = saved.loopAudioBuffers, band = false, resolveLoad;
@@ -163,7 +166,7 @@ test('preview restores the saved style and cancels pending loads', async () => {
     load: () => new Promise(resolve => { resolveLoad = resolve; }), player, logger: () => {}
   });
   const pending = controller.start(session, selections);
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   controller.stop();
   resolveLoad(preview);
   await pending;
@@ -171,7 +174,7 @@ test('preview restores the saved style and cancels pending loads', async () => {
   assert.equal(playing, false);
   assert.equal(controller.isActive(), false);
   const next = controller.start(session, selections);
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   resolveLoad(preview);
   await next;
   assert.equal(activeData, preview.loopAudioBuffers);

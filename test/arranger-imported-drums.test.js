@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs';
 import 'fake-indexeddb/auto';
 
 globalThis.self = globalThis;
-const { importAssets, mergeImportedAssets, readAsset } = await import('../imported-assets.js');
-const { parseAndLoadKst, setStyleAudioFolders } = await import('../kshp-loader.js');
-const { createArrangerPlayer } = await import('../arranger-player.js');
+const { importAssets, mergeImportedAssets, readAsset } = await import('../docs/imported-assets.js');
+const { parseAndLoadKst, setStyleAudioFolders } = await import('../docs/kshp-loader.js');
+const { createArrangerPlayer } = await import('../docs/arranger-player.js');
 
 test('imported alternate drums switch and play fills and breaks at bar boundaries', async () => {
-  const kst = readFileSync(new URL('../assets/USER_STYLE/Pop/AFRO BEATS DREAM.KST', import.meta.url));
+  const kst = readFileSync(new URL('../docs/assets/USER_STYLE/Pop/AFRO BEATS DREAM.KST', import.meta.url));
   const source = kst.buffer.slice(kst.byteOffset, kst.byteOffset + kst.byteLength);
   const style = setStyleAudioFolders(source, { drum: 'Alt_120', bass: ['B'], chord: ['C'] });
   const names = ['INT3', 'ARRA', 'ARRB', 'ARRC', 'ARRD',

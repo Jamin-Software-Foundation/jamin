@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getBandMixerState, applyBandMixerState } from '../band-mixer.js';
+import { getBandMixerState, applyBandMixerState } from '../docs/band-mixer.js';
 
 test('leader mixer snapshot applies volume and mute to every channel without sharing references', () => {
   const source = { drums: { volume: 0.25, muted: true }, voice2: { volume: 0.9, muted: false } };

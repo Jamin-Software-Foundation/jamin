@@ -176,7 +176,7 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
     const nextTick = prevTick + dt * (effectiveBpm / 60) * tpq;
 
     if (nextTick >= sec.lengthTicks) {
-      processRange(sec, prevTick, sec.lengthTicks);
+      processRange(sec, prevTick, sec.lengthTicks, true);
       if (onSectionEnded) {
         const cb = onSectionEnded;
         onSectionEnded = null;
@@ -192,10 +192,10 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
     }
   }
 
-  function processRange(sec, startTick, endTick) {
+  function processRange(sec, startTick, endTick, includeEnd = false) {
     const adaptFromMajor = sec.name.endsWith('_MAJ') && currentChordType !== 'MAJ';
     for (const ev of sec.playEvents) {
-      if (ev.relTick < startTick || ev.relTick >= endTick) continue;
+      if (ev.relTick < startTick || ev.relTick > endTick || (!includeEnd && ev.relTick === endTick)) continue;
       const status = ev.messageStatusByte & 0xf0;
       const ch = ev.messageStatusByte & 0x0f;
       if (mutedChannels.has(ch)) continue;

@@ -2,7 +2,7 @@
 import { isKeyboardPerformanceEvent } from './qwerty-controller.js';
 const STATE_KINDS = ['voices', 'transport', 'mixer', 'rig'];
 
-export function createBandPerformance({ guitar, midi, getState, send, report, applyLeaderState, assetSync }) {
+export function createBandPerformance({ guitar, midi, getState, send, report, applyLeaderState, assetSync, onRemoteMidi = () => {} }) {
   let latestGuitar = [], latestKeyboardChord = 0, latestKeyboardStrum = null, stateQueues = {}, stateRevisions = {};
   const heldMidi = new Map();
 
@@ -32,8 +32,10 @@ export function createBandPerformance({ guitar, midi, getState, send, report, ap
       if (!STATE_KINDS.includes(data.kind)) return;
       const receivedAt = Date.now(), rev = ++stateRevisions[data.kind];
       stateQueues[data.kind] = stateQueues[data.kind].then(async () => {
-        const s = getState();
-        const isCur = () => s.room === joined && s.leaderPeer === peerId && s.session === token && stateRevisions[data.kind] === rev;
+        const isCur = () => {
+          const s = getState();
+          return s.room === joined && s.leaderPeer === peerId && s.session === token && stateRevisions[data.kind] === rev;
+        };
         if (isCur()) await applyLeaderState(data.kind, data.value, receivedAt, isCur);
       }).catch(err => { assetSync.requestAssets(err.missing); report(`Band ${data.kind} sync failed: ${err.message}`); });
     },
@@ -46,6 +48,7 @@ export function createBandPerformance({ guitar, midi, getState, send, report, ap
         guitar.applyKeyboardEvent(data.keyboard);
       } else if (data.role === 'midi' && Array.isArray(data.bytes) && data.bytes.length === 3 && data.bytes.every((v, i) => Number.isInteger(v) && v >= 0 && v <= (i ? 127 : 255)) && typeof data.device === 'string') {
         midi.routeMidi(...data.bytes, data.device.slice(0, 100));
+        onRemoteMidi(...data.bytes);
       }
     },
     sendGuitar(perfAction, buttons) { latestGuitar = buttons; latestKeyboardChord = 0; latestKeyboardStrum = null; send(perfAction, { role: 'guitar', buttons }); },

@@ -124,16 +124,16 @@ test('numeric commands, variations and shortcuts do not capture browser shortcut
   assert.deepEqual(events.map(event => event.value), [10, 11, 30, 31]);
   for (let number = 1; number <= 8; number++) {
     const before = events.length;
-    key('keydown', 'ArrowLeft');
+    key('keydown', 'AltRight');
     key('keydown', `Digit${number}`);
     key('keyup', `Digit${number}`);
-    key('keyup', 'ArrowLeft');
+    key('keyup', 'AltRight');
     assert.deepEqual(events.slice(before), [{ type: 'variation', value: number - 1 }]);
   }
   key('keydown', 'KeyM');
-  key('keydown', 'ArrowLeft');
+  key('keydown', 'AltRight');
   key('keydown', 'Digit0', { shiftKey: true });
-  key('keyup', 'ArrowLeft');
+  key('keyup', 'AltRight');
   key('keyup', 'KeyM');
   assert.deepEqual(events.at(-1), { type: 'registration', value: 20 });
 });
@@ -167,6 +167,7 @@ test('band guitar keyboard events are validated, routed and snapshotted', () => 
     guitar: { applyKeyboardEvent: event => received.push(event) },
     getState: () => ({ leader: false }), send: (...args) => sent.push(args)
   });
+
   const chord = { type: 'chord', value: 39 };
   const strum = { type: 'strum', value: 'up' };
   perf.sendKeyboard('play', chord);
@@ -177,6 +178,39 @@ test('band guitar keyboard events are validated, routed and snapshotted', () => 
   perf.handlePerformance({ role: 'guitar', keyboard: { type: 'command', value: 99 } }, 'player', true, { player: 'guitar' });
   assert.deepEqual(received, [chord]);
   assert.equal(isKeyboardPerformanceEvent({ type: 'chord', value: 31 }), false);
+});
+
+test('band state guards become stale when the leader or session changes during loading', async () => {
+  let state = { room: {}, leaderPeer: 'leader', session: 1 };
+  let release, current;
+  const perf = createBandPerformance({
+    getState: () => state,
+    applyLeaderState: async (_kind, _value, _receivedAt, isCurrent) => {
+      await new Promise(resolve => { release = resolve; });
+      current = isCurrent();
+    },
+    assetSync: { requestAssets() {} }, report() {}
+  });
+  perf.resetQueues();
+  perf.handleState(state.room, 1, 'leader', { kind: 'transport', value: {} });
+  await new Promise(resolve => setImmediate(resolve));
+  state = { ...state, session: 2 };
+  release();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(current, false);
+});
+
+test('only assigned remote MIDI events reach the player and live metadata', () => {
+  const played = [], published = [];
+  const perf = createBandPerformance({
+    midi: { routeMidi: (...args) => played.push(args) },
+    onRemoteMidi: (...args) => published.push(args)
+  });
+  const event = { role: 'midi', bytes: [144, 60, 100], device: 'keys' };
+  perf.handlePerformance(event, 'intruder', true, { member: 'midi' });
+  perf.handlePerformance(event, 'member', true, { member: 'midi' });
+  assert.deepEqual(played, [[144, 60, 100, 'keys']]);
+  assert.deepEqual(published, [[144, 60, 100]]);
 });
 
 test('keyboard button connects the controller to arranger and voice routing', t => {

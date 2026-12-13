@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
 
 globalThis.self = globalThis;
-const { importAssets, mergeImportedAssets, readAsset, readAudioAsset, readAssetForTransfer, saveImportedAsset } = await import('../imported-assets.js');
+const { importAssets, mergeImportedAssets, readAsset, readAudioAsset, readAssetForTransfer, saveImportedAsset } = await import('../docs/imported-assets.js');
 
 const zip = entries => new File([fflate.zipSync(entries)], 'assets.zip');
 const tree = () => ({ name: 'assets', type: 'directory', children: [] });

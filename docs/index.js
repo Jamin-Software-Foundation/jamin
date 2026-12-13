@@ -32,7 +32,7 @@ function logger(msg) {
 }
 
 const voices = createVoices(getAudio, ensureMixer, logger, (s) => rigBridge?.attachVoice1Synth(s), () => band?.publishState('voices'));
-const kstMidiEngine = createKstMidiEngine({ getAudio, ensureMixer, voices, logger });
+const kstMidiEngine = createKstMidiEngine({ getAudio, ensureMixer, logger });
 const tempoInput = document.getElementById('ctrl-tempo'), keyInput = document.getElementById('ctrl-key');
 
 const { pptPresenter, syncStylePptx } = createPptAssetBridge({

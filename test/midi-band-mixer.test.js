@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initMidiAndKeyboard } from '../midi-keyboard.js';
+import { initMidiAndKeyboard } from '../docs/midi-keyboard.js';
 
 test('MIDI mixer faders notify the band after updating the channel', () => {
   const previous = globalThis.document;
