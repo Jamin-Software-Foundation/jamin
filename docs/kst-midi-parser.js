@@ -113,6 +113,10 @@ export function parseKstMidiBuffer(kstBuffer, logger = console.log) {
         if (getEvTick(ev) !== endTick || claimedBoundaryOffs.has(ev)) continue;
         const status = getEvStatus(ev), data = getEvData(ev);
         const key = `${status & 15}:${data?.[0]}`;
+        if ((status & 0xf0) === 0x90 && data?.[1] > 0) {
+          held.delete(key);
+          continue;
+        }
         if (((status & 0xf0) === 0x80 || ((status & 0xf0) === 0x90 && data?.[1] === 0)) && held.delete(key)) {
           playEvents.push({ messageStatusByte: status, messageData: data, relTick: endTick - startTick });
           claimedBoundaryOffs.add(ev);

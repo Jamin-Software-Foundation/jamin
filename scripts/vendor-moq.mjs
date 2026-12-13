@@ -11,7 +11,7 @@ await Promise.all([
   }),
   build({
     stdin: {
-      contents: 'import "@moq/watch/element";',
+      contents: 'import "@moq/watch/element"; export * as Moq from "@moq/net";',
       resolveDir: process.cwd()
     },
     bundle: true, format: 'esm', minify: true,

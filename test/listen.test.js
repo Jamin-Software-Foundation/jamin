@@ -1,10 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { build } from 'esbuild';
 import vm from 'node:vm';
 
 const source = (await readFile(new URL('../docs/listen/listen.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\n/gm, '');
+
+test('rebuilt watch bundle exports Moq for the listener', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'jamin-moq-test-'));
+  try {
+    await symlink(fileURLToPath(new URL('../node_modules', import.meta.url)), join(dir, 'node_modules'), 'dir');
+    await promisify(execFile)(process.execPath, [fileURLToPath(new URL('../scripts/vendor-moq.mjs', import.meta.url))], { cwd: dir });
+    const result = await build({
+      stdin: { contents: 'import { Moq } from "./docs/vendor/moq/moq-watch-element.bundle.js"; console.log(Moq.Path);', resolveDir: dir },
+      bundle: true, write: false, format: 'esm', logLevel: 'silent'
+    });
+    assert.ok(result.outputFiles[0].contents.length > 0);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
 
 function harness(initialContext) {
   const elements = new Map();

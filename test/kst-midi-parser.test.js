@@ -63,6 +63,35 @@ function buildSyntheticKst(sectionsSpec, tpq = 480) {
   return buf;
 }
 
+function buildBoundaryKst(offFirst, zeroVelocity) {
+  const bytes = [];
+  const pushVar = value => {
+    const encoded = [value & 0x7f];
+    while ((value >>= 7)) encoded.unshift((value & 0x7f) | 0x80);
+    bytes.push(...encoded);
+  };
+  const marker = (delta, text) => {
+    const label = new TextEncoder().encode(text);
+    pushVar(delta);
+    bytes.push(0xff, 0x06, label.length, ...label);
+  };
+  marker(0, 'ARRA_MAJ');
+  bytes.push(0, 0x94, 48, 100);
+  marker(1920, 'ARRB_MAJ');
+  const on = [0, 0x94, 48, 100];
+  const off = [0, zeroVelocity ? 0x94 : 0x84, 48, 0];
+  bytes.push(...(offFirst ? [...off, ...on] : [...on, ...off]));
+  pushVar(480);
+  bytes.push(0x84, 48, 0, 0, 0xff, 0x2f, 0);
+  const buffer = new ArrayBuffer(22 + bytes.length);
+  const view = new DataView(buffer);
+  view.setUint32(0, 0x4d546864); view.setUint32(4, 6);
+  view.setUint16(10, 1); view.setUint16(12, 480);
+  view.setUint32(14, 0x4d54726b); view.setUint32(18, bytes.length);
+  new Uint8Array(buffer).set(bytes, 22);
+  return buffer;
+}
+
 test('parseKstMidiBuffer extracts non-empty Ketron sections and skips empty _MIN/_SEV markers', () => {
   const buf = buildSyntheticKst([
     { marker: 'ARRA_MAJ', withNotes: true },
@@ -86,6 +115,19 @@ test('parseKstMidiBuffer extracts non-empty Ketron sections and skips empty _MIN
 test('parseKstMidiBuffer returns null for non-MIDI buffers', () => {
   const empty = new ArrayBuffer(32);
   assert.equal(parseKstMidiBuffer(empty, () => {}), null);
+});
+
+test('boundary note releases respect same-tick retrigger order', () => {
+  for (const offFirst of [true, false]) {
+    for (const zeroVelocity of [true, false]) {
+      const { sections } = parseKstMidiBuffer(buildBoundaryKst(offFirst, zeroVelocity), () => {});
+      const previous = sections.get('ARRA_MAJ').playEvents;
+      const next = sections.get('ARRB_MAJ').playEvents;
+      assert.equal(previous.filter(event => event.relTick === 1920).length, offFirst ? 1 : 0);
+      assert.deepEqual(next.filter(event => event.relTick === 0).map(event => [...event.messageData]),
+        offFirst ? [[48, 100]] : [[48, 100], [48, 0]]);
+    }
+  }
 });
 
 test('detectAudioCoverage maps AudioBuffer entries to Ketron variation prefixes', () => {
