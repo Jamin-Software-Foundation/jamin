@@ -19,6 +19,8 @@
     <link rel="stylesheet" href="./index.css">
     <link rel="stylesheet" href="./console.css">
     <link rel="stylesheet" href="./mobile-layout.css">
+    <link rel="stylesheet" href="./theme.css">
+    <script src="./theme.js"></script>
 </head>
 <body>
     <h1>🎹 Jamin</h1>
@@ -165,6 +167,7 @@
     <div id="log-window" class="log">Engine waiting to initialize...</div>
 
 	<script src="./console-layout.js"></script>
+	<script>document.getElementById('btn-theme').addEventListener('click', () => JaminTheme.cycle()); JaminTheme.refresh();</script>
 	<script src="./offline.js"></script>
 	<script type="module" src="./mobile-layout.js"></script>
 	<script type="module" src="./index.js"></script>

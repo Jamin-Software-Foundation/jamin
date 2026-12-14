@@ -1,0 +1,38 @@
+.theme-toggle { min-height: 0 !important; padding: 2px 8px !important; font-size: 14px !important; line-height: 1.2; text-transform: none !important; }
+html { color-scheme: light; }
+html[data-theme-resolved="dark"] { color-scheme: dark; }
+html[data-theme-resolved="dark"] body,
+html[data-theme-resolved="dark"] .mobile-navigation { background: #0f1618; color: #d5e2e0; }
+html[data-theme-resolved="dark"] .topline,
+html[data-theme-resolved="dark"] .status,
+html[data-theme-resolved="dark"] .group-label,
+html[data-theme-resolved="dark"] .browser-title,
+html[data-theme-resolved="dark"] .band-remote-slot small { color: #94b0ad; }
+html[data-theme-resolved="dark"] .panel-head { background: linear-gradient(#0c0c18, #25222f); }
+html[data-theme-resolved="dark"] .panel-head.teal { background: linear-gradient(#0d2f2e, #165348); }
+html[data-theme-resolved="dark"] .panel-body { background: #19272a; border-color: #2b4245; }
+html[data-theme-resolved="dark"] .console button { background: linear-gradient(#4a5454, #343e3f); border-color: #5b6b6a; }
+html[data-theme-resolved="dark"] .console button.active,
+html[data-theme-resolved="dark"] .console button.selected,
+html[data-theme-resolved="dark"] .console button[aria-pressed="true"] { background: linear-gradient(#ffd65a, #f8aa00); color: #252525; }
+html[data-theme-resolved="dark"] .console select,
+html[data-theme-resolved="dark"] .console input[type="file"],
+html[data-theme-resolved="dark"] .console input[type="text"],
+html[data-theme-resolved="dark"] .console input:not([type]) { background: #223234; color: #d5e2e0; border-color: #3d5658; }
+html[data-theme-resolved="dark"] .style-list button,
+html[data-theme-resolved="dark"] .patch-list button { background: linear-gradient(#2e3b3c, #232d2e); color: #d5e2e0; }
+html[data-theme-resolved="dark"] .style-list button.selected,
+html[data-theme-resolved="dark"] .patch-list button.selected { background: linear-gradient(#287a6f, #14665e); color: #fff; }
+html[data-theme-resolved="dark"] .browser-area button.back { background: linear-gradient(#4a5454, #343e3f); }
+html[data-theme-resolved="dark"] .mixer { background: #142022; }
+html[data-theme-resolved="dark"] .channel,
+html[data-theme-resolved="dark"] .band-remote-slot { background: #1e2f31; border-color: #35504f; }
+html[data-theme-resolved="dark"] .toolbar { background: #17282a; }
+html[data-theme-resolved="dark"] .toolbar button { background: linear-gradient(#3b4647, #283233); color: #d5e2e0; }
+html[data-theme-resolved="dark"] .toolbar .btn-var.active,
+html[data-theme-resolved="dark"] .toolbar #btn-play { background: linear-gradient(#ffd65a, #f8aa00) !important; color: #222 !important; }
+html[data-theme-resolved="dark"] .console details { background: #1a2a2c; }
+html[data-theme-resolved="dark"] .console .data-card .highlight { color: #d5e2e0; }
+html[data-theme-resolved="dark"] .voice-settings fieldset { border-color: #35504f; }
+html[data-theme-resolved="dark"] #band-messages { background: #142022; }
+html[data-theme-resolved="dark"] .console input[type='range'] { background-color: #556; }
