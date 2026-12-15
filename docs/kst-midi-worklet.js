@@ -35,6 +35,11 @@ class KetronStemWorkletProcessor extends AudioWorkletProcessor {
         for (const s of this.synths) s.stopAll(true);
         return;
       }
+      if (msg.type === 'releaseStems') {
+        if (msg.bass) this.synths[1].stopAll(false);
+        if (msg.chords) this.synths[2].stopAll(false);
+        return;
+      }
 
       const idx = DRUM_CHS.has(msg.ch) ? 0 : BASS_CHS.has(msg.ch) ? 1 : 2;
       const target = this.synths[idx];
