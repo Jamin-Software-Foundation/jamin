@@ -5,7 +5,7 @@ import { guitarChords } from '../docs/guitar-voicing.js';
 import { QwertyController } from '../docs/qwerty-controller.js';
 import { CRKDStrummerEngine } from '../docs/crkd-strummer-engine.js';
 import { keyboardKeyLabel } from '../docs/settings-ui.js';
-import { keyboardCodes } from '../docs/settings.js';
+import { keyboardCodes, bandRoomConfig } from '../docs/settings.js';
 
 test('keyboard labels describe the default action and key for every assignment', () => {
   for (const code of keyboardCodes) {
@@ -92,4 +92,15 @@ test('configured chord, keyboard key and whammy mask drive the existing controll
   strummer.playMode = 'BOOM_CHICK';
   strummer.gamepad.handlers.onWhammyCommand(30);
   assert.equal(strummer.playMode, 'STRUMSEQ');
+});
+
+test('band peer settings build Trystero room options and reject invalid saved values', () => {
+  const storage = { getItem: () => JSON.stringify({ band: { appId: 'club/v2', relayUrls: 'wss://a.example, wss://b.example', turnUrl: 'turn:t.example:3478', turnUsername: 'u', turnCredential: 'c' } }) };
+  const loaded = loadSettings(storage);
+  assert.deepEqual(bandRoomConfig(loaded), {
+    appId: 'club/v2', relayConfig: { urls: ['wss://a.example', 'wss://b.example'] },
+    turnConfig: [{ urls: 'turn:t.example:3478', username: 'u', credential: 'c' }]
+  });
+  const bad = loadSettings({ getItem: () => JSON.stringify({ band: { appId: ' ', relayUrls: 'http://x', relayRedundancy: 99, turnUrl: 'http://x' } }) });
+  assert.deepEqual(bandRoomConfig(bad), { appId: 'jamin-software-foundation/jamin-band-v1' });
 });

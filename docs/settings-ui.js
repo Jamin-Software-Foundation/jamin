@@ -1,4 +1,4 @@
-import { settings, saveSettings, resetSettings, applyChordSettings, keyboardCodes } from './settings.js';
+import { settings, saveSettings, resetSettings, applyChordSettings, keyboardCodes, defaultBandAppId, parseRelayUrls } from './settings.js';
 import { keyboardChordKeys } from './guitar-voicing.js';
 
 const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -209,6 +209,25 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
     });
     keyInputs[code] = field(panels.Keyboard, keyboardKeyLabel(code), input);
   }
+  heading(panels.Band, 'Peer connection (applies the next time you join a band)');
+  const text = (label, key, placeholder, type = 'text') => {
+    const input = document.createElement('input');
+    input.type = type; input.value = settings.band[key]; input.placeholder = placeholder; input.autocomplete = 'off';
+    input.addEventListener('change', () => {
+      const value = input.value.trim();
+      if (key === 'appId' && !value) { input.value = settings.band.appId; status.textContent = 'Band room namespace cannot be empty.'; return; }
+      if (key === 'relayUrls' && !parseRelayUrls(value)) { input.value = settings.band.relayUrls; status.textContent = 'Enter Nostr relay URLs starting with wss:// separated by commas or spaces.'; return; }
+      if (key === 'turnUrl' && value && !/^turns?:/i.test(value)) { input.value = settings.band.turnUrl; status.textContent = 'TURN server URL must start with turn: or turns:.'; return; }
+      settings.band[key] = value; input.value = value; save();
+    });
+    return field(panels.Band, label, input);
+  };
+  text('Room namespace (peers must match)', 'appId', defaultBandAppId);
+  text('Nostr relay URLs (blank = built-in list)', 'relayUrls', 'wss://relay.example.com, wss://…');
+  number(panels.Band, 'Relays used when no URLs are set', settings.band.relayRedundancy, 1, 30, n => { settings.band.relayRedundancy = n; });
+  text('TURN server URL (optional)', 'turnUrl', 'turn:turn.example.com:3478');
+  text('TURN username', 'turnUsername', 'Optional');
+  text('TURN credential', 'turnCredential', 'Optional', 'password');
   bandConfig.hidden = false; panels.Band.appendChild(bandConfig);
   show('General');
 

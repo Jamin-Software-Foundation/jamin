@@ -11,11 +11,14 @@ export const keyboardCodes = [...new Set([
   'ShiftLeft', 'ShiftRight'
 ])];
 
+export const defaultBandAppId = 'jamin-software-foundation/jamin-band-v1';
+
 const defaults = {
   tempo: 120, autoFill: true, guitarDevice: 'crkd', midiDevice: 'all', soundFont: '',
   guitarMode: 'STRUMSEQ', autoStrum: true, autoHold: false, guitarNoise: 'MUTED_SYNC',
   cc: defaultCC, startCC: 23, programs: Array.from({ length: 16 }, (_, i) => i),
   chords: Object.fromEntries(Object.entries(guitarChords).filter(([mask]) => Number(mask) < 32)),
+  band: { appId: defaultBandAppId, relayUrls: '', relayRedundancy: 5, turnUrl: '', turnUsername: '', turnCredential: '' },
   whammy: defaultWhammy, keys: Object.fromEntries(keyboardCodes.map(code => [code, code]))
 };
 
@@ -51,7 +54,29 @@ export function loadSettings(storage) {
   const masks = Object.keys(defaultWhammy);
   if (masks.every(mask => validNumber(saved.whammy?.[mask], 1, 31)) && new Set(masks.map(mask => saved.whammy[mask])).size === masks.length) result.whammy = saved.whammy;
   if (keyboardCodes.every(code => typeof saved.keys?.[code] === 'string' && /^[A-Za-z][A-Za-z0-9]+$/.test(saved.keys[code])) && new Set(keyboardCodes.map(code => saved.keys[code])).size === keyboardCodes.length) result.keys = saved.keys;
+  const band = saved.band;
+  if (band && typeof band === 'object') {
+    if (typeof band.appId === 'string' && band.appId.trim() && band.appId.length <= 200) result.band.appId = band.appId.trim();
+    if (typeof band.relayUrls === 'string' && parseRelayUrls(band.relayUrls)) result.band.relayUrls = band.relayUrls;
+    if (validNumber(band.relayRedundancy, 1, 30)) result.band.relayRedundancy = band.relayRedundancy;
+    for (const key of ['turnUrl', 'turnUsername', 'turnCredential']) if (typeof band[key] === 'string' && band[key].length <= 500) result.band[key] = band[key].trim();
+    if (result.band.turnUrl && !/^turns?:/i.test(result.band.turnUrl)) result.band.turnUrl = '';
+  }
   return result;
+}
+
+export function parseRelayUrls(text) {
+  const urls = String(text).split(/[\s,]+/).filter(Boolean);
+  return urls.every(url => /^wss?:\/\/[^\s]+$/i.test(url)) ? urls : null;
+}
+
+export function bandRoomConfig(source = settings) {
+  const band = source.band, config = { appId: band.appId };
+  const urls = parseRelayUrls(band.relayUrls) || [];
+  if (urls.length) config.relayConfig = { urls };
+  else if (band.relayRedundancy !== 5) config.relayConfig = { redundancy: band.relayRedundancy };
+  if (band.turnUrl) config.turnConfig = [{ urls: band.turnUrl, username: band.turnUsername, credential: band.turnCredential }];
+  return config;
 }
 
 export const settings = loadSettings();

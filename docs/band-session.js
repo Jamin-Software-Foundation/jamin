@@ -5,9 +5,9 @@ import { createBandAssetSync, isSafeAssetPath, missingAssetPaths } from './band-
 import { createBandUI } from './band-ui.js';
 import { createBandPerformance } from './band-performance.js';
 import { createBandProtocol } from './band-protocol.js';
+import { bandRoomConfig } from './settings.js';
 
 export { isSafeAssetPath, missingAssetPaths };
-const APP_ID = 'jamin-software-foundation/jamin-band-v1';
 
 export function initBandSession({ getAudio, ensureMixer, broadcaster, guitar, midi, registrations, logger, syncRig = () => {}, setBandMode = () => {}, onLeaderLeave = () => {}, getLeaderState = () => null, applyLeaderState = async () => {}, listBandAssets = async () => [], getBandAssetPaths = async () => [], findMissingAssets = async () => [], storeBandAsset = async () => {}, onAssetsReceived = async () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
   const resolveAudio = getAudio || guitar.getAudio;	
@@ -57,7 +57,7 @@ export function initBandSession({ getAudio, ensureMixer, broadcaster, guitar, mi
     const token = ++session; perf.resetQueues();
     ui.setJoinButton('Joining...', true); report('Joining band room...'); guitar.setEnabled(false); guitar.setKeyboardEnabled?.(false); midi.disconnectMidi();
     try {
-      const joined = joinRoomFn({ appId: APP_ID, identity: 'local', use: [rolePlugin(isLeader ? { selfAsAdmin: true } : {})] }, roomId);
+      const joined = joinRoomFn({ ...bandRoomConfig(), identity: 'local', use: [rolePlugin(isLeader ? { selfAsAdmin: true } : {})] }, roomId);
       if (isLeader) ensureMixer();
       room = joined; leader = isLeader; ready = isLeader; ui.setRoom(joined, roomId, isLeader); setBandMode(true); render();
 
