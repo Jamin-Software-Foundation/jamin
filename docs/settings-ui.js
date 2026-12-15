@@ -1,4 +1,4 @@
-import { settings, saveSettings, applyChordSettings, keyboardCodes } from './settings.js';
+import { settings, saveSettings, resetSettings, applyChordSettings, keyboardCodes } from './settings.js';
 import { keyboardChordKeys } from './guitar-voicing.js';
 
 const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -63,7 +63,14 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
   content.className = 'settings-content';
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
-  root.append(tabs, status, content);
+  const reset = document.createElement('button');
+  reset.type = 'button'; reset.textContent = 'Reset to defaults';
+  reset.addEventListener('click', () => {
+    if (!globalThis.confirm('Reset all settings to system defaults? Band connection details are kept.')) return;
+    if (resetSettings()) globalThis.location.reload();
+    else { status.textContent = 'Settings could not be reset on this device.'; logger(status.textContent); }
+  });
+  root.append(tabs, reset, status, content);
   const panels = {};
   const buttons = {};
   for (const name of ['General', 'MIDI', 'Guitar', 'Keyboard', 'Band']) {

@@ -60,6 +60,11 @@ export function saveSettings() {
   catch (error) { console.error('Could not save settings:', error); return false; }
 }
 
+export function resetSettings() {
+  try { globalThis.localStorage.removeItem(storageKey); return true; }
+  catch (error) { console.error('Could not reset settings:', error); return false; }
+}
+
 export function routeProgramChange(program, arranger) {
   if (!arranger.getState().isPlaying) return;
   const index = settings.programs.indexOf(program);
