@@ -76,8 +76,10 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 .browser-area [hidden] { display: none !important; }
 .settings-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
 .settings-tabs [aria-selected="true"] { outline: 2px solid #ffd65a; }
-.settings-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
-.settings-field input:not([type="checkbox"]), .settings-field select { width: min(60%, 260px); }
+.settings-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: center; gap: 8px; margin: 6px 0; }
+.settings-field > span, .settings-field > label { overflow-wrap: anywhere; }
+.settings-field input:not([type="checkbox"]), .settings-field select { width: min(100%, 260px); min-width: 0; box-sizing: border-box; }
+.settings-field input[type="checkbox"] { justify-self: start; }
 .settings-content fieldset { margin: 8px 0; }
 .browser-area .style-list button, .browser-area .patch-list button { margin: 0; }
 /*.browser-area button.group { background: linear-gradient(#e6efe9, #b3c9c4); font-weight: bold; }*/

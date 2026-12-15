@@ -48,17 +48,17 @@
                     <div class="band-controls"><button id="band-sound" disabled>Enable sound</button><button id="band-mic" disabled>Enable microphone</button><button id="band-live" disabled hidden>Go live</button><button id="band-live-copy" disabled hidden>Share listener link</button><button id="band-leave" disabled>Leave band</button></div>
                     <div id="band-live-row" hidden></div>
                     <div id="band-config" hidden>
-                        <div style="display:flex; gap:8px; align-items:center;">
-                            <label for="band-relay-url" style="min-width:104px;">Relay URL</label>
-                            <input id="band-relay-url" type="url" style="flex:1;" autocomplete="off" placeholder="https://mediaoverquic.com" />
+                        <div class="settings-field">
+                            <label for="band-relay-url">Relay URL</label>
+                            <input id="band-relay-url" type="url" autocomplete="off" placeholder="https://mediaoverquic.com" />
                         </div>
-                        <div style="display:flex; gap:8px; align-items:center;">
-                            <label for="band-pub-token" style="min-width:104px;">Publish token</label>
-                            <input id="band-pub-token" type="password" style="flex:1;" autocomplete="off" placeholder="Optional publish JWT token" />
+                        <div class="settings-field">
+                            <label for="band-pub-token">Publish token</label>
+                            <input id="band-pub-token" type="password" autocomplete="off" placeholder="Optional publish JWT token" />
                         </div>
-                        <div style="display:flex; gap:8px; align-items:center;">
-                            <label for="band-sub-token" style="min-width:104px;">Subscribe token</label>
-                            <input id="band-sub-token" type="password" style="flex:1;" autocomplete="off" placeholder="Optional listener JWT token" />
+                        <div class="settings-field">
+                            <label for="band-sub-token">Subscribe token</label>
+                            <input id="band-sub-token" type="password" autocomplete="off" placeholder="Optional listener JWT token" />
                         </div>
                     </div>
                     <div id="band-audio"></div>
