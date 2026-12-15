@@ -120,6 +120,8 @@ NeoUke can provide an alternate Bluetooth-capable input. The profile in `crkd-ga
 
 Open **Settings** for General, MIDI, Guitar, Keyboard, and Band configuration. Settings are saved in this browser on this device. The default tempo is used when a style has no embedded or audio-folder tempo; style tempos take precedence. Auto-fill can also be changed from the performance toolbar.
 
+**Reset to defaults** resets these settings, including Trystero peer options. The separately stored MoQ relay URL and tokens are kept.
+
 MIDI settings include the input device, generic mixer and start/stop CC numbers, and program changes. Program numbers shown in settings are 1–128: by default 1–8 select variations, 9–12 select fills A–D, and 13–16 select breaks A–D. Launchkey and iRig device-specific controls retain their existing mappings. The KST SoundFont defaults to General MIDI; changing it takes effect when the next MIDI or hybrid style is loaded.
 
 Guitar settings select CRKD or NeoUke, initial play mode, strum/hold and noise defaults, fret chords, and whammy fret masks. Keyboard settings reassign the physical keys used by the existing commands and modifier combinations; assigning a key already in use swaps the two assignments. Band settings hold the MoQ relay URL and optional tokens (kept separately in local storage) plus Trystero peer options: room namespace, Nostr relay URLs or relay count, and an optional TURN server. Peer options apply the next time a band is joined; peers must share the same room namespace.

@@ -5,7 +5,8 @@ import { guitarChords } from '../docs/guitar-voicing.js';
 import { QwertyController } from '../docs/qwerty-controller.js';
 import { CRKDStrummerEngine } from '../docs/crkd-strummer-engine.js';
 import { keyboardKeyLabel } from '../docs/settings-ui.js';
-import { keyboardCodes, bandRoomConfig } from '../docs/settings.js';
+import { keyboardCodes, bandRoomConfig, validKeyboardCode, bandTextError } from '../docs/settings.js';
+import { listSoundFonts } from '../docs/soundfont-paths.js';
 
 test('keyboard labels describe the default action and key for every assignment', () => {
   for (const code of keyboardCodes) {
@@ -40,6 +41,19 @@ test('settings restore valid values and reject malformed or ambiguous mappings',
   assert.deepEqual(invalid.chords[4], ['Maj', 0, 0]);
   assert.equal(invalid.programs[8], 8);
   assert.equal(invalid.keys.KeyQ, 'KeyQ');
+  saved.keys = { ...settings.keys, KeyQ: 'ControlLeft' };
+  assert.equal(loadSettings({ getItem: () => JSON.stringify(saved) }).keys.KeyQ, 'KeyQ');
+  assert.equal(validKeyboardCode('MetaRight'), false);
+  assert.equal(validKeyboardCode('IntlHash'), true);
+});
+
+test('chunked SoundFont directories retain their unique traversal paths', () => {
+  const bank = () => ({ name: 'Piano', type: 'directory', children: [{ name: 'part_00', type: 'file' }] });
+  const entries = listSoundFonts({ name: 'VOICES', type: 'directory', children: [
+    { name: 'VendorA', type: 'directory', children: [bank()] },
+    { name: 'VendorB', type: 'directory', children: [bank()] }
+  ] });
+  assert.deepEqual(entries.map(item => item.path), ['VOICES/VendorA/Piano', 'VOICES/VendorB/Piano']);
 });
 
 test('program changes address all variations, fills and breaks using configured numbers', () => {
@@ -100,6 +114,20 @@ test('band peer settings build Trystero room options and reject invalid saved va
   assert.deepEqual(bandRoomConfig(loaded), {
     appId: 'club/v2', relayConfig: { urls: ['wss://a.example', 'wss://b.example'] },
     turnConfig: [{ urls: 'turn:t.example:3478', username: 'u', credential: 'c' }]
+  });
+
+  test('Band text limits agree with restored settings at their boundaries', () => {
+    for (const [key, prefix, limit] of [
+      ['appId', '', 200], ['turnUrl', 'turn:', 500], ['turnUsername', '', 500], ['turnCredential', '', 500]
+    ]) {
+      const valid = prefix + 'a'.repeat(limit - prefix.length);
+      const invalid = valid + 'a';
+      const restore = value => loadSettings({ getItem: () => JSON.stringify({ band: { [key]: value } }) }).band[key];
+      assert.equal(bandTextError(key, valid), '');
+      assert.equal(restore(valid), valid);
+      assert.notEqual(bandTextError(key, invalid), '');
+      assert.notEqual(restore(invalid), invalid);
+    }
   });
   const bad = loadSettings({ getItem: () => JSON.stringify({ band: { appId: ' ', relayUrls: 'http://x', relayRedundancy: 99, turnUrl: 'http://x' } }) });
   assert.deepEqual(bandRoomConfig(bad), { appId: 'jamin-software-foundation/jamin-band-v1' });

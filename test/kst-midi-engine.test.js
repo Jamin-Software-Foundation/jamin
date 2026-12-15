@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.self = globalThis;
 const { createKstMidiEngine } = await import('../docs/kst-midi-engine.js');
+const { createKstMidiSynth } = await import('../docs/kst-midi-synth.js');
 const { settings } = await import('../docs/settings.js');
 
 function createMockAudioEnv({ initError = false } = {}) {
@@ -209,6 +210,47 @@ test('changing the style SoundFont reloads it and reports a missing selection', 
     settings.soundFont = 'missing.sf2';
     await assert.rejects(engine.loadKstMidi(buildChordTestKst(), loops, env.rootDirJson), /Style SoundFont not found/);
   } finally { settings.soundFont = previous; }
+});
+
+test('SoundFont loads serialize and recheck the selected bank after a pending load', async t => {
+  const env = createMockAudioEnv();
+  const originalNode = globalThis.AudioWorkletNode, previous = settings.soundFont;
+  t.after(() => { globalThis.AudioWorkletNode = originalNode; settings.soundFont = previous; });
+  const requests = [], replies = [];
+  globalThis.fetch = async path => {
+    requests.push(path);
+    return { ok: true, arrayBuffer: async () => new ArrayBuffer(16) };
+  };
+  globalThis.AudioWorkletNode = class {
+    constructor() {
+      this.port = { postMessage: () => replies.push(() => this.port.onmessage({ data: { type: 'ready' } })) };
+    }
+    connect() {}
+  };
+  const bank = name => ({ name: 'Piano', type: 'directory', children: [
+    { name: 'part_00', type: 'file', path: `VOICES/${name}/Piano/part_00` }
+  ] });
+  env.rootDirJson.list.VOICES = { name: 'VOICES', type: 'directory', children: [
+    { name: 'VendorA', type: 'directory', children: [bank('VendorA')] },
+    { name: 'VendorB', type: 'directory', children: [bank('VendorB')] }
+  ] };
+  const synth = createKstMidiSynth({ getAudio: () => env.audioCtx, ensureMixer: () => env.mixer, logger() {} });
+  const waitForReply = async () => {
+    for (let i = 0; i < 10 && !replies.length; i++) await new Promise(resolve => setImmediate(resolve));
+    assert.ok(replies.length);
+    replies.shift()();
+  };
+  settings.soundFont = 'VOICES/VendorA/Piano';
+  const first = synth.ensureReady(env.rootDirJson);
+  await waitForReply(); await first;
+  settings.soundFont = 'VOICES/VendorB/Piano';
+  const second = synth.ensureReady(env.rootDirJson);
+  while (requests.length < 2) await new Promise(resolve => setImmediate(resolve));
+  settings.soundFont = 'VOICES/VendorA/Piano';
+  const third = synth.ensureReady(env.rootDirJson);
+  await waitForReply(); await second;
+  await waitForReply(); await third;
+  assert.deepEqual(requests, ['VOICES/VendorA/Piano/part_00', 'VOICES/VendorB/Piano/part_00', 'VOICES/VendorA/Piano/part_00']);
 });
 
 test('notes ending exactly on a loop boundary are released', async () => {

@@ -5,6 +5,7 @@ import { guitarChords, keyboardChordKeys, keyboardModifiers, resolveSixStringVoi
 import { CRKDStrummerEngine } from '../docs/crkd-strummer-engine.js';
 import { createBandPerformance } from '../docs/band-performance.js';
 import { createCrkdBridge } from '../docs/crkd-bridge.js';
+import { settings } from '../docs/settings.js';
 
 function mockAudioRuntime(t) {
   const worker = globalThis.Worker, parser = globalThis.DOMParser;
@@ -116,10 +117,14 @@ test('numeric commands, variations and shortcuts do not capture browser shortcut
   assert.equal(key('keydown', 'Digit1', { ctrlKey: true }), false);
   assert.equal(key('keydown', 'KeyW', { target: { closest: () => ({}) } }), false);
   key('keydown', 'Digit0');
+  key('keydown', 'ShiftLeft');
   key('keydown', 'Digit1', { shiftKey: true });
+  key('keyup', 'ShiftLeft');
   key('keydown', 'KeyM');
   key('keydown', 'Digit0');
+  key('keydown', 'ShiftLeft');
   key('keydown', 'Digit1', { shiftKey: true });
+  key('keyup', 'ShiftLeft');
   key('keyup', 'KeyM');
   assert.deepEqual(events.map(event => event.value), [10, 11, 30, 31]);
   for (let number = 1; number <= 8; number++) {
@@ -132,10 +137,39 @@ test('numeric commands, variations and shortcuts do not capture browser shortcut
   }
   key('keydown', 'KeyM');
   key('keydown', 'AltRight');
+  key('keydown', 'ShiftRight');
   key('keydown', 'Digit0', { shiftKey: true });
+  key('keyup', 'ShiftRight');
   key('keyup', 'AltRight');
   key('keyup', 'KeyM');
   assert.deepEqual(events.at(-1), { type: 'registration', value: 20 });
+});
+
+test('remapped keys release their original actions and logical shift controls commands', t => {
+  const previous = { ...settings.keys };
+  t.after(() => { settings.keys = previous; });
+  const { events, key } = setup();
+  settings.keys.KeyQ = 'IntlHash';
+  key('keydown', 'IntlHash');
+  assert.deepEqual(guitarChords[events.at(-1).value], ['Maj', 5, 5]);
+  settings.keys.KeyQ = 'F1';
+  key('keyup', 'IntlHash');
+  assert.deepEqual(events.at(-1), { type: 'chord', value: 0 });
+
+  settings.keys.ShiftLeft = 'KeyQ';
+  settings.keys.KeyQ = 'ShiftLeft';
+  key('keydown', 'ShiftLeft');
+  key('keydown', 'Digit1', { shiftKey: true });
+  assert.deepEqual(events.at(-1), { type: 'command', value: 1 });
+  key('keyup', 'ShiftLeft');
+  key('keydown', 'KeyQ');
+  key('keydown', 'Digit1');
+  assert.deepEqual(events.at(-1), { type: 'command', value: 11 });
+  key('keyup', 'KeyQ');
+  key('keydown', 'IntlHash');
+  assert.ok(events.at(-1).type === 'chord');
+  key('keyup', 'IntlHash');
+  assert.equal(events.at(-1).value, 0);
 });
 
 test('keyboard chords commit and release through the existing strummer engine', t => {
@@ -223,6 +257,7 @@ test('keyboard button connects the controller to arranger and voice routing', t 
       style: {}, value: 'C', classList: { toggle() {} }, setAttribute() {}, blur() {},
       addEventListener(type, handler) { this[type] = handler; }
     });
+
     return elements.get(id);
   };
   globalThis.document = {
@@ -253,4 +288,42 @@ test('keyboard button connects the controller to arranger and voice routing', t 
   assert.equal(bridge.isGuitarEnabled(), false);
   assert.equal(calls.at(-1), false);
   assert.equal(listeners.size, 0);
+});
+
+test('enabling keyboard cancels a pending NeoUke connection and mode follows its connection', async t => {
+  mockAudioRuntime(t);
+  const savedDocument = globalThis.document, savedWindow = globalThis.window, device = settings.guitarDevice;
+  t.after(() => { globalThis.document = savedDocument; globalThis.window = savedWindow; settings.guitarDevice = device; });
+  const elements = new Map(), modes = [];
+  const get = id => {
+    if (!elements.has(id)) elements.set(id, {
+      style: {}, value: 'C', classList: { toggle() {}, remove() {} }, setAttribute() {}, blur() {},
+      addEventListener(type, handler) { this[type] = handler; }
+    });
+    return elements.get(id);
+  };
+  globalThis.document = { getElementById: get, addEventListener() {}, removeEventListener() {} };
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  const bridge = createCrkdBridge({
+    getAudio: () => null, voices: {}, arranger: {}, mixerState: {}, mixerUpdaters: {}, getRegs: () => null,
+    onGuitarModeChange: () => modes.push(bridge.isGuitarEnabled())
+  });
+  let resolve, cancelled = false;
+  bridge.setNeoUke({
+    connect: () => new Promise(done => { resolve = () => done(!cancelled); }),
+    disconnect: () => { cancelled = true; }
+  });
+  settings.guitarDevice = 'neouke';
+  const pending = get('btn-guitar').click();
+  get('btn-qwerty').click();
+  assert.equal(cancelled, true);
+  resolve(); await pending;
+  assert.equal(bridge.isGuitarEnabled(), true);
+  get('btn-qwerty').click();
+  cancelled = false;
+  const connected = get('btn-guitar').click();
+  resolve(); await connected;
+  assert.equal(modes.at(-1), true);
+  bridge.neoDisconnected();
+  assert.equal(modes.at(-1), false);
 });

@@ -1,6 +1,7 @@
 // kst-midi-synth.js
 import { readAsset } from './imported-assets.js';
 import { settings } from './settings.js';
+import { listSoundFonts } from './soundfont-paths.js';
 
 const MIDI_STEM_GAIN = {
   drums: 2.8,
@@ -49,8 +50,8 @@ export function createKstMidiSynth({ getAudio, ensureMixer, logger }) {
   let stemGates = null;
 
   async function ensureReady(rootDirJson = null) {
+    while (initPromise) await initPromise;
     if (workletNode && sf2Loaded && loadedPath === settings.soundFont) return true;
-    if (initPromise) return initPromise;
 
     initPromise = (async () => {
       try {
@@ -82,16 +83,11 @@ export function createKstMidiSynth({ getAudio, ensureMixer, logger }) {
         if (!sf2Loaded || loadedPath !== settings.soundFont) {
           const voicesDir = rootDirJson?.list?.['VOICES'];
           if (!voicesDir) throw new Error('VOICES directory missing in rootDirJson.');
-          function findPath(node, path) {
-            if ((node.path || node.name) === path) return node;
-            for (const child of node.children || []) {
-              const found = findPath(child, path);
-              if (found) return found;
-            }
-            return null;
-          }
           const selectedPath = settings.soundFont;
-          const entry = selectedPath ? findPath(voicesDir, selectedPath) : findGeneralMidiEntry(voicesDir);
+          const entries = listSoundFonts(voicesDir);
+          const match = entries.find(item => item.path === selectedPath)
+            || entries.find(item => item.entry.name === selectedPath);
+          const entry = selectedPath ? match?.entry : findGeneralMidiEntry(voicesDir);
           if (!entry) throw new Error(selectedPath ? `Style SoundFont not found: ${selectedPath}` : '"General MIDI" not found in VOICES.');
 
           const sf2Buffer = await assembleEntryBuffer(entry);

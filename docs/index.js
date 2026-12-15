@@ -70,7 +70,7 @@ moqBroadcaster.observeMetadata(arranger);
 const guitar = createCrkdBridge({
   getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs: () => rigBridge?.regs, logger,
   onGamepad: b => band?.sendGuitar(b), onKeyboard: e => band?.sendKeyboard(e),
-  onConnectionChange: c => voiceRouting.setGuitarConnected(c), onMixerChange: () => band?.publishState('mixer'),
+  onConnectionChange: c => voiceRouting.setGuitarConnected(c), onGuitarModeChange: () => rigBridge?.syncMode(), onMixerChange: () => band?.publishState('mixer'),
   canControlTransport: () => styleCtrl.canControlTransport(),
   onNoFretStrum: dir => { if (!pptPresenter.isActive()) return false; dir === 'down' ? pptPresenter.nextSlide() : pptPresenter.prevSlide(); return true; }
 });
@@ -144,6 +144,7 @@ band = createBandBridge({
 
 guitar.setNeoUke(initNeoUke({ arranger, getRegs: () => rigBridge.regs, logger, onDisconnect: guitar.neoDisconnected }));
 strummer.clock.bpm = settings.tempo;
+rigBridge.syncTempo(strummer.clock.bpm);
 const settingsUI = createSettingsUI({
   logger,
   onGuitarDeviceChange: () => { guitar.setEnabled(false); rigBridge.syncMode(); },
@@ -157,7 +158,8 @@ const settingsUI = createSettingsUI({
   onTempoChange: bpm => {
     if (!styleCtrl.isStyleLoaded()) {
       arranger.setStyleData(bpm, { drums: {}, bass: {}, chords: {} });
-      strummer.clock.bpm = bpm;
+      document.getElementById('style-tempo').textContent = `${strummer.clock.bpm} BPM`;
+      rigBridge.syncTempo(strummer.clock.bpm);
     }
   }
 });

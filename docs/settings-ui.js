@@ -1,5 +1,6 @@
-import { settings, saveSettings, resetSettings, applyChordSettings, keyboardCodes, defaultBandAppId, parseRelayUrls } from './settings.js';
+import { settings, saveSettings, resetSettings, applyChordSettings, keyboardCodes, validKeyboardCode, defaultBandAppId, bandTextError } from './settings.js';
 import { keyboardChordKeys } from './guitar-voicing.js';
+import { listSoundFonts } from './soundfont-paths.js';
 
 const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const colors = ['Green', 'Red', 'Yellow', 'Blue', 'Orange'];
@@ -66,7 +67,7 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
   const reset = document.createElement('button');
   reset.type = 'button'; reset.textContent = 'Reset to defaults';
   reset.addEventListener('click', () => {
-    if (!globalThis.confirm('Reset all settings to system defaults? Band connection details are kept.')) return;
+    if (!globalThis.confirm('Reset all settings to system defaults? Trystero peer settings will be reset; the MoQ relay URL and tokens will be kept.')) return;
     if (resetSettings()) globalThis.location.reload();
     else { status.textContent = 'Settings could not be reset on this device.'; logger(status.textContent); }
   });
@@ -202,7 +203,7 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
     input.addEventListener('keydown', event => {
       if (event.code === 'Tab') return;
       event.preventDefault(); event.stopPropagation();
-      if (!event.code || !/^[A-Za-z][A-Za-z0-9]+$/.test(event.code)) return;
+      if (!validKeyboardCode(event.code)) { status.textContent = 'This key cannot be used for performance controls.'; return; }
       const old = settings.keys[code], other = keyboardCodes.find(key => key !== code && settings.keys[key] === event.code);
       if (other) { settings.keys[other] = old; keyInputs[other].value = old; }
       settings.keys[code] = event.code; input.value = event.code; save();
@@ -215,9 +216,8 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
     input.type = type; input.value = settings.band[key]; input.placeholder = placeholder; input.autocomplete = 'off';
     input.addEventListener('change', () => {
       const value = input.value.trim();
-      if (key === 'appId' && !value) { input.value = settings.band.appId; status.textContent = 'Band room namespace cannot be empty.'; return; }
-      if (key === 'relayUrls' && !parseRelayUrls(value)) { input.value = settings.band.relayUrls; status.textContent = 'Enter Nostr relay URLs starting with wss:// separated by commas or spaces.'; return; }
-      if (key === 'turnUrl' && value && !/^turns?:/i.test(value)) { input.value = settings.band.turnUrl; status.textContent = 'TURN server URL must start with turn: or turns:.'; return; }
+      const error = bandTextError(key, value);
+      if (error) { input.value = settings.band[key]; status.textContent = error; return; }
       settings.band[key] = value; input.value = value; save();
     });
     return field(panels.Band, label, input);
@@ -233,18 +233,12 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
 
   return {
     updateSoundFonts(rootDir) {
-      const entries = [];
-      function walk(node) {
-        if (!node) return;
-        if ((node.type === 'file' && /\.sf2$/i.test(node.name)) ||
-            (node.type === 'directory' && node.children?.some(child => /^part_\d+$/i.test(child.name)))) entries.push(node);
-        else for (const child of node.children || []) walk(child);
-      }
-      walk(rootDir?.list?.VOICES);
+      const entries = listSoundFonts(rootDir?.list?.VOICES);
       soundFont.replaceChildren(new Option('General MIDI (automatic)', ''));
-      for (const entry of entries) soundFont.add(new Option(entry.path || entry.name, entry.path || entry.name));
-      if (settings.soundFont && !entries.some(entry => (entry.path || entry.name) === settings.soundFont)) {
-        soundFont.add(new Option(`${settings.soundFont} (not found)`, settings.soundFont));
+      for (const { path } of entries) soundFont.add(new Option(path, path));
+      if (settings.soundFont && !entries.some(({ path }) => path === settings.soundFont)) {
+        const found = entries.some(({ entry }) => entry.name === settings.soundFont);
+        soundFont.add(new Option(`${settings.soundFont}${found ? '' : ' (not found)'}`, settings.soundFont));
       }
       soundFont.value = settings.soundFont;
     }

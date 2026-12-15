@@ -6,7 +6,7 @@ import { settings } from './settings.js';
 
 const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
-export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger, onGamepad = () => {}, onKeyboard = () => {}, onConnectionChange = () => {}, onMixerChange = () => {}, canControlTransport = () => true, onNoFretStrum = () => {} }) {
+export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger, onGamepad = () => {}, onKeyboard = () => {}, onConnectionChange = () => {}, onGuitarModeChange = () => {}, onMixerChange = () => {}, canControlTransport = () => true, onNoFretStrum = () => {} }) {
   const keyInput = document.getElementById('ctrl-key');
   const guitarBtn = document.getElementById('btn-guitar');
   const keyboardBtn = document.getElementById('btn-qwerty');
@@ -156,7 +156,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
 
   function setKeyboardEnabled(enabled) {
     if (keyboardEnabled === enabled) return;
-    if (enabled && (guitarEnabled || neoActive)) setEnabled(false);
+    if (enabled) setEnabled(false);
     keyboardEnabled = enabled;
     keyboard.setEnabled(enabled);
     if (!enabled) strummer.stop();
@@ -226,6 +226,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
       guitarBtn.textContent = neoActive ? 'Guitar On' : 'Guitar Off';
       guitarBtn.classList.toggle('active', neoActive);
       guitarStatus.textContent = neoActive ? 'NeoUke connected' : 'Guitar off';
+      onGuitarModeChange();
     } finally { guitarBtn.disabled = false; }
   });
   keyboardBtn.addEventListener('click', () => setKeyboardEnabled(!keyboardEnabled));
@@ -234,6 +235,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
     neoActive = false;
     guitarBtn.textContent = 'Guitar Off'; guitarBtn.classList.remove('active');
     guitarStatus.textContent = 'Guitar off';
+    onGuitarModeChange();
   }
   return { strummer, isGuitarEnabled: () => guitarEnabled || keyboardEnabled || neoActive, setEnabled, setKeyboardEnabled, applyKeyboardEvent,
     setNeoUke: device => { neoUke = device; }, neoDisconnected };

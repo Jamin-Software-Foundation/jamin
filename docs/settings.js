@@ -26,6 +26,19 @@ function validNumber(value, min, max) {
   return Number.isInteger(value) && value >= min && value <= max;
 }
 
+export function validKeyboardCode(code) {
+  return typeof code === 'string' && /^[A-Za-z][A-Za-z0-9]+$/.test(code) && !/^(Control|Meta)(Left|Right)$/.test(code);
+}
+
+export function bandTextError(key, value) {
+  if (typeof value !== 'string') return 'Enter a valid text value.';
+  if (key === 'appId' && (!value || value.length > 200)) return 'Band room namespace must contain 1 to 200 characters.';
+  if (key === 'relayUrls' && !parseRelayUrls(value)) return 'Enter Nostr relay URLs starting with ws:// or wss://, separated by commas or spaces.';
+  if (['turnUrl', 'turnUsername', 'turnCredential'].includes(key) && value.length > 500) return 'TURN fields must not exceed 500 characters.';
+  if (key === 'turnUrl' && value && !/^turns?:/i.test(value)) return 'TURN server URL must start with turn: or turns:.';
+  return '';
+}
+
 export function loadSettings(storage) {
   const result = structuredClone(defaults);
   let saved;
@@ -53,14 +66,14 @@ export function loadSettings(storage) {
   }
   const masks = Object.keys(defaultWhammy);
   if (masks.every(mask => validNumber(saved.whammy?.[mask], 1, 31)) && new Set(masks.map(mask => saved.whammy[mask])).size === masks.length) result.whammy = saved.whammy;
-  if (keyboardCodes.every(code => typeof saved.keys?.[code] === 'string' && /^[A-Za-z][A-Za-z0-9]+$/.test(saved.keys[code])) && new Set(keyboardCodes.map(code => saved.keys[code])).size === keyboardCodes.length) result.keys = saved.keys;
+  if (keyboardCodes.every(code => validKeyboardCode(saved.keys?.[code])) && new Set(keyboardCodes.map(code => saved.keys[code])).size === keyboardCodes.length) result.keys = saved.keys;
   const band = saved.band;
   if (band && typeof band === 'object') {
-    if (typeof band.appId === 'string' && band.appId.trim() && band.appId.length <= 200) result.band.appId = band.appId.trim();
-    if (typeof band.relayUrls === 'string' && parseRelayUrls(band.relayUrls)) result.band.relayUrls = band.relayUrls;
+    for (const key of ['appId', 'relayUrls', 'turnUrl', 'turnUsername', 'turnCredential']) {
+      const value = typeof band[key] === 'string' ? band[key].trim() : band[key];
+      if (!bandTextError(key, value)) result.band[key] = value;
+    }
     if (validNumber(band.relayRedundancy, 1, 30)) result.band.relayRedundancy = band.relayRedundancy;
-    for (const key of ['turnUrl', 'turnUsername', 'turnCredential']) if (typeof band[key] === 'string' && band[key].length <= 500) result.band[key] = band[key].trim();
-    if (result.band.turnUrl && !/^turns?:/i.test(result.band.turnUrl)) result.band.turnUrl = '';
   }
   return result;
 }
