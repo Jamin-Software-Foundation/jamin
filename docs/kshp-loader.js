@@ -1,5 +1,6 @@
 // kshp-loader.js
 import { readAsset, readAudioAsset } from './imported-assets.js';
+import { settings } from './settings.js';
 
 const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
@@ -80,7 +81,7 @@ export function readKstTempo(buffer) {
       break;
     }
   }
-  return 120;
+  return settings.tempo;
 }
 
 export function hasKshpAudioBlock(buffer) {

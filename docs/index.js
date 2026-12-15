@@ -17,7 +17,10 @@ import { createAssetManager } from './asset-manager.js';
 import { createBandBridge } from './band-session-bridge.js';
 import { createPptAssetBridge } from './ppt-asset-bridge.js';
 import { noteNames, createMixerController, createStyleAndTransportController } from './mixer-style-bridge.js';
+import { settings, applyChordSettings, routeProgramChange } from './settings.js';
+import { createSettingsUI } from './settings-ui.js';
 
+applyChordSettings();
 let audioCtx = null, rootDirJson = null, rigBridge = null, band = null;
 const styleGroups = new Map(), styleView = { open: null }, bridgeRef = { strummer: null };
 const getAudio = () => (audioCtx ||= new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }));
@@ -67,7 +70,7 @@ moqBroadcaster.observeMetadata(arranger);
 const guitar = createCrkdBridge({
   getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs: () => rigBridge?.regs, logger,
   onGamepad: b => band?.sendGuitar(b), onKeyboard: e => band?.sendKeyboard(e),
-  onConnectionChange: c => voiceRouting.setGuitarConnected(c), onMixerChange: () => band?.publishState('mixer'),
+  onConnectionChange: c => voiceRouting.setGuitarConnected(c), onGuitarModeChange: () => rigBridge?.syncMode(), onMixerChange: () => band?.publishState('mixer'),
   canControlTransport: () => styleCtrl.canControlTransport(),
   onNoFretStrum: dir => { if (!pptPresenter.isActive()) return false; dir === 'down' ? pptPresenter.nextSlide() : pptPresenter.prevSlide(); return true; }
 });
@@ -107,7 +110,7 @@ async function initializeAssets() {
   if (arranger.getState().isPlaying) arranger.stopImmediate();
   rootDirJson = json; voices.cancelScan(); styleGroups.clear(); styleView.open = null;
   if (json.list['USER_STYLE']) await scanStyleFolderDeep(json.list['USER_STYLE'], styleGroups);
-  styleCtrl.renderStyles(); await voices.scan(json.list['VOICES']); await strumSeqBrowser.scan(json); rigBridge.scanManifestIRs(json);
+  styleCtrl.renderStyles(); await voices.scan(json.list['VOICES']); settingsUI.updateSoundFonts(json); await strumSeqBrowser.scan(json); rigBridge.scanManifestIRs(json);
   document.getElementById('btn-scan-sf2').disabled = false; logger('Assets ready.');
 }
 
@@ -119,7 +122,7 @@ const midi = initMidiAndKeyboard({
   onConnectionChange: c => voiceRouting.setMidiConnected(c),
   onMidi: (status, d1, d2, ...rest) => { moqBroadcaster.recordMidiNote(status, d1, d2); band?.sendMidi(status, d1, d2, ...rest); },
   onMixerChange: () => band?.publishState('mixer'),
-  callbacks: { isGuitarEnabled: () => isGuitarEnabled() || band?.hasGuitar(), onTogglePlay: () => { if (styleCtrl.canControlTransport()) arranger.toggleStartEnd(); }, onChordDetected: arranger.changeChord, onProgramChange: n => arranger.getState().isPlaying && n < 8 && arranger.setVariation(n) }
+  callbacks: { isGuitarEnabled: () => isGuitarEnabled() || band?.hasGuitar(), onTogglePlay: () => { if (styleCtrl.canControlTransport()) arranger.toggleStartEnd(); }, onChordDetected: arranger.changeChord, onProgramChange: n => { if (styleCtrl.canControlTransport()) routeProgramChange(n, arranger); } }
 });
 
 rigBridge = initRigBridge({
@@ -139,4 +142,26 @@ band = createBandBridge({
   keyInput, tempoInput, noteNames, logger
 });
 
-initNeoUke({ arranger, getRegs: () => rigBridge.regs, logger });
+guitar.setNeoUke(initNeoUke({ arranger, getRegs: () => rigBridge.regs, logger, onDisconnect: guitar.neoDisconnected }));
+strummer.clock.bpm = settings.tempo;
+rigBridge.syncTempo(strummer.clock.bpm);
+const settingsUI = createSettingsUI({
+  logger,
+  onGuitarDeviceChange: () => { guitar.setEnabled(false); rigBridge.syncMode(); },
+  onGuitarDefaultsChange: () => {
+    strummer.playMode = settings.guitarMode;
+    strummer.autoStrum = settings.autoStrum;
+    strummer.autoHold = settings.autoHold;
+    strummer.voice.noiseMode = settings.guitarNoise;
+    strummer.syncModeReverb(); strummer.syncClock(); strummer.emitState();
+  },
+  onTempoChange: bpm => {
+    if (!styleCtrl.isStyleLoaded()) {
+      arranger.setStyleData(bpm, { drums: {}, bass: {}, chords: {} });
+      document.getElementById('style-tempo').textContent = `${strummer.clock.bpm} BPM`;
+      rigBridge.syncTempo(strummer.clock.bpm);
+    }
+  }
+});
+strummer.syncModeReverb();
+strummer.emitState();

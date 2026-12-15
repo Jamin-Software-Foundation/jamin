@@ -46,18 +46,19 @@
                     <p id="band-members"></p>
                     <div id="band-remote-streams" class="band-remote-grid"></div>
                     <div class="band-controls"><button id="band-sound" disabled>Enable sound</button><button id="band-mic" disabled>Enable microphone</button><button id="band-live" disabled hidden>Go live</button><button id="band-live-copy" disabled hidden>Share listener link</button><button id="band-leave" disabled>Leave band</button></div>
-                    <div id="band-live-row" hidden style="flex-direction:column; gap:6px; margin-top:6px;">
-                        <div style="display:flex; gap:8px; align-items:center;">
-                            <label for="band-relay-url" style="min-width:104px;">Relay URL</label>
-                            <input id="band-relay-url" type="url" style="flex:1;" autocomplete="off" placeholder="https://mediaoverquic.com" />
+                    <div id="band-live-row" hidden></div>
+                    <div id="band-config" hidden>
+                        <div class="settings-field">
+                            <label for="band-relay-url">Relay URL</label>
+                            <input id="band-relay-url" type="url" autocomplete="off" placeholder="https://mediaoverquic.com" />
                         </div>
-                        <div style="display:flex; gap:8px; align-items:center;">
-                            <label for="band-pub-token" style="min-width:104px;">Publish token</label>
-                            <input id="band-pub-token" type="password" style="flex:1;" autocomplete="off" placeholder="Optional publish JWT token" />
+                        <div class="settings-field">
+                            <label for="band-pub-token">Publish token</label>
+                            <input id="band-pub-token" type="password" autocomplete="off" placeholder="Optional publish JWT token" />
                         </div>
-                        <div style="display:flex; gap:8px; align-items:center;">
-                            <label for="band-sub-token" style="min-width:104px;">Subscribe token</label>
-                            <input id="band-sub-token" type="password" style="flex:1;" autocomplete="off" placeholder="Optional listener JWT token" />
+                        <div class="settings-field">
+                            <label for="band-sub-token">Subscribe token</label>
+                            <input id="band-sub-token" type="password" autocomplete="off" placeholder="Optional listener JWT token" />
                         </div>
                     </div>
                     <div id="band-audio"></div>
@@ -79,6 +80,7 @@
 				</div>
 				<div id="storage-browser" hidden style="height:100%; min-height:0;"></div>
 				<div id="style-editor-browser" hidden style="height:100%; min-height:0;"></div>
+                <div id="settings-browser" hidden></div>
 				<div id="style-inspect"></div>
 			</section>
             <section class="panel-body side-right voice-settings"><div class="voice-tools"><button id="select-voice1" class="selected">Voice 1</button><button id="select-voice2">Voice 2</button></div>
@@ -105,7 +107,7 @@
     importInput.hidden = true;
     move('btn-guitar', 'global-actions');
     move('btn-qwerty', 'global-actions');
-    move('btn-neouke', 'global-actions');	
+    old('btn-neouke').remove();
     move('btn-midi-init', 'global-actions');	
     //move('btn-scan-sf2', 'global-actions');
     move('btn-solo', 'global-actions');	
@@ -175,9 +177,9 @@
     const midiSelect = document.createElement('select');
     midiSelect.id = 'midi-input-select';
     midiSelect.setAttribute('aria-label', 'MIDI input device');
-    midiSelect.style.cssText = 'width:100%; margin-top:6px;';
     midiSelect.add(new Option('All MIDI Devices', 'all'));
-    old('global-actions').after(midiSelect);	
+    old('settings-browser').appendChild(midiSelect);
+    old('settings-browser').appendChild(old('band-config'));
 
     // Two-level pick list: groups first, then the items of the opened group.
     window.renderTwoLevel = (container, state, groups, emptyText) => {
@@ -205,8 +207,8 @@
         for (const item of open.items) add(item.label, item.selected ? 'selected' : '', item.onClick, item.title);
     };
 
-	const browserViews = { style: 'style-browser', voice1: 'voice1-split', voice2: 'voice2-browser', rig: 'rig-browser', band: 'band-browser', ppt: 'ppt-browser', storage: 'storage-browser', styleEdit: 'style-editor-browser' };
-	const browserTitles = { style: 'Styles', voice1: 'Voice 1', voice2: 'Voice 2', rig: 'Guitar Pedalboard & IR Cabinet', band: 'Band chat', ppt: 'PPT Presenter', storage: 'IndexedDB Asset Storage', styleEdit: 'Style Editor' };
+	const browserViews = { style: 'style-browser', voice1: 'voice1-split', voice2: 'voice2-browser', rig: 'rig-browser', band: 'band-browser', ppt: 'ppt-browser', storage: 'storage-browser', styleEdit: 'style-editor-browser', settings: 'settings-browser' };
+	const browserTitles = { style: 'Styles', voice1: 'Voice 1', voice2: 'Voice 2', rig: 'Guitar Pedalboard & IR Cabinet', band: 'Band chat', ppt: 'PPT Presenter', storage: 'IndexedDB Asset Storage', styleEdit: 'Style Editor', settings: 'Settings' };
 	window.currentBrowserView = 'style';
 	window.showBrowser = view => {
 		window.currentBrowserView = view;
@@ -218,6 +220,7 @@
 		document.querySelectorAll('.browse-head').forEach(head => head.classList.toggle('browsing', head.dataset.browse === view));
 		old('btn-ppt')?.classList.toggle('active', view === 'ppt');
 		old('btn-style-edit')?.classList.toggle('active', view === 'styleEdit');
+        old('btn-settings')?.classList.toggle('active', view === 'settings');
 		if (view === 'voice1' || view === 'voice2') old(`select-${view}`).click();
 		window.dispatchEvent(new Event('jamin-browser-shown'));
 		if (view === 'ppt') window.dispatchEvent(new Event('jamin-ppt-shown'));
@@ -229,6 +232,7 @@
         head.addEventListener('click', () => window.showBrowser(head.dataset.browse));
         head.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); window.showBrowser(head.dataset.browse); } });
     });
+    settingsButton.addEventListener('click', () => window.showBrowser('settings'));
     window.showBrowser('style');
     mixerRows.forEach(row => {
         row.className = 'channel';

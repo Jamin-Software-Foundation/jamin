@@ -1,13 +1,14 @@
 // midi-keyboard.js
+import { settings, saveSettings } from './settings.js';
+
 const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const LAUNCHKEY_CC = { 21: 'drums', 22: 'bass', 23: 'chords', 24: 'voice1', 25: 'voice2', 26: 'master' };
-const GENERIC_CC = { 12: 'drums', 13: 'bass', 14: 'chords', 16: 'voice1', 17: 'voice2', 15: 'master', ...LAUNCHKEY_CC };
 const VOICE_GAIN_BOOST = 2.8;
 
 export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callbacks, logger, onMidi = () => {}, onConnectionChange = () => {}, onMixerChange = () => {}, canPlay = () => true, getVoiceIndex = () => null }) {
   const activeNotes = new Map();
   let chordTimer = null;
-  let selectedDeviceId = 'all';
+  let selectedDeviceId = settings.midiDevice;
   let midiAccess = null;
   let midiRequest = 0;
   let midiConnected = false;
@@ -109,8 +110,12 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
         return;
       }
       // Generic / Virtual / Other MIDI controllers
-      if (note === 23 && velocity === 127) return callbacks.onTogglePlay();
-      if (GENERIC_CC[note]) setMixerLevel(GENERIC_CC[note], velocity, audio);
+      if (note === settings.startCC) {
+        if (velocity === 127) callbacks.onTogglePlay();
+        return;
+      }
+      const track = Object.keys(settings.cc).find(key => settings.cc[key] === note) || LAUNCHKEY_CC[note];
+      if (track) setMixerLevel(track, velocity, audio);
     }
   }
 
@@ -132,6 +137,8 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
     midiSelect.disabled = true;
     midiSelect.addEventListener('change', () => {
       selectedDeviceId = midiSelect.value;
+      settings.midiDevice = selectedDeviceId;
+      if (!saveSettings()) logger('MIDI device preference could not be saved.');
       clearActiveNotes(true);
       const label = midiSelect.options[midiSelect.selectedIndex]?.textContent || selectedDeviceId;
       logger(`MIDI input target: ${label}`);
@@ -155,7 +162,6 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
       midiAccess = null;
     }
     setConnected(false);
-    selectedDeviceId = 'all';
     if (midiSelect) {
       midiSelect.replaceChildren(new Option('MIDI Input: ALL', 'all'));
       midiSelect.value = 'all';
@@ -208,7 +214,7 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
             midiSelect.add(new Option(input.name || `MIDI Device (${input.id})`, input.id));
           }
           const stillExists = connectedInputs.some(i => i.id === selectedDeviceId);
-          selectedDeviceId = stillExists ? selectedDeviceId : 'all';
+          if (!stillExists && selectedDeviceId !== 'all') midiSelect.add(new Option('Saved MIDI device (not connected)', selectedDeviceId));
           midiSelect.value = selectedDeviceId;
           midiSelect.disabled = connectedInputs.length === 0;
         }
