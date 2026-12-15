@@ -5,7 +5,7 @@ const chordCodes = keyboardChordKeys.map(([code]) => code);
 const arrows = { ArrowUp: 'up', ArrowDown: 'down' };
 const extraCommands = { Comma: 'break', Period: 'fill', Slash: 'tap', Minus: 'transposeDown', Equal: 'transposeUp' };
 const modeKeys = { Delete: 1, Home: 2, End: 4, PageUp: 8, PageDown: 16 };
-const directActions = { ArrowLeft: 'previous', ArrowRight: 'next', Insert: 'toggleBank', Enter: 'startEnd', Escape: 'stop' };
+const directActions = { ArrowLeft: 'previous', ArrowRight: 'next', Insert: 'toggleBank', Enter: 'startEnd', Escape: 'stop', Backspace: 'fill' };
 
 export function isKeyboardPerformanceEvent(event) {
   if (!event || typeof event !== 'object') return false;
@@ -109,7 +109,7 @@ export class QwertyController {
     } else if (commandMode && extraCommands[code]) {
       this.send(extraCommands[code]);
     } else if (Object.hasOwn(directActions, code)) {
-      if (code === 'ArrowLeft' || code === 'ArrowRight' || code === 'Insert') this.held.add(code);
+      if (code === 'ArrowLeft' || code === 'ArrowRight' || code === 'Insert' || code === 'Backspace') this.held.add(code);
       this.send(directActions[code]);
     } else {
       handled = false;

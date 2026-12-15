@@ -124,7 +124,7 @@ Open **Settings** for General, MIDI, Guitar, Keyboard, and Band configuration. S
 
 MIDI settings include the input device, generic mixer and start/stop CC numbers, and program changes. Program numbers shown in settings are 1–128: by default 1–8 select variations, 9–12 select fills A–D, and 13–16 select breaks A–D. Launchkey and iRig device-specific controls retain their existing mappings. The KST SoundFont defaults to General MIDI; changing it takes effect when the next MIDI or hybrid style is loaded.
 
-Guitar settings select CRKD or NeoUke, initial play mode, strum/hold and noise defaults, fret chords, and whammy fret masks. Keyboard settings reassign the physical keys used by the existing commands and modifier combinations; assigning a key already in use swaps the two assignments. Band settings hold the MoQ relay URL and optional tokens (kept separately in local storage) plus Trystero peer options: room namespace, Nostr relay URLs or relay count, and an optional TURN server. Peer options apply the next time a band is joined; peers must share the same room namespace.
+Guitar settings select CRKD or NeoUke, initial play mode, strum/hold and noise defaults, fret chords, and whammy fret masks. Keyboard settings reassign the physical keys used by the existing commands and modifier combinations; assigning a key already in use swaps the two assignments. If an existing mapping already uses Backspace, the new fill shortcut is assigned an unused key instead and can be changed in Keyboard settings. Band settings hold the MoQ relay URL and optional tokens (kept separately in local storage) plus Trystero peer options: room namespace, Nostr relay URLs or relay count, and an optional TURN server. Peer options apply the next time a band is joined; peers must share the same room namespace.
 
 ### QWERTY controller
 
@@ -153,7 +153,8 @@ The number row invokes guitar whammy masks 1–10 (keys 1–0), 11–20 (Shift+1
 | Shift+9 or M+4, M+5 | Toggle pad, guitar voice |
 | M+Shift+1 | Stop and reset Auto-Hold |
 | M+/ | Tap tempo |
-| M+, / M+. | Break / fill |
+| M+, | Break |
+| M+. or Backspace | Fill |
 | M+-, M+= | Transpose down, up |
 
 Right/Left cycle variations forward/backward within the active 1–4 or 5–8 bank immediately on press; hold AltGr+1–8 to select Variations 1–8 directly. Insert switches banks. AltGr+M+1–0 recalls registrations 1–10; add Shift for 11–20. Enter starts/ends; Escape stops immediately and silences guitar notes. Keyboard input is ignored in editable fields and while Control, Alt or Meta is held. Losing window focus silences the keyboard; turn it off when typing elsewhere.
