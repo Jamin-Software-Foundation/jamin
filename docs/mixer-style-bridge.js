@@ -1,6 +1,7 @@
 // mixer-style-bridge.js
 import { readAsset } from './imported-assets.js';
 import { parseAndLoadKst } from './kshp-loader.js';
+import { settings } from './settings.js';
 
 export const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
@@ -65,7 +66,7 @@ export function createStyleAndTransportController({
     const token = ++styleLoadToken;
     styleLoaded = false; savedStyleData = null;
     if (arranger.getState().isPlaying) arranger.stopImmediate();
-    arranger.setStyleData(120, { drums: {}, bass: {}, chords: {} });
+    arranger.setStyleData(settings.tempo, { drums: {}, bass: {}, chords: {} });
 
     const playBtn = document.getElementById('btn-play');
     playBtn.disabled = true; playBtn.style.background = '';
@@ -135,7 +136,7 @@ export function createStyleAndTransportController({
       ++styleLoadToken;
       if (arranger.getState().isPlaying) arranger.stopImmediate();
       selectedStyleInfo = null; styleLoaded = false; savedStyleData = null;
-      arranger.setStyleData(120, { drums: {}, bass: {}, chords: {} });
+      arranger.setStyleData(settings.tempo, { drums: {}, bass: {}, chords: {} });
       document.getElementById('style-name').textContent = 'SELECT A STYLE';
       document.getElementById('style-category').textContent = 'No category';
       document.getElementById('btn-play').disabled = true;

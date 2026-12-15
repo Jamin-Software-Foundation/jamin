@@ -1,5 +1,6 @@
 // kst-midi-synth.js
 import { readAsset } from './imported-assets.js';
+import { settings } from './settings.js';
 
 const MIDI_STEM_GAIN = {
   drums: 2.8,
@@ -44,10 +45,11 @@ export function createKstMidiSynth({ getAudio, ensureMixer, logger }) {
   let workletNode = null;
   let initPromise = null;
   let sf2Loaded = false;
+  let loadedPath = null;
   let stemGates = null;
 
   async function ensureReady(rootDirJson = null) {
-    if (workletNode && sf2Loaded) return true;
+    if (workletNode && sf2Loaded && loadedPath === settings.soundFont) return true;
     if (initPromise) return initPromise;
 
     initPromise = (async () => {
@@ -77,11 +79,20 @@ export function createKstMidiSynth({ getAudio, ensureMixer, logger }) {
           workletNode.connect(stemGates.chords, 2);
         }
 
-        if (!sf2Loaded) {
+        if (!sf2Loaded || loadedPath !== settings.soundFont) {
           const voicesDir = rootDirJson?.list?.['VOICES'];
           if (!voicesDir) throw new Error('VOICES directory missing in rootDirJson.');
-          const entry = findGeneralMidiEntry(voicesDir);
-          if (!entry) throw new Error('"General MIDI" not found in VOICES.');
+          function findPath(node, path) {
+            if ((node.path || node.name) === path) return node;
+            for (const child of node.children || []) {
+              const found = findPath(child, path);
+              if (found) return found;
+            }
+            return null;
+          }
+          const selectedPath = settings.soundFont;
+          const entry = selectedPath ? findPath(voicesDir, selectedPath) : findGeneralMidiEntry(voicesDir);
+          if (!entry) throw new Error(selectedPath ? `Style SoundFont not found: ${selectedPath}` : '"General MIDI" not found in VOICES.');
 
           const sf2Buffer = await assembleEntryBuffer(entry);
           await new Promise((resolve, reject) => {
@@ -92,6 +103,7 @@ export function createKstMidiSynth({ getAudio, ensureMixer, logger }) {
             workletNode.port.postMessage({ type: 'init', sf2Buffer }, [sf2Buffer]);
           });
           sf2Loaded = true;
+          loadedPath = selectedPath;
           logger(`MIDI Style Synth ready (${entry.name} — 3 isolated stems).`);
         }
         return sf2Loaded;

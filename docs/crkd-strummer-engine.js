@@ -3,6 +3,7 @@ import { guitarChords, ARPEGGIO_SEQUENCES, resolveSixStringVoicing } from './gui
 import { DualGuitarVoice } from './dual-guitar-voice.js';
 import { CRKDGamepadController, crkdProfile } from './crkd-gamepad.js';
 import { StrumClockRunner } from './strum-clock-runner.js';
+import { settings } from './settings.js';
 
 export class CRKDStrummerEngine {
   constructor(options = {}) {
@@ -21,9 +22,10 @@ export class CRKDStrummerEngine {
       this.onTrackMute(mixerKey, isMuted);
     });
 
-    this.playMode = 'STRUMSEQ';
-    this.autoStrum = true;
-    this.autoHold = false;
+    this.playMode = settings.guitarMode;
+    this.autoStrum = settings.autoStrum;
+    this.autoHold = settings.autoHold;
+    this.voice.noiseMode = settings.guitarNoise;
     this.externalClockLocked = false;
     this.transpose = 0;
     this.trackMutes = { drums: false, bass: false, chords: false };
@@ -44,7 +46,10 @@ export class CRKDStrummerEngine {
       onRecallReg: (frets) => this.onRecallReg(frets),
       onTranspose: (d) => this.onTranspose(d),
       onTapTempo: () => { if (this.clock.registerTap()) { this.syncClock(); this.emitState(); } },
-      onWhammyCommand: (mask) => this.executeWhammyCommand(mask),
+      onWhammyCommand: (mask) => {
+        const command = Object.keys(settings.whammy).find(key => settings.whammy[key] === mask);
+        this.executeWhammyCommand(mask === 0 ? 0 : Number(command || -1));
+      },
       onFretChange: (mask) => this.handleFretChange(mask),
       onStrum: (dir) => this.handleStrum(dir),
       onStrumRelease: () => this.handleStrumRelease()

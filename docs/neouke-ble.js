@@ -24,31 +24,32 @@ const CHORD_NOTE_MAP = {
   18: ['Maj', 6, 6]   // 5b
 };
 
-export function initNeoUke({ arranger, getRegs, logger }) {
-  const btn = document.getElementById('btn-neouke');
-  if (!btn) return;
-
+export function initNeoUke({ arranger, getRegs, logger, onDisconnect = () => {} }) {
   let neoukeDevice = null;
   let currentProject = 0;
+  let generation = 0;
 
-  async function setupDevice() {
-    if (!neoukeDevice) return;
-    btn.classList.add('active');
-
-    neoukeDevice.addEventListener('gattserverdisconnected', () => {
-      btn.classList.remove('active');
-      logger(`Bluetooth device ${neoukeDevice.name || 'NeoUke'} disconnected.`);
+  async function setupDevice(device, request) {
+    device.addEventListener('gattserverdisconnected', () => {
+      if (neoukeDevice !== device) return;
+      neoukeDevice = null;
+      onDisconnect();
+      logger(`Bluetooth device ${device.name || 'NeoUke'} disconnected.`);
     });
 
-    const server = await neoukeDevice.gatt.connect();
+    const server = await device.gatt.connect();
+    if (request !== generation) { device.gatt.disconnect(); return; }
     const services = await server.getPrimaryServices();
 
     for (const service of services) {
+      if (request !== generation) return;
       const characteristics = await service.getCharacteristics();
       for (const char of characteristics) {
+        if (request !== generation) return;
         if (!char.properties.notify) continue;
         const notifier = await char.startNotifications();
         notifier.addEventListener('characteristicvaluechanged', (evt) => {
+          if (request !== generation) return;
           const data = new Uint8Array(evt.target.value.buffer);
           const state = arranger.getState();
 
@@ -84,31 +85,35 @@ export function initNeoUke({ arranger, getRegs, logger }) {
         });
       }
     }
-    logger(`Connected to ${neoukeDevice.name || 'Sonicake NeoUke'}.`);
+    if (request === generation) logger(`Connected to ${device.name || 'Sonicake NeoUke'}.`);
   }
 
-  btn.addEventListener('click', async () => {
-    if (!navigator.bluetooth) return logger('Web Bluetooth is not supported in this browser.');
+  async function connect() {
+    if (!navigator.bluetooth) { logger('Web Bluetooth is not supported in this browser.'); return false; }
+    const request = ++generation;
     try {
-      const devices = navigator.bluetooth.getDevices ? await navigator.bluetooth.getDevices() : [];
-      if (devices.length > 0) {
-        neoukeDevice = devices.at(0);
-        let ready = false;
-        neoukeDevice.addEventListener('advertisementreceived', () => {
-          if (!ready) { ready = true; setupDevice(); }
-        });
-        await neoukeDevice.watchAdvertisements();
-      } else {
-        const device = await navigator.bluetooth.requestDevice({
-          filters: [{ services: ['03b80e5a-ede8-4b33-a751-6ce34ec4c700'] }]
-        });
-        if (device) {
-          neoukeDevice = device;
-          await setupDevice();
-        }
-      }
+      const device = await navigator.bluetooth.requestDevice({
+        filters: [{ services: ['03b80e5a-ede8-4b33-a751-6ce34ec4c700'] }]
+      });
+      if (request !== generation) return false;
+      neoukeDevice = device;
+      await setupDevice(device, request);
+      if (request !== generation) { device.gatt.disconnect(); return false; }
+      return true;
     } catch (err) {
-      logger(`NeoUke connection failed: ${err.message}`);
+      if (request === generation) {
+        neoukeDevice?.gatt?.disconnect();
+        neoukeDevice = null;
+        logger(`NeoUke connection failed: ${err.message}`);
+      }
+      return false;
     }
-  });
+  }
+  function disconnect() {
+    generation++;
+    const device = neoukeDevice;
+    neoukeDevice = null;
+    device?.gatt?.disconnect();
+  }
+  return { connect, disconnect };
 }

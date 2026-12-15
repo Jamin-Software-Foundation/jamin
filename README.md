@@ -61,7 +61,7 @@ Open `http://localhost:8000/`.
 1. Press **OFF/ON** to load `manifest.json` and the browser's imported assets.
 2. Select a style in the Style browser.
 3. Select patches for Voice 1 and Voice 2.
-4. Enable MIDI, NeoUke, or the guitar controller.
+4. Choose the guitar device in **Settings → Guitar**, then enable Guitar, MIDI, or Keyboard.
 5. Press **START** to begin the arranger.
 
 Hardware input requires a compatible browser and, for some devices, HTTPS or localhost and explicit permission.
@@ -115,6 +115,14 @@ The controller stages chord voicings from fret combinations, commits them throug
 - Direct variation, fill, break, stop, transpose, and mute commands
 
 NeoUke can provide an alternate Bluetooth-capable input. The profile in `crkd-gamepad.js` can be adapted to compatible controller layouts.
+
+### Settings
+
+Open **Settings** for General, MIDI, Guitar, Keyboard, and Band configuration. Settings are saved in this browser on this device. The default tempo is used when a style has no embedded or audio-folder tempo; style tempos take precedence. Auto-fill can also be changed from the performance toolbar.
+
+MIDI settings include the input device, generic mixer and start/stop CC numbers, and program changes. Program numbers shown in settings are 1–128: by default 1–8 select variations, 9–12 select fills A–D, and 13–16 select breaks A–D. Launchkey and iRig device-specific controls retain their existing mappings. The KST SoundFont defaults to General MIDI; changing it takes effect when the next MIDI or hybrid style is loaded.
+
+Guitar settings select CRKD or NeoUke, initial play mode, strum/hold and noise defaults, fret chords, and whammy fret masks. Keyboard settings reassign the physical keys used by the existing commands and modifier combinations; assigning a key already in use swaps the two assignments. Band settings hold the relay URL and optional tokens, which remain in browser local storage.
 
 ### QWERTY controller
 

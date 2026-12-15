@@ -1,5 +1,6 @@
 // arranger-player.js
 import { createArrangerAudio } from './arranger-audio.js';
+import { settings } from './settings.js';
 
 const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const variations = ['ARRA', 'ARRB', 'ARRC', 'ARRD', 'ARRA_1', 'ARRB_1', 'ARRC_1', 'ARRD_1'];
@@ -8,7 +9,7 @@ const intros = ['INT1', 'INT2', 'INT3'], endings = ['END1', 'END2', 'END3'];
 
 export function createArrangerPlayer({ getAudio, ensureMixer, strummer, midiEngine, logger, onTransport = () => {}, onVariation = () => {} }) {
   const audioLoops = createArrangerAudio({ getAudio, ensureMixer, logger });
-  let tempo = 120, isPlaying = false, endingScheduled = false;
+  let tempo = settings.tempo, isPlaying = false, endingScheduled = false;
   let barDuration = null, barStartTime = null, currentVariation = 0, altVariation = false;
   let introEnding = 2, currentDrumKey = null, beatCounter = null, soloActive = false;
   let currentChordRoot = 0, currentBassRoot = 0, currentChordType = 'Maj', variationRequested = false;
@@ -212,7 +213,7 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, midiEngi
     setVarLetter: (l) => setVariation(l + (altVariation ? 4 : 0), 'direct'),
     getState: () => ({ isPlaying, endingScheduled, tempo, introEnding, currentVariation, altVariation, soloActive, currentChordType, currentChordRoot, currentBassRoot }),
     playFill: (idx) => playDrumTransition(fills.at(idx % 4)),
-    playBreak: () => playDrumTransition(breaks.at(Math.max(0, currentVariation) % 4)),
+    playBreak: (idx = Math.max(0, currentVariation)) => playDrumTransition(breaks.at(idx % 4)),
     applyState: (p) => { introEnding = p.introEnding ?? 2; soloActive = !!p.solo; altVariation = !!p.alt; }
   };
 }

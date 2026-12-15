@@ -2,6 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createArrangerPlayer } from '../docs/arranger-player.js';
 
+test('explicit fill and break selections use their matching MIDI sections', () => {
+  const oldDocument = globalThis.document, oldCounter = globalThis.BeatCounterWidget;
+  const elements = { 'ctrl-tempo': { value: '0' }, 'ctrl-key': { value: 'C' }, 'btn-play': {}, 'auto-fill': { checked: false } };
+  globalThis.document = { getElementById: id => elements[id], querySelector: id => elements[id.slice(1)], querySelectorAll: () => [] };
+  globalThis.BeatCounterWidget = class { setBpm() {} start() {} stop() {} };
+  const transitions = [];
+  const midiEngine = {
+    hasMidi: () => true, hasSection: () => true, setChord() {}, setBpm() {}, start() {},
+    playTransitionMidBar: (...args) => transitions.push(args), stop() {}
+  };
+  const audio = { currentTime: 0, resume() {} };
+  const strummer = { clock: { isRunning: false }, syncBarStart() {}, setVariationIndex() {}, stop() {} };
+  try {
+    const player = createArrangerPlayer({ getAudio: () => audio, ensureMixer: () => ({}), strummer, midiEngine, logger() {} });
+    player.setStyleData(120, { drums: {}, bass: {}, chords: {} });
+    player.toggleStartEnd();
+    for (let i = 0; i < 4; i++) { player.playFill(i); player.playBreak(i); }
+    assert.deepEqual(transitions.map(args => args[0]), ['FILA', 'BRKA', 'FILB', 'BRKB', 'FILC', 'BRKC', 'FILD', 'BRKD']);
+  } finally { globalThis.document = oldDocument; globalThis.BeatCounterWidget = oldCounter; }
+});
+
 test('synchronized playback starts loops and beat counter at the received phase and stops them', () => {
   const oldDocument = globalThis.document, oldCounter = globalThis.BeatCounterWidget;
   const elements = {

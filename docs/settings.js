@@ -1,0 +1,74 @@
+import { guitarChords, keyboardChordKeys, keyboardModifiers } from './guitar-voicing.js';
+
+const storageKey = 'jamin-settings-v1';
+export const defaultCC = { drums: 12, bass: 13, chords: 14, voice1: 16, voice2: 17, master: 15 };
+export const defaultWhammy = { 1: 1, 2: 2, 4: 4, 8: 8, 16: 16, 3: 3, 5: 5, 12: 12, 24: 24, 7: 7, 14: 14, 28: 28, 25: 25, 19: 19, 31: 31 };
+export const keyboardCodes = [...new Set([
+  ...keyboardChordKeys.map(([code]) => code), ...keyboardModifiers.slice(1),
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Insert', 'Enter', 'Escape',
+  'Delete', 'Home', 'End', 'PageUp', 'PageDown', 'KeyM', 'Comma', 'Period', 'Slash',
+  'Minus', 'Equal', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`), 'AltRight',
+  'ShiftLeft', 'ShiftRight'
+])];
+
+const defaults = {
+  tempo: 120, autoFill: true, guitarDevice: 'crkd', midiDevice: 'all', soundFont: '',
+  guitarMode: 'STRUMSEQ', autoStrum: true, autoHold: false, guitarNoise: 'MUTED_SYNC',
+  cc: defaultCC, startCC: 23, programs: Array.from({ length: 16 }, (_, i) => i),
+  chords: Object.fromEntries(Object.entries(guitarChords).filter(([mask]) => Number(mask) < 32)),
+  whammy: defaultWhammy, keys: Object.fromEntries(keyboardCodes.map(code => [code, code]))
+};
+
+function validNumber(value, min, max) {
+  return Number.isInteger(value) && value >= min && value <= max;
+}
+
+export function loadSettings(storage) {
+  const result = structuredClone(defaults);
+  let saved;
+  try { saved = JSON.parse((storage ?? globalThis.localStorage)?.getItem(storageKey) || '{}'); }
+  catch (error) { console.error('Could not load settings:', error); return result; }
+  if (!saved || typeof saved !== 'object') return result;
+  if (validNumber(saved.tempo, 20, 300)) result.tempo = saved.tempo;
+  if (typeof saved.autoFill === 'boolean') result.autoFill = saved.autoFill;
+  if (['crkd', 'neouke'].includes(saved.guitarDevice)) result.guitarDevice = saved.guitarDevice;
+  if (typeof saved.midiDevice === 'string') result.midiDevice = saved.midiDevice;
+  if (typeof saved.soundFont === 'string') result.soundFont = saved.soundFont;
+  if (['STRUMSEQ', 'BOOM_CHICK', 'ARP_YELLOW', 'ARP_BLUE', 'ARP_ORANGE'].includes(saved.guitarMode)) result.guitarMode = saved.guitarMode;
+  if (typeof saved.autoStrum === 'boolean') result.autoStrum = saved.autoStrum;
+  if (typeof saved.autoHold === 'boolean') result.autoHold = saved.autoHold;
+  if (['MUTED_SYNC', 'DEDICATED_MIDI'].includes(saved.guitarNoise)) result.guitarNoise = saved.guitarNoise;
+  if (validNumber(saved.startCC, 0, 127)) result.startCC = saved.startCC;
+  const tracks = Object.keys(result.cc);
+  if (tracks.every(key => validNumber(saved.cc?.[key], 0, 127)) &&
+      new Set([...tracks.map(key => saved.cc[key]), result.startCC]).size === tracks.length + 1) result.cc = saved.cc;
+  else if (Object.values(result.cc).includes(result.startCC)) result.startCC = defaults.startCC;
+  if (Array.isArray(saved.programs) && saved.programs.length === 16 && saved.programs.every(n => validNumber(n, 0, 127)) && new Set(saved.programs).size === 16) result.programs = saved.programs;
+  for (const mask of Object.keys(result.chords)) {
+    const chord = saved.chords?.[mask];
+    if (Array.isArray(chord) && ['Maj', 'Min', 'Sus2', 'Sus4', '6th', 'Min6', '7th', 'Min7', '9th', 'Dim'].includes(chord[0]) && validNumber(chord[1], 0, 11) && validNumber(chord[2], 0, 11)) result.chords[mask] = chord;
+  }
+  const masks = Object.keys(defaultWhammy);
+  if (masks.every(mask => validNumber(saved.whammy?.[mask], 1, 31)) && new Set(masks.map(mask => saved.whammy[mask])).size === masks.length) result.whammy = saved.whammy;
+  if (keyboardCodes.every(code => typeof saved.keys?.[code] === 'string' && /^[A-Za-z][A-Za-z0-9]+$/.test(saved.keys[code])) && new Set(keyboardCodes.map(code => saved.keys[code])).size === keyboardCodes.length) result.keys = saved.keys;
+  return result;
+}
+
+export const settings = loadSettings();
+export function saveSettings() {
+  try { globalThis.localStorage.setItem(storageKey, JSON.stringify(settings)); return true; }
+  catch (error) { console.error('Could not save settings:', error); return false; }
+}
+
+export function routeProgramChange(program, arranger) {
+  if (!arranger.getState().isPlaying) return;
+  const index = settings.programs.indexOf(program);
+  if (index < 0) return;
+  if (index < 8) arranger.setVariation(index);
+  else if (index < 12) arranger.playFill(index - 8);
+  else arranger.playBreak(index - 12);
+}
+
+export function applyChordSettings() {
+  for (const [mask, chord] of Object.entries(settings.chords)) guitarChords[mask] = [...chord];
+}

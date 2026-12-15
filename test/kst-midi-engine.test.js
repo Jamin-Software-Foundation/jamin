@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.self = globalThis;
 const { createKstMidiEngine } = await import('../docs/kst-midi-engine.js');
+const { settings } = await import('../docs/settings.js');
 
 function createMockAudioEnv({ initError = false } = {}) {
   let now = 0;
@@ -190,6 +191,24 @@ test('MIDI style synthesizer connects each output to its mixer stem', async () =
     assert.ok(gate, `${stem} mixer gate`);
     assert.ok(env.connections.some(([, target, output]) => target === gate && output === index));
   }
+});
+
+test('changing the style SoundFont reloads it and reports a missing selection', async () => {
+  const env = createMockAudioEnv();
+  const entry = { name: 'Other.sf2', type: 'file', path: 'assets/VOICES/Other.sf2', imported: false };
+  env.rootDirJson.list.VOICES.children.push(entry);
+  const engine = createKstMidiEngine({ getAudio: () => env.audioCtx, ensureMixer: () => env.mixer, logger() {} });
+  const loops = { drums: {}, bass: {}, chords: {} };
+  const previous = settings.soundFont;
+  try {
+    settings.soundFont = '';
+    await engine.loadKstMidi(buildChordTestKst(), loops, env.rootDirJson);
+    settings.soundFont = entry.path;
+    await engine.loadKstMidi(buildChordTestKst(), loops, env.rootDirJson);
+    assert.equal(env.sentMessages.filter(message => message.type === 'init').length, 2);
+    settings.soundFont = 'missing.sf2';
+    await assert.rejects(engine.loadKstMidi(buildChordTestKst(), loops, env.rootDirJson), /Style SoundFont not found/);
+  } finally { settings.soundFont = previous; }
 });
 
 test('notes ending exactly on a loop boundary are released', async () => {
