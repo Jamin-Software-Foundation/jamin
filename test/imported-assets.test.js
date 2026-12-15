@@ -5,6 +5,7 @@ import { settings } from '../docs/settings.js';
 
 globalThis.self = globalThis;
 const { importAssets, mergeImportedAssets, readAsset, readAudioAsset, readAssetForTransfer, saveImportedAsset } = await import('../docs/imported-assets.js');
+const { resolveIrEntry } = await import('../docs/rig-bridge.js');
 
 const zip = entries => new File([fflate.zipSync(entries)], 'assets.zip');
 const tree = () => ({ name: 'assets', type: 'directory', children: [] });
@@ -107,4 +108,22 @@ test('import format controls WAV conversion, replacement and OGG quality', async
     await assert.rejects(importAssets(zip({
         [path]: audio, 'USER_MODELING/LiveDrum/Formats/ARRA.flac': audio
     }), context), /Duplicate ZIP entry/);
+});
+
+test('nested imported WAV IRs resolve by full path instead of a built-in basename', async t => {
+    const previousFormat = settings.importFormat;
+    t.after(() => { settings.importFormat = previousFormat; });
+    settings.importFormat = 'wav';
+    const path = 'USER_IR/Sub/Conic Long Echo Hall.wav';
+    const builtin = { name: 'Conic Long Echo Hall.wav', path: 'assets/USER_IR/Conic Long Echo Hall.wav', type: 'file' };
+    await importAssets(zip({ [path]: bytes('nested IR') }), null);
+    const root = await mergeImportedAssets({ name: 'assets', type: 'directory', children: [
+        { name: 'USER_IR', type: 'directory', children: [builtin] }
+    ] });
+    assert.equal(resolveIrEntry(root, builtin.path), builtin);
+    const entry = resolveIrEntry(root, path);
+    assert.deepEqual(entry, { path, imported: true });
+    const decoded = await readAudioAsset(entry, { decodeAudioData: async buffer => new TextDecoder().decode(buffer) });
+    assert.equal(decoded, 'nested IR');
+    assert.deepEqual(resolveIrEntry(null, builtin.path), { path: builtin.path, imported: false });
 });

@@ -2,15 +2,20 @@ import { createGuitarRig } from './guitar-rig-ui.js';
 import { readAudioAsset, getImportedIrPaths } from './imported-assets.js';
 import { createRegistrationManager } from './registrations.js';
 
+export function resolveIrEntry(root, irPath) {
+  const fileName = irPath.split('/').pop();
+  const dir = root?.list?.['assets']?.list?.['USER_IR'] || root?.list?.['USER_IR'];
+  const entry = dir?.list?.[fileName];
+  return entry?.path === irPath ? entry : { path: irPath, imported: !irPath.startsWith('assets/') };
+}
+
 export function initRigBridge({
   getAudio, ensureMixer, getRootDir, initializeAssets, voices, mixerState, mixerUpdaters,
   arranger, strummer, isGuitarEnabled, strumSeqBrowser, styleGroups,
   getSelectedStyle, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger, canRecall, getBandGuitar = () => null, onRigChange = () => {}
 }) {
   const rig = createGuitarRig(getAudio, ensureMixer, async (irPath) => {
-    const fileName = irPath.split('/').pop();
-    const dir = getRootDir()?.list?.['assets']?.list?.['USER_IR'] || getRootDir()?.list?.['USER_IR'];
-    const entry = dir?.list?.[fileName] || { path: irPath, imported: !irPath.startsWith('assets/') };
+    const entry = resolveIrEntry(getRootDir(), irPath);
     const buffer = await readAudioAsset(entry, getAudio());
     rig.getCabinet().setAudioBuffer(buffer, irPath);
   }, onRigChange, logger);
