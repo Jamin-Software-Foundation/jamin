@@ -71,7 +71,7 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
     if (resetSettings()) globalThis.location.reload();
     else { status.textContent = 'Settings could not be reset on this device.'; logger(status.textContent); }
   });
-  root.append(tabs, reset, status, content);
+  root.append(tabs, status, content, reset);
   const panels = {};
   const buttons = {};
   for (const name of ['General', 'MIDI', 'Guitar', 'Keyboard', 'Band']) {
@@ -80,6 +80,7 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
     const panel = document.createElement('section');
     panel.id = `settings-${name.toLowerCase()}`; panel.setAttribute('role', 'tabpanel');
     button.setAttribute('aria-controls', panel.id);
+	button.style.width = "100px";
     button.addEventListener('click', () => show(name));
     tabs.appendChild(button); content.appendChild(panel);
     panels[name] = panel; buttons[name] = button;

@@ -170,7 +170,7 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
     midiBtn.classList.remove('active');
     midiBtn.textContent = 'MIDI OFF';
     midiBtn.setAttribute('aria-pressed', 'false');
-    badge.innerText = 'MIDI disconnected';
+    badge.innerText = 'MIDI Off';
     badge.style.background = '#555';
     badge.style.color = '#fff';
     logger('MIDI OFF.');
@@ -224,7 +224,7 @@ export function initMidiAndKeyboard({ getAudio, voices, mixer, mixerState, callb
         midiBtn.classList.add('active');
         midiBtn.textContent = 'MIDI ON';
         midiBtn.setAttribute('aria-pressed', 'true');
-        badge.innerText = count ? `${count} MIDI input${count === 1 ? '' : 's'} connected` : 'No MIDI devices';
+        badge.innerText = count ? `${count} MIDI input${count === 1 ? '' : 's'}` : 'No MIDI devices';
         badge.style.background = count ? '#00e676' : '#ffb300';
         badge.style.color = '#000';
       };
