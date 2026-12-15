@@ -141,11 +141,41 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
     const mappedType = mapJaminChordType(type);
     const r = ((transposedRoot % 12) + 12) % 12;
     const b = ((transposedBass % 12) + 12) % 12;
-    const changed = mappedType !== currentChordType || r !== currentChordRoot || b !== currentBassRoot;
+    const bassChanged = mappedType !== currentChordType || b !== currentBassRoot;
+    const chordsChanged = mappedType !== currentChordType || r !== currentChordRoot;
     currentChordType = mappedType;
     currentChordRoot = r;
     currentBassRoot = b;
-    if (changed && isPlaying) synth.allNotesOff();
+    if (!isPlaying || (!bassChanged && !chordsChanged)) return;
+
+    synth.releaseStems(bassChanged, chordsChanged);
+    const sec = getCurrentSection();
+    if (!sec) return;
+    currentTick %= sec.lengthTicks;
+    if (getAudio().currentTime < lastAudioTime) return;
+    const held = new Map();
+    for (const ev of sec.playEvents) {
+      if (ev.relTick >= currentTick) break;
+      const status = ev.messageStatusByte & 0xf0;
+      const ch = ev.messageStatusByte & 0x0f;
+      const bass = KETRON_CHANNELS.BASS.includes(ch);
+      if (KETRON_CHANNELS.DRUMS.includes(ch) || mutedChannels.has(ch)
+        || !(bass ? bassChanged : chordsChanged)) continue;
+      const key = `${ch}:${ev.messageData[0]}`;
+      if (status === 0x90 && ev.messageData[1] > 0) {
+        if (!held.has(key)) held.set(key, []);
+        held.get(key).push(ev);
+      } else if (status === 0x80 || (status === 0x90 && ev.messageData[1] === 0)) {
+        held.get(key)?.shift();
+      }
+    }
+    const adaptFromMajor = sec.name.endsWith('_MAJ') && currentChordType !== 'MAJ';
+    for (const events of held.values()) {
+      for (const ev of events) {
+        const ch = ev.messageStatusByte & 0x0f;
+        synth.noteOn(ch, transposeNote(ev.messageData[0], ch, adaptFromMajor), ev.messageData[1]);
+      }
+    }
   }
 
   function stop() {

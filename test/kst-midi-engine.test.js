@@ -117,6 +117,99 @@ function buildRoundedSectionKst(zeroVelocity) {
   return buffer;
 }
 
+function buildTransitionKst() {
+  const bytes = [];
+  const pushVar = value => {
+    const encoded = [value & 0x7f];
+    while ((value >>= 7)) encoded.unshift((value & 0x7f) | 0x80);
+    bytes.push(...encoded);
+  };
+  const marker = (delta, text) => {
+    const label = new TextEncoder().encode(text);
+    pushVar(delta); bytes.push(0xff, 6, label.length, ...label);
+  };
+  for (const [index, quality] of ['MAJ', 'MIN'].entries()) {
+    marker(index ? 1440 : 0, `ARRA_${quality}`);
+    bytes.push(0, 0x95, index ? 67 : 64, 90);
+    bytes.push(0, 0x94, 36, 80, 0, 0x99, 42, 100);
+    pushVar(480); bytes.push(0x85, index ? 67 : 64, 0);
+    bytes.push(0, 0x84, 36, 0, 0, 0x89, 42, 0);
+  }
+  pushVar(1440); bytes.push(0xff, 0x2f, 0);
+  const buffer = new ArrayBuffer(22 + bytes.length);
+  const view = new DataView(buffer);
+  view.setUint32(0, 0x4d546864); view.setUint32(4, 6);
+  view.setUint16(10, 1); view.setUint16(12, 480);
+  view.setUint32(14, 0x4d54726b); view.setUint32(18, bytes.length);
+  new Uint8Array(buffer).set(bytes, 22);
+  return buffer;
+}
+
+test('chord changes release only affected stems and resume held notes in the new pattern', async t => {
+  const env = createMockAudioEnv();
+  const engine = createKstMidiEngine({ getAudio: () => env.audioCtx, ensureMixer: () => env.mixer, logger() {} });
+  t.after(() => engine.stop());
+  await engine.loadKstMidi(buildTransitionKst(), { drums: {}, bass: {}, chords: {} }, env.rootDirJson);
+  engine.start('ARRA', 120, 0);
+  env.advanceTime(0.25);
+  await new Promise(resolve => setTimeout(resolve, 15));
+  env.sentMessages.length = 0;
+
+  engine.setChord('Min', 2, 5);
+  assert.deepEqual(env.sentMessages, [
+    { type: 'releaseStems', bass: true, chords: true },
+    { type: 'noteOn', ch: 5, note: 69, vel: 90 },
+    { type: 'noteOn', ch: 4, note: 41, vel: 80 }
+  ]);
+  env.sentMessages.length = 0;
+  engine.setChord('Min', 2, 5);
+  assert.deepEqual(env.sentMessages, []);
+  engine.setChord('Min', 2, 7);
+  assert.deepEqual(env.sentMessages, [
+    { type: 'releaseStems', bass: true, chords: false },
+    { type: 'noteOn', ch: 4, note: 43, vel: 80 }
+  ]);
+
+  env.sentMessages.length = 0;
+  env.advanceTime(0.3);
+  await new Promise(resolve => setTimeout(resolve, 15));
+  assert.ok(env.sentMessages.some(m => m.type === 'noteOff' && m.ch === 5 && m.note === 69));
+  assert.ok(env.sentMessages.some(m => m.type === 'noteOff' && m.ch === 4 && m.note === 43));
+  assert.ok(env.sentMessages.some(m => m.type === 'noteOff' && m.ch === 9 && m.note === 42));
+});
+
+test('chord changes before a scheduled MIDI start do not trigger notes early', async t => {
+  const env = createMockAudioEnv();
+  const engine = createKstMidiEngine({ getAudio: () => env.audioCtx, ensureMixer: () => env.mixer, logger() {} });
+  t.after(() => engine.stop());
+  await engine.loadKstMidi(buildTransitionKst(), { drums: {}, bass: {}, chords: {} }, env.rootDirJson);
+  engine.start('ARRA', 120, 2, 0.25);
+  env.sentMessages.length = 0;
+  engine.setChord('Min', 2, 5);
+  assert.deepEqual(env.sentMessages, [{ type: 'releaseStems', bass: true, chords: true }]);
+});
+
+test('MIDI worklet releases selected stems without hard-stopping drum voices', async t => {
+  const previousProcessor = globalThis.AudioWorkletProcessor;
+  const previousRegister = globalThis.registerProcessor;
+  t.after(() => {
+    globalThis.AudioWorkletProcessor = previousProcessor;
+    globalThis.registerProcessor = previousRegister;
+  });
+  globalThis.AudioWorkletProcessor = class { constructor() { this.port = {}; } };
+  let Processor;
+  globalThis.registerProcessor = (name, processor) => { Processor = processor; };
+  await import('../docs/kst-midi-worklet.js');
+  const processor = new Processor();
+  const stops = [];
+  processor.synths = [0, 1, 2].map(index => ({ stopAll: force => stops.push([index, force]) }));
+  await processor.port.onmessage({ data: { type: 'releaseStems', bass: true, chords: true } });
+  assert.deepEqual(stops, [[1, false], [2, false]]);
+  stops.length = 0;
+  await processor.port.onmessage({ data: { type: 'allNotesOff' } });
+  assert.deepEqual(stops, [[0, true], [1, true], [2, true]]);
+});
+
 test('createKstMidiEngine transposes _MAJ patterns to Minor chords and fires notes', async () => {
   const env = createMockAudioEnv();
   const engine = createKstMidiEngine({

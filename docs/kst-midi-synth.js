@@ -129,6 +129,7 @@ export function createKstMidiSynth({ getAudio, ensureMixer, logger }) {
     pitchWheel: (ch, bend) => workletNode?.port.postMessage({ type: 'pitch', ch, bend }),
     noteOn: (ch, note, vel) => workletNode?.port.postMessage({ type: 'noteOn', ch, note, vel }),
     noteOff: (ch, note) => workletNode?.port.postMessage({ type: 'noteOff', ch, note }),
+    releaseStems: (bass, chords) => workletNode?.port.postMessage({ type: 'releaseStems', bass, chords }),
     allNotesOff: () => workletNode?.port.postMessage({ type: 'allNotesOff' })
   };
 }
