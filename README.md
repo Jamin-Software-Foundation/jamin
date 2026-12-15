@@ -172,7 +172,7 @@ Use **Import** to select a ZIP containing:
 
 Parent folders inside the ZIP are supported. Paths are validated, files are staged in IndexedDB, and a complete staged import replaces existing files atomically. Reimporting a path replaces that import; imported modeling audio takes precedence over a built-in file with the same normalized name.
 
-WAV audio is converted to Ogg Vorbis quality 4 in mono or stereo. FLAC and OGG are stored without conversion. Imported assets are local to the browser profile and subject to storage quotas.
+Under **Settings → General → Imports**, choose whether imported WAV files are kept unchanged, encoded as FLAC, or encoded as Ogg Vorbis. OGG defaults to quality 4 and supports whole-number qualities from -1 to 10. OGG encoding supports mono or stereo; FLAC supports up to eight channels and encodes the browser-decoded audio at 24-bit precision. Browser decoding may resample to the audio context's sample rate. Existing FLAC and OGG files are stored without conversion. Imported assets are local to the browser profile and subject to storage quotas.
 
 The **Storage** browser lists imported files, supports category/search filtering, backup ZIP export, staged-import cleanup, orphaned modeling-loop cleanup, and filtered or individual deletion.
 

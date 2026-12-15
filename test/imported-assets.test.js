@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
+import { settings } from '../docs/settings.js';
 
 globalThis.self = globalThis;
 const { importAssets, mergeImportedAssets, readAsset, readAudioAsset, readAssetForTransfer, saveImportedAsset } = await import('../docs/imported-assets.js');
+const { resolveIrEntry } = await import('../docs/rig-bridge.js');
 
 const zip = entries => new File([fflate.zipSync(entries)], 'assets.zip');
 const tree = () => ({ name: 'assets', type: 'directory', children: [] });
@@ -61,4 +63,67 @@ test('converts WAV to Ogg and restores the original decoded loop length', async 
     assert.equal((await readAudioAsset(received, context)).length, samples.length);
     await assert.rejects(saveImportedAsset('USER_IR/../bad.ogg', transferred.data), /Invalid asset path/);
     await assert.rejects(saveImportedAsset('USER_IR/bad.ogg', transferred.data, { frames: -1, sampleRate: 44100 }), /Invalid audio metadata/);
+});
+
+test('import format controls WAV conversion, replacement and OGG quality', async t => {
+    const previousFormat = settings.importFormat, previousQuality = settings.importOggQuality;
+    t.after(() => { settings.importFormat = previousFormat; settings.importOggQuality = previousQuality; });
+    const samples = Float32Array.from({ length: 4410 }, (_, i) => Math.sin(i / 10) * 0.2);
+    const context = {
+        decodeAudioData: async () => ({
+            numberOfChannels: 1, sampleRate: 44100, length: samples.length, getChannelData: () => samples
+        })
+    };
+    const path = 'USER_MODELING/LiveDrum/Formats/ARRA.WAV';
+    const audio = new Uint8Array([1, 2, 3]);
+    const entries = async () => (await mergeImportedAssets(tree())).list.USER_MODELING.list.LiveDrum.list.Formats.list;
+
+    settings.importFormat = 'wav';
+    await importAssets(zip({ [path]: audio }), null);
+    assert.deepEqual(new Uint8Array(await readAsset((await entries())['ARRA.WAV'])), audio);
+
+    settings.importFormat = 'flac';
+    await importAssets(zip({ [path]: audio }), context);
+    let files = await entries();
+    assert.equal(files['ARRA.WAV'], undefined);
+    const flac = new Uint8Array(await readAsset(files['ARRA.flac']));
+    assert.equal(new TextDecoder().decode(flac.subarray(0, 4)), 'fLaC');
+    const info = new DataView(flac.buffer, flac.byteOffset);
+    assert.equal((info.getUint32(18) >>> 12), 44100);
+    assert.equal(((info.getUint32(18) >>> 4) & 31) + 1, 24);
+    assert.equal(info.getUint32(22), samples.length);
+    assert.deepEqual((await readAssetForTransfer(files['ARRA.flac'])).audio, { frames: samples.length, sampleRate: 44100 });
+
+    settings.importFormat = 'ogg';
+    settings.importOggQuality = -1;
+    await importAssets(zip({ [path]: audio }), context);
+    files = await entries();
+    assert.equal(files['ARRA.flac'], undefined);
+    const lowQuality = new Uint8Array(await readAsset(files['ARRA.ogg']));
+    settings.importOggQuality = 10;
+    await importAssets(zip({ [path]: audio }), context);
+    const highQuality = new Uint8Array(await readAsset((await entries())['ARRA.ogg']));
+    assert.notEqual(lowQuality.length, highQuality.length);
+
+    await assert.rejects(importAssets(zip({
+        [path]: audio, 'USER_MODELING/LiveDrum/Formats/ARRA.flac': audio
+    }), context), /Duplicate ZIP entry/);
+});
+
+test('nested imported WAV IRs resolve by full path instead of a built-in basename', async t => {
+    const previousFormat = settings.importFormat;
+    t.after(() => { settings.importFormat = previousFormat; });
+    settings.importFormat = 'wav';
+    const path = 'USER_IR/Sub/Conic Long Echo Hall.wav';
+    const builtin = { name: 'Conic Long Echo Hall.wav', path: 'assets/USER_IR/Conic Long Echo Hall.wav', type: 'file' };
+    await importAssets(zip({ [path]: bytes('nested IR') }), null);
+    const root = await mergeImportedAssets({ name: 'assets', type: 'directory', children: [
+        { name: 'USER_IR', type: 'directory', children: [builtin] }
+    ] });
+    assert.equal(resolveIrEntry(root, builtin.path), builtin);
+    const entry = resolveIrEntry(root, path);
+    assert.deepEqual(entry, { path, imported: true });
+    const decoded = await readAudioAsset(entry, { decodeAudioData: async buffer => new TextDecoder().decode(buffer) });
+    assert.equal(decoded, 'nested IR');
+    assert.deepEqual(resolveIrEntry(null, builtin.path), { path: builtin.path, imported: false });
 });

@@ -48,6 +48,22 @@ test('settings restore valid values and reject malformed or ambiguous mappings',
   assert.equal(validKeyboardCode('IntlHash'), true);
 });
 
+test('import settings default to OGG quality 4 and validate restored choices', () => {
+  const load = value => loadSettings({ getItem: () => JSON.stringify(value) });
+  assert.equal(load({}).importFormat, 'ogg');
+  assert.equal(load({}).importOggQuality, 4);
+  for (const format of ['wav', 'flac', 'ogg']) {
+    assert.equal(load({ importFormat: format }).importFormat, format);
+  }
+  for (const quality of [-1, 0, 10]) {
+    assert.equal(load({ importOggQuality: quality }).importOggQuality, quality);
+  }
+  for (const quality of [-2, 11, 4.5, '4']) {
+    assert.equal(load({ importOggQuality: quality }).importOggQuality, 4);
+  }
+  assert.equal(load({ importFormat: 'mp3' }).importFormat, 'ogg');
+});
+
 test('legacy keyboard mappings retain assignments when adding the fill shortcut', () => {
   const keys = { ...settings.keys, KeyQ: 'F1' };
   delete keys.Backspace;

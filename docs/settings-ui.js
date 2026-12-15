@@ -132,6 +132,14 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
   document.getElementById('auto-fill').addEventListener('change', e => { autoFill.checked = e.target.checked; settings.autoFill = autoFill.checked; save(); });
   field(panels.General, 'Arranger auto-fill', autoFill);
 
+  heading(panels.General, 'Imports');
+  select(panels.General, 'Imported WAV format', [['ogg', 'OGG Vorbis'], ['flac', 'FLAC'], ['wav', 'Keep WAV']], settings.importFormat, value => {
+    settings.importFormat = value;
+    oggQuality.disabled = value !== 'ogg';
+  });
+  const oggQuality = number(panels.General, 'OGG quality (-1 to 10)', settings.importOggQuality, -1, 10, value => { settings.importOggQuality = value; });
+  oggQuality.disabled = settings.importFormat !== 'ogg';
+
   field(panels.MIDI, 'MIDI input device', midiSelect);
   const soundFont = select(panels.MIDI, 'KST style SoundFont', [['', 'General MIDI (automatic)']], settings.soundFont, value => { settings.soundFont = value; });
   heading(panels.MIDI, 'Generic mixer CC (0–127)');

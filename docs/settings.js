@@ -15,6 +15,7 @@ export const defaultBandAppId = 'jamin-software-foundation/jamin-band-v1';
 
 const defaults = {
   tempo: 120, autoFill: true, guitarDevice: 'crkd', midiDevice: 'all', soundFont: '',
+  importFormat: 'ogg', importOggQuality: 4,
   guitarMode: 'STRUMSEQ', autoStrum: true, autoHold: false, guitarNoise: 'MUTED_SYNC',
   cc: defaultCC, startCC: 23, programs: Array.from({ length: 16 }, (_, i) => i),
   chords: Object.fromEntries(Object.entries(guitarChords).filter(([mask]) => Number(mask) < 32)),
@@ -47,6 +48,8 @@ export function loadSettings(storage) {
   if (!saved || typeof saved !== 'object') return result;
   if (validNumber(saved.tempo, 20, 300)) result.tempo = saved.tempo;
   if (typeof saved.autoFill === 'boolean') result.autoFill = saved.autoFill;
+  if (['wav', 'flac', 'ogg'].includes(saved.importFormat)) result.importFormat = saved.importFormat;
+  if (validNumber(saved.importOggQuality, -1, 10)) result.importOggQuality = saved.importOggQuality;
   if (['crkd', 'neouke'].includes(saved.guitarDevice)) result.guitarDevice = saved.guitarDevice;
   if (typeof saved.midiDevice === 'string') result.midiDevice = saved.midiDevice;
   if (typeof saved.soundFont === 'string') result.soundFont = saved.soundFont;
