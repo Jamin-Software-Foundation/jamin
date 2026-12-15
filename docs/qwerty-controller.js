@@ -1,4 +1,5 @@
 import { keyboardChordKeys, keyboardModifiers } from './guitar-voicing.js';
+import { settings } from './settings.js';
 
 const chordCodes = keyboardChordKeys.map(([code]) => code);
 const arrows = { ArrowUp: 'up', ArrowDown: 'down' };
@@ -27,6 +28,7 @@ export class QwertyController {
     this.blurTarget = blurTarget;
     this.enabled = false;
     this.held = new Set();
+    this.pressedCodes = new Map();
     this.down = event => this.keyDown(event);
     this.up = event => this.keyUp(event);
     this.blur = () => this.clear();
@@ -61,7 +63,9 @@ export class QwertyController {
   }
 
   keyDown(event) {
-    const code = event.code === 'IntlHash' ? 'Backslash' : event.code;
+    const assigned = Object.values(settings.keys).includes(event.code);
+    const physical = event.code === 'IntlHash' && !assigned ? 'Backslash' : event.code;
+    const code = Object.keys(settings.keys).find(key => settings.keys[key] === physical) || (Object.hasOwn(settings.keys, physical) ? '' : physical);
     const altGr = code === 'AltRight' || this.isAltGrActive(event);
     if (event.isComposing || event.metaKey || (!altGr && (event.ctrlKey || event.altKey))) return;
 
@@ -74,10 +78,11 @@ export class QwertyController {
     if (code === 'Enter' && target?.closest?.('button, a, [role="button"]')) return;
 
     const digit = /^Digit([0-9])$/.exec(code);
+    const shifted = this.held.has('ShiftLeft') || this.held.has('ShiftRight');
     const commandMode = this.held.has('KeyM');
     let handled = true;
 
-    if (code === 'AltRight') {
+    if (code === 'AltRight' || code === 'ShiftLeft' || code === 'ShiftRight') {
       this.held.add(code);
     } else if (chordCodes.includes(code) || keyboardModifiers.includes(code)) {
       this.held.add(code);
@@ -93,13 +98,13 @@ export class QwertyController {
     } else if (digit) {
       const number = Number(digit[1]) || 10;
       if (altGr) {
-        if (commandMode) this.send('registration', number + (event.shiftKey ? 10 : 0));
-        else if (number <= 8 && !event.shiftKey) this.send('variation', number - 1);
-      } else if (commandMode && event.shiftKey) {
+        if (commandMode) this.send('registration', number + (shifted ? 10 : 0));
+        else if (number <= 8 && !shifted) this.send('variation', number - 1);
+      } else if (commandMode && shifted) {
         if (number === 1) this.send('command', 31);
         else if (number === 2) this.send('tap');
       } else {
-        this.send('command', number + (commandMode ? 20 : event.shiftKey ? 10 : 0));
+        this.send('command', number + (commandMode ? 20 : shifted ? 10 : 0));
       }
     } else if (commandMode && extraCommands[code]) {
       this.send(extraCommands[code]);
@@ -109,11 +114,15 @@ export class QwertyController {
     } else {
       handled = false;
     }
-    if (handled) event.preventDefault();
+    if (handled) {
+      if (this.held.has(code)) this.pressedCodes.set(event.code, code);
+      event.preventDefault();
+    }
   }
 
   keyUp(event) {
-    const code = event.code === 'IntlHash' ? 'Backslash' : event.code;
+    const code = this.pressedCodes.get(event.code);
+    this.pressedCodes.delete(event.code);
     if (!this.held.delete(code)) return;
     event.preventDefault();
     if (chordCodes.includes(code) || keyboardModifiers.includes(code)) this.updateChord();
@@ -122,6 +131,7 @@ export class QwertyController {
 
   clear() {
     this.held.clear();
+    this.pressedCodes.clear();
     this.send('chord', 0);
     this.send('release');
     this.send('command', 0);

@@ -2,10 +2,11 @@
 import { CRKDStrummerEngine } from './crkd-strummer-engine.js';
 import { crkdProfile } from './crkd-gamepad.js';
 import { QwertyController, isKeyboardPerformanceEvent } from './qwerty-controller.js';
+import { settings } from './settings.js';
 
 const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
-export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger, onGamepad = () => {}, onKeyboard = () => {}, onConnectionChange = () => {}, onMixerChange = () => {}, canControlTransport = () => true, onNoFretStrum = () => {} }) {
+export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger, onGamepad = () => {}, onKeyboard = () => {}, onConnectionChange = () => {}, onGuitarModeChange = () => {}, onMixerChange = () => {}, canControlTransport = () => true, onNoFretStrum = () => {} }) {
   const keyInput = document.getElementById('ctrl-key');
   const guitarBtn = document.getElementById('btn-guitar');
   const keyboardBtn = document.getElementById('btn-qwerty');
@@ -25,6 +26,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
   let lastButtons = '';
   let guitarConnected = false;
   let keyboardEnabled = false;
+  let neoUke = null, neoActive = false;
 
   function setConnected(connected) {
     if (connected === guitarConnected) return;
@@ -154,7 +156,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
 
   function setKeyboardEnabled(enabled) {
     if (keyboardEnabled === enabled) return;
-    if (enabled && guitarEnabled) setEnabled(false);
+    if (enabled) setEnabled(false);
     keyboardEnabled = enabled;
     keyboard.setEnabled(enabled);
     if (!enabled) strummer.stop();
@@ -191,6 +193,10 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
   }
 
   function setEnabled(enabled) {
+    if (!enabled) {
+      neoUke?.disconnect();
+      if (neoActive) { neoActive = false; neoDisconnected(); }
+    }
     if (guitarEnabled === enabled) return;
     if (enabled && keyboardEnabled) setKeyboardEnabled(false);
     guitarEnabled = enabled;
@@ -209,8 +215,28 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
     guitarBtn.textContent = guitarEnabled ? 'Guitar On' : 'Guitar Off';
     guitarBtn.classList.toggle('active', guitarEnabled);
   }
-  guitarBtn.addEventListener('click', () => setEnabled(!guitarEnabled));
+  guitarBtn.addEventListener('click', async () => {
+    if (settings.guitarDevice !== 'neouke') return setEnabled(!guitarEnabled);
+    if (neoActive) { setEnabled(false); return; }
+    if (keyboardEnabled) setKeyboardEnabled(false);
+    if (guitarEnabled) setEnabled(false);
+    guitarBtn.disabled = true;
+    try {
+      neoActive = await neoUke.connect();
+      guitarBtn.textContent = neoActive ? 'Guitar On' : 'Guitar Off';
+      guitarBtn.classList.toggle('active', neoActive);
+      guitarStatus.textContent = neoActive ? 'NeoUke connected' : 'Guitar off';
+      onGuitarModeChange();
+    } finally { guitarBtn.disabled = false; }
+  });
   keyboardBtn.addEventListener('click', () => setKeyboardEnabled(!keyboardEnabled));
 
-  return { strummer, isGuitarEnabled: () => guitarEnabled || keyboardEnabled, setEnabled, setKeyboardEnabled, applyKeyboardEvent };
+  function neoDisconnected() {
+    neoActive = false;
+    guitarBtn.textContent = 'Guitar Off'; guitarBtn.classList.remove('active');
+    guitarStatus.textContent = 'Guitar off';
+    onGuitarModeChange();
+  }
+  return { strummer, isGuitarEnabled: () => guitarEnabled || keyboardEnabled || neoActive, setEnabled, setKeyboardEnabled, applyKeyboardEvent,
+    setNeoUke: device => { neoUke = device; }, neoDisconnected };
 }
