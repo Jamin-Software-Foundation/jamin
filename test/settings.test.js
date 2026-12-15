@@ -4,6 +4,20 @@ import { loadSettings, settings, routeProgramChange, applyChordSettings } from '
 import { guitarChords } from '../docs/guitar-voicing.js';
 import { QwertyController } from '../docs/qwerty-controller.js';
 import { CRKDStrummerEngine } from '../docs/crkd-strummer-engine.js';
+import { keyboardKeyLabel } from '../docs/settings-ui.js';
+import { keyboardCodes } from '../docs/settings.js';
+
+test('keyboard labels describe the default action and key for every assignment', () => {
+  for (const code of keyboardCodes) {
+    const label = keyboardKeyLabel(code);
+    assert.doesNotMatch(label, /undefined/);
+    assert.match(label, /.+ \(.+\)$/);
+  }
+  assert.equal(keyboardKeyLabel('KeyQ'), 'F major chord (Q)');
+  assert.equal(keyboardKeyLabel('KeyX'), 'Chord bass: third (X)');
+  assert.equal(keyboardKeyLabel('Comma'), 'Break (with command modifier) (,)');
+  assert.match(keyboardKeyLabel('Digit1'), /Strum sequence.*AltGr: variation 1.*registration 1 \/ 11.*stop and reset.*\(1\)$/);
+});
 
 test('settings restore valid values and reject malformed or ambiguous mappings', () => {
   const saved = structuredClone(settings);

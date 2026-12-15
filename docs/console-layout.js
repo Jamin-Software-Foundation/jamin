@@ -177,7 +177,6 @@
     const midiSelect = document.createElement('select');
     midiSelect.id = 'midi-input-select';
     midiSelect.setAttribute('aria-label', 'MIDI input device');
-    midiSelect.style.cssText = 'width:100%; margin-top:6px;';
     midiSelect.add(new Option('All MIDI Devices', 'all'));
     old('settings-browser').appendChild(midiSelect);
     old('settings-browser').appendChild(old('band-config'));

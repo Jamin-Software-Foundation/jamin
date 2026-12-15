@@ -76,8 +76,7 @@ button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 .browser-area [hidden] { display: none !important; }
 .settings-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
 .settings-tabs [aria-selected="true"] { outline: 2px solid #ffd65a; }
-.settings-content { overflow: auto; max-height: 360px; }
-.settings-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0; }
+.settings-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
 .settings-field input:not([type="checkbox"]), .settings-field select { width: min(60%, 260px); }
 .settings-content fieldset { margin: 8px 0; }
 .browser-area .style-list button, .browser-area .patch-list button { margin: 0; }

@@ -1,4 +1,5 @@
 import { settings, saveSettings, applyChordSettings, keyboardCodes } from './settings.js';
+import { keyboardChordKeys } from './guitar-voicing.js';
 
 const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const colors = ['Green', 'Red', 'Yellow', 'Blue', 'Orange'];
@@ -9,6 +10,46 @@ const whammyNames = {
   24: 'Toggle pad', 7: 'Mute drums', 14: 'Mute bass', 28: 'Mute chords',
   25: 'Mute guitar', 19: 'Mute pad', 31: 'Stop and reset'
 };
+const keyActions = {
+  KeyZ: 'Chord bass: second', KeyX: 'Chord bass: third', KeyC: 'Chord: sus4',
+  KeyV: 'Chord: sixth', KeyB: 'Chord bass: fifth', KeyN: 'Chord: seventh',
+  ArrowUp: 'Strum up', ArrowDown: 'Strum down', ArrowLeft: 'Previous variation',
+  ArrowRight: 'Next variation', Insert: 'Switch variation bank', Enter: 'Start / end',
+  Escape: 'Stop', Delete: 'Strum sequence', Home: 'Boom chick', End: 'Arpeggio yellow',
+  PageUp: 'Arpeggio blue', PageDown: 'Arpeggio orange', KeyM: 'Command modifier',
+  Comma: 'Break (with command modifier)', Period: 'Fill (with command modifier)',
+  Slash: 'Tap tempo (with command modifier)', Minus: 'Transpose down (with command modifier)',
+  Equal: 'Transpose up (with command modifier)', AltRight: 'Variation / registration modifier',
+  ShiftLeft: 'Higher commands / registrations modifier', ShiftRight: 'Higher commands / registrations modifier'
+};
+const keyNames = {
+  BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backslash: '\\',
+  Comma: ',', Period: '.', Slash: '/', Minus: '-', Equal: '=',
+  ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
+  AltRight: 'Right Alt / AltGr', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift',
+  PageUp: 'Page Up', PageDown: 'Page Down'
+};
+
+export function keyboardKeyLabel(code) {
+  const name = keyNames[code] || code.replace(/^Key/, '').replace(/^Digit/, '');
+  const chord = keyboardChordKeys.find(([key]) => key === code);
+  if (chord) return `${notes[chord[2]]}${chord[1] === 'Min' ? ' minor' : ' major'} chord (${name})`;
+  const digit = /^Digit([0-9])$/.exec(code);
+  if (digit) {
+    const n = Number(digit[1]) || 10;
+    const actions = [
+      whammyNames[n] || `Unassigned command ${n}`,
+      whammyNames[n + 10] && `Shift: ${whammyNames[n + 10]}`,
+      whammyNames[n + 20] && `M: ${whammyNames[n + 20]}`,
+      n <= 8 && `AltGr: variation ${n}`,
+      `AltGr+M: registration ${n} / ${n + 10}`,
+      n === 1 && 'M+Shift: stop and reset',
+      n === 2 && 'M+Shift: tap tempo'
+    ].filter(Boolean);
+    return `${actions.join('; ')} (${name})`;
+  }
+  return `${keyActions[code]} (${name})`;
+}
 
 export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefaultsChange = () => {}, onTempoChange = () => {}, logger }) {
   const root = document.getElementById('settings-browser');
@@ -146,7 +187,7 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
     });
   }
   heading(panels.Keyboard, 'Performance keys');
-  const help = document.createElement('p'); help.textContent = 'Focus a field and press a key to assign it. Existing combinations use the assigned modifier and command keys.';
+  const help = document.createElement('p'); help.textContent = 'Labels show each action and its default key. Focus a field and press a key to reassign it. Existing combinations use the assigned modifier and command keys.';
   panels.Keyboard.appendChild(help);
   const keyInputs = {};
   for (const code of keyboardCodes) {
@@ -159,7 +200,7 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
       if (other) { settings.keys[other] = old; keyInputs[other].value = old; }
       settings.keys[code] = event.code; input.value = event.code; save();
     });
-    keyInputs[code] = field(panels.Keyboard, code, input);
+    keyInputs[code] = field(panels.Keyboard, keyboardKeyLabel(code), input);
   }
   bandConfig.hidden = false; panels.Band.appendChild(bandConfig);
   show('General');
