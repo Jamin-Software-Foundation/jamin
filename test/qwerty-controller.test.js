@@ -112,6 +112,33 @@ test('navigation keys select modes and switch banks with no repeated commands', 
   engine.stop();
 });
 
+test('Backspace triggers fill once per press, alongside the existing command shortcut', t => {
+  const previous = { ...settings.keys };
+  t.after(() => { settings.keys = previous; });
+  const { events, key, controller } = setup();
+  assert.equal(key('keydown', 'Backspace', { target: { closest: () => ({}) } }), false);
+  assert.equal(key('keydown', 'Backspace', { ctrlKey: true }), false);
+  assert.equal(key('keydown', 'Backspace'), true);
+  assert.equal(key('keydown', 'Backspace', { repeat: true }), true);
+  assert.equal(key('keyup', 'Backspace'), true);
+  key('keydown', 'Backspace');
+  key('keyup', 'Backspace');
+  key('keydown', 'KeyM');
+  key('keydown', 'Period');
+  key('keyup', 'KeyM');
+  assert.deepEqual(events.map(event => event.type), ['fill', 'fill', 'fill']);
+
+  settings.keys.Backspace = 'F1';
+  assert.equal(key('keydown', 'Backspace'), false);
+  assert.equal(key('keydown', 'F1'), true);
+  assert.equal(events.at(-1).type, 'fill');
+  key('keyup', 'F1');
+  controller.setEnabled(false);
+  const count = events.length;
+  assert.equal(key('keydown', 'F1'), false);
+  assert.equal(events.length, count);
+});
+
 test('numeric commands, variations and shortcuts do not capture browser shortcuts or typing', () => {
   const { events, key } = setup();
   assert.equal(key('keydown', 'Digit1', { ctrlKey: true }), false);
@@ -268,7 +295,8 @@ test('keyboard button connects the controller to arranger and voice routing', t 
   globalThis.window = { addEventListener() {}, removeEventListener() {} };
   const arranger = {
     requestVariation() {}, changeChord: (...chord) => calls.push(chord),
-    stopImmediate: () => calls.push('stop'), getState: () => ({ currentVariation: 0 })
+    stopImmediate: () => calls.push('stop'), playFill: variation => calls.push(['fill', variation]),
+    getState: () => ({ currentVariation: 2 })
   };
   const bridge = createCrkdBridge({
     getAudio: () => null, voices: { noteOnVoice() {}, noteOffVoice() {} }, arranger,
@@ -281,8 +309,11 @@ test('keyboard button connects the controller to arranger and voice routing', t 
   press('KeyW');
   press('ArrowDown');
   press('Escape');
+  press('Backspace');
   assert.ok(calls.some(call => Array.isArray(call) && call.join() === 'Maj,0,0'));
   assert.ok(calls.includes('stop'));
+  assert.ok(calls.some(call => Array.isArray(call) && call.join() === 'fill,2'));
+  assert.ok(sent.some(event => event.type === 'fill'));
   assert.ok(sent.some(event => event.type === 'strum'));
   get('btn-qwerty').click();
   assert.equal(bridge.isGuitarEnabled(), false);

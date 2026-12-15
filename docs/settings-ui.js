@@ -15,7 +15,7 @@ const keyActions = {
   KeyZ: 'Chord bass: second', KeyX: 'Chord bass: third', KeyC: 'Chord: sus4',
   KeyV: 'Chord: sixth', KeyB: 'Chord bass: fifth', KeyN: 'Chord: seventh',
   ArrowUp: 'Strum up', ArrowDown: 'Strum down', ArrowLeft: 'Previous variation',
-  ArrowRight: 'Next variation', Insert: 'Switch variation bank', Enter: 'Start / end',
+  ArrowRight: 'Next variation', Insert: 'Switch variation bank', Enter: 'Start / end', Backspace: 'Fill',
   Escape: 'Stop', Delete: 'Strum sequence', Home: 'Boom chick', End: 'Arpeggio yellow',
   PageUp: 'Arpeggio blue', PageDown: 'Arpeggio orange', KeyM: 'Command modifier',
   Comma: 'Break (with command modifier)', Period: 'Fill (with command modifier)',
