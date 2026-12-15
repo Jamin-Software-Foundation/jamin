@@ -195,7 +195,7 @@ Import processing is staged:
 
 1. Validate the ZIP and recognized roots.
 2. Reject unsafe paths and duplicate normalized entries.
-3. Convert WAV to Ogg Vorbis at quality 4.
+3. Keep WAV unchanged or encode it as FLAC or Ogg Vorbis according to General import settings (default: Ogg quality 4).
 4. Write entries to the `staging` object store.
 5. Commit staged entries and replace existing file keys in one transaction.
 

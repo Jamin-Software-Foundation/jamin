@@ -1,4 +1,5 @@
 import "./spessasynth/fflate.js";
+import { settings } from './settings.js';
 
 const folders = new Set(['VOICES', 'USER_MODELING', 'USER_STYLE', 'USER_IR']);
 const audioExtension = /\.(wav|ogg|flac)$/i;
@@ -51,11 +52,16 @@ async function clearStaging(db, id) {
     await transactionDone(tx);
 }
 
-async function encodeWav(data, audioContext) {
+async function encodeWav(data, audioContext, format, quality) {
     const audio = await audioContext.decodeAudioData(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
-    if (audio.numberOfChannels > 2) throw new Error('WAV files with more than two channels are not supported.');
-    const { default: createEncoder } = await import('./vendor/encode-ogg/ogg-encode.js');
-    const encoder = await createEncoder({ sampleRate: audio.sampleRate, channels: audio.numberOfChannels, quality: 4 });
+    const maxChannels = format === 'ogg' ? 2 : 8;
+    if (audio.numberOfChannels > maxChannels) throw new Error(`${format.toUpperCase()} encoding supports at most ${maxChannels} channels.`);
+    const { default: createEncoder } = format === 'ogg'
+        ? await import('./vendor/encode-ogg/ogg-encode.js')
+        : await import('./vendor/encode-flac.bundle.js');
+    const encoder = await createEncoder(format === 'ogg'
+        ? { sampleRate: audio.sampleRate, channels: audio.numberOfChannels, quality }
+        : { sampleRate: audio.sampleRate, channels: audio.numberOfChannels, bitDepth: 24, frames: audio.length });
     try {
         const chunks = [];
         for (let offset = 0; offset < audio.length; offset += 16384) {
@@ -63,14 +69,22 @@ async function encodeWav(data, audioContext) {
                 audio.getChannelData(i).subarray(offset, Math.min(offset + 16384, audio.length)));
             chunks.push(encoder.encode(channels));
         }
-        // Some browser decoders discard the last Vorbis block; retain a looped tail for them.
-        const tail = Array.from({ length: audio.numberOfChannels }, (_, i) => {
-            const samples = audio.getChannelData(i);
-            return Float32Array.from({ length: 128 }, (_, j) => samples[j % samples.length]);
-        });
-        chunks.push(encoder.encode(tail));
+        if (format === 'ogg') {
+            // Some browser decoders discard the last Vorbis block; retain a looped tail for them.
+            const tail = Array.from({ length: audio.numberOfChannels }, (_, i) => {
+                const samples = audio.getChannelData(i);
+                return Float32Array.from({ length: 128 }, (_, j) => samples[j % samples.length]);
+            });
+            chunks.push(encoder.encode(tail));
+        }
         chunks.push(encoder.flush());
-        return { blob: new Blob(chunks, { type: 'audio/ogg' }), frames: audio.length, sampleRate: audio.sampleRate };
+        let blob = new Blob(chunks, { type: format === 'ogg' ? 'audio/ogg' : 'audio/flac' });
+        if (format === 'flac') {
+            const head = encoder.head();
+            if (!head) throw new Error('FLAC encoder did not produce a header.');
+            blob = new Blob([head, blob.slice(head.length)], { type: 'audio/flac' });
+        }
+        return { blob, frames: audio.length, sampleRate: audio.sampleRate };
     } finally {
         encoder.free();
     }
@@ -104,6 +118,7 @@ async function validateZip(file) {
 }
 
 export async function importAssets(file, audioContext, progress = () => {}) {
+    const { importFormat, importOggQuality } = settings;
     const db = await openDatabase();
     const id = crypto.randomUUID();
     let active = 0;
@@ -132,7 +147,7 @@ export async function importAssets(file, audioContext, progress = () => {}) {
             if (entry.name.endsWith('/')) return;
             const path = importPath(entry.name);
             if (!path) return;
-            const target = path.replace(/\.wav$/i, '.ogg');
+            const target = importFormat === 'wav' ? path : path.replace(/\.wav$/i, `.${importFormat}`);
             const identity = target.startsWith('USER_MODELING/') ? target.replace(audioExtension, '') : target;
             if (seen.has(identity.toLowerCase())) throw new Error(`Duplicate ZIP entry: ${target}`);
             seen.add(identity.toLowerCase());
@@ -149,8 +164,8 @@ export async function importAssets(file, audioContext, progress = () => {}) {
                 active--;
                 writes = writes.then(async () => {
                     const blob = new Blob(chunks);
-                    const value = /\.wav$/i.test(path)
-                        ? await encodeWav(new Uint8Array(await blob.arrayBuffer()), audioContext)
+                    const value = /\.wav$/i.test(path) && importFormat !== 'wav'
+                        ? await encodeWav(new Uint8Array(await blob.arrayBuffer()), audioContext, importFormat, importOggQuality)
                         : blob;
                     pendingBatch.push([target, value]);
                     count++;
