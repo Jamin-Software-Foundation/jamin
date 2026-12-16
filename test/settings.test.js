@@ -15,10 +15,10 @@ test('keyboard labels describe the default action and key for every assignment',
     assert.match(label, /.+ \(.+\)$/);
   }
   assert.equal(keyboardKeyLabel('KeyQ'), 'F major chord (Q)');
-  assert.equal(keyboardKeyLabel('KeyX'), 'Chord bass: third (X)');
-  assert.equal(keyboardKeyLabel('Comma'), 'Break (with command modifier) (,)');
+  assert.equal(keyboardKeyLabel('KeyX'), 'D bass: fifth (X)');
+  assert.equal(keyboardKeyLabel('Comma'), 'G# bass: fifth (,)');
   assert.equal(keyboardKeyLabel('Backspace'), 'Fill (Backspace)');
-  assert.match(keyboardKeyLabel('Digit1'), /Strum sequence.*AltGr: variation 1.*registration 1 \/ 11.*stop and reset.*\(1\)$/);
+  assert.match(keyboardKeyLabel('F1'), /Strum sequence.*Shift: Mute drums.*Ctrl: registration 1; Alt: registration 11.*\(F1\)$/);
 });
 
 test('settings restore valid values and reject malformed or ambiguous mappings', () => {
@@ -27,6 +27,7 @@ test('settings restore valid values and reject malformed or ambiguous mappings',
   saved.chords[4] = ['Min7', 3, 10];
   saved.programs[8] = 45;
   saved.keys.KeyQ = 'F1';
+  saved.keys.F1 = 'KeyQ';
   const restored = loadSettings({ getItem: () => JSON.stringify(saved) });
   assert.equal(restored.tempo, 145);
   assert.deepEqual(restored.chords[4], ['Min7', 3, 10]);
@@ -42,7 +43,7 @@ test('settings restore valid values and reject malformed or ambiguous mappings',
   assert.deepEqual(invalid.chords[4], ['Maj', 0, 0]);
   assert.equal(invalid.programs[8], 8);
   assert.equal(invalid.keys.KeyQ, 'KeyQ');
-  saved.keys = { ...settings.keys, KeyQ: 'ControlLeft' };
+  saved.keys = { ...settings.keys, KeyQ: 'MetaLeft' };
   assert.equal(loadSettings({ getItem: () => JSON.stringify(saved) }).keys.KeyQ, 'KeyQ');
   assert.equal(validKeyboardCode('MetaRight'), false);
   assert.equal(validKeyboardCode('IntlHash'), true);
@@ -65,7 +66,7 @@ test('import settings default to OGG quality 4 and validate restored choices', (
 });
 
 test('legacy keyboard mappings retain assignments when adding the fill shortcut', () => {
-  const keys = { ...settings.keys, KeyQ: 'F1' };
+  const keys = { ...settings.keys, KeyQ: 'F1', F1: 'KeyQ' };
   delete keys.Backspace;
   const restore = () => loadSettings({ getItem: () => JSON.stringify({ keys }) }).keys;
   assert.equal(restore().KeyQ, 'F1');
@@ -74,9 +75,19 @@ test('legacy keyboard mappings retain assignments when adding the fill shortcut'
   keys.KeyQ = 'Backspace';
   const migrated = restore();
   assert.equal(migrated.KeyQ, 'Backspace');
-  assert.equal(migrated.Backspace, 'KeyQ');
+  assert.equal(migrated.Backspace, 'F1');
   assert.equal(new Set(Object.values(migrated)).size, keyboardCodes.length);
   assert.deepEqual(loadSettings({ getItem: () => JSON.stringify({ keys: migrated }) }).keys, migrated);
+});
+
+test('legacy assignments survive introduction of function and modifier keys', () => {
+  const keys = { ...settings.keys, KeyQ: 'F1' };
+  for (const code of ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'ControlLeft', 'ControlRight', 'AltLeft', 'IntlBackslash']) delete keys[code];
+  const restored = loadSettings({ getItem: () => JSON.stringify({ keys }) }).keys;
+  assert.equal(restored.KeyQ, 'F1');
+  assert.equal(restored.F1, 'KeyQ');
+  assert.equal(restored.ControlLeft, 'ControlLeft');
+  assert.equal(new Set(Object.values(restored)).size, keyboardCodes.length);
 });
 
 test('chunked SoundFont directories retain their unique traversal paths', () => {

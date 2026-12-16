@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { QwertyController, isKeyboardPerformanceEvent } from '../docs/qwerty-controller.js';
-import { guitarChords, keyboardChordKeys, keyboardModifiers, resolveSixStringVoicing } from '../docs/guitar-voicing.js';
+import { guitarChords, keyboardChordKeys, keyboardModifiers, keyboardBassThirdKeys, keyboardBassFifthKeys, resolveSixStringVoicing } from '../docs/guitar-voicing.js';
 import { CRKDStrummerEngine } from '../docs/crkd-strummer-engine.js';
 import { createBandPerformance } from '../docs/band-performance.js';
 import { createCrkdBridge } from '../docs/crkd-bridge.js';
@@ -36,6 +36,45 @@ function setup() {
   return { controller, events, key, blur: () => blurListeners.get('blur')() };
 }
 
+function mockKeyboardLock(t, doc) {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const calls = [];
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
+    keyboard: { lock: async () => { calls.push('lock'); }, unlock: () => { calls.push('unlock'); } }
+  } });
+  t.after(() => descriptor ? Object.defineProperty(globalThis, 'navigator', descriptor) : delete globalThis.navigator);
+  doc.documentElement = { requestFullscreen: async () => { doc.fullscreenElement = doc.documentElement; calls.push('fullscreen'); } };
+  doc.exitFullscreen = async () => { doc.fullscreenElement = null; calls.push('exit'); };
+  return calls;
+}
+
+test('all columns resolve slash basses and vertical chord combinations in either order', () => {
+  for (let column = 0; column < 12; column++) {
+    const root = keyboardChordKeys[column][2], minorRoot = keyboardChordKeys[column + 12][2];
+    const major = keyboardChordKeys[column][0], minor = keyboardChordKeys[column + 12][0];
+    const third = keyboardBassThirdKeys[column], fifth = keyboardBassFifthKeys[column];
+    const cases = [
+      [[major], ['Maj', root, root]], [[minor], ['Min', minorRoot, minorRoot]],
+      [[third], ['Maj', root, (root + 4) % 12]],
+      [[major, minor], ['Sus4', root, root]],
+      [[major, third], ['Maj', root, (root + 2) % 12]]
+    ];
+    if (fifth) cases.push(
+      [[fifth], ['Maj', root, (root + 7) % 12]],
+      [[major, fifth], ['7th', root, root]],
+      [[minor, fifth], ['Min7', minorRoot, minorRoot]],
+      [[third, fifth], ['6th', root, root]]
+    );
+    for (const [keys, expected] of cases) for (const order of [keys, [...keys].reverse()]) {
+      const { events, key } = setup();
+      for (const code of order) key('keydown', code);
+      assert.deepEqual(guitarChords[events.at(-1).value], expected, order.join('+'));
+      for (const code of order) key('keyup', code);
+      assert.deepEqual(events.at(-1), { type: 'chord', value: 0 });
+    }
+  }
+});
+
 test('all mapped chord keys and modifiers resolve to the requested intervals', () => {
   for (const [index, [, quality, root]] of keyboardChordKeys.entries()) {
     const definitions = keyboardModifiers.map((_, modifier) => guitarChords[32 + index * keyboardModifiers.length + modifier]);
@@ -57,16 +96,17 @@ test('all mapped chord keys and modifiers resolve to the requested intervals', (
 
 test('chords stage on either modifier order, strum releases only after all arrows, and blur panics', () => {
   const { events, key, blur } = setup();
-  key('keydown', 'KeyX');
+  key('keydown', 'KeyZ');
+  assert.deepEqual(guitarChords[events.at(-1).value], ['Maj', 0, 7]);
   key('keydown', 'KeyW');
-  assert.deepEqual(guitarChords[events.at(-1).value], ['Maj', 0, 4]);
+  assert.deepEqual(guitarChords[events.at(-1).value], ['7th', 0, 0]);
   key('keydown', 'ArrowUp');
   key('keydown', 'ArrowDown');
   key('keyup', 'ArrowUp');
   assert.equal(events.at(-1).type, 'strum');
   key('keyup', 'ArrowDown');
   assert.equal(events.at(-1).type, 'release');
-  key('keyup', 'KeyX');
+  key('keyup', 'KeyZ');
   assert.deepEqual(guitarChords[events.at(-1).value], ['Maj', 0, 0]);
   blur();
   assert.deepEqual(events.slice(-3).map(event => [event.type, event.value]), [['chord', 0], ['release', undefined], ['command', 0]]);
@@ -112,24 +152,23 @@ test('navigation keys select modes and switch banks with no repeated commands', 
   engine.stop();
 });
 
-test('Backspace triggers fill once per press, alongside the existing command shortcut', t => {
+test('Backspace triggers fill once per press', t => {
   const previous = { ...settings.keys };
   t.after(() => { settings.keys = previous; });
   const { events, key, controller } = setup();
   assert.equal(key('keydown', 'Backspace', { target: { closest: () => ({}) } }), false);
-  assert.equal(key('keydown', 'Backspace', { ctrlKey: true }), false);
   assert.equal(key('keydown', 'Backspace'), true);
   assert.equal(key('keydown', 'Backspace', { repeat: true }), true);
   assert.equal(key('keyup', 'Backspace'), true);
   key('keydown', 'Backspace');
   key('keyup', 'Backspace');
-  key('keydown', 'KeyM');
-  key('keydown', 'Period');
-  key('keyup', 'KeyM');
-  assert.deepEqual(events.map(event => event.type), ['fill', 'fill', 'fill']);
+  assert.deepEqual(events.map(event => event.type), ['fill', 'fill']);
 
   settings.keys.Backspace = 'F1';
-  assert.equal(key('keydown', 'Backspace'), false);
+  settings.keys.F1 = 'Backspace';
+  assert.equal(key('keydown', 'Backspace'), true);
+  assert.equal(events.at(-1).value, 1);
+  key('keyup', 'Backspace');
   assert.equal(key('keydown', 'F1'), true);
   assert.equal(events.at(-1).type, 'fill');
   key('keyup', 'F1');
@@ -139,37 +178,35 @@ test('Backspace triggers fill once per press, alongside the existing command sho
   assert.equal(events.length, count);
 });
 
-test('numeric commands, variations and shortcuts do not capture browser shortcuts or typing', () => {
+test('function keys address modes, mutes and registrations with either modifier', () => {
   const { events, key } = setup();
-  assert.equal(key('keydown', 'Digit1', { ctrlKey: true }), false);
   assert.equal(key('keydown', 'KeyW', { target: { closest: () => ({}) } }), false);
-  key('keydown', 'Digit0');
-  key('keydown', 'ShiftLeft');
-  key('keydown', 'Digit1', { shiftKey: true });
-  key('keyup', 'ShiftLeft');
-  key('keydown', 'KeyM');
-  key('keydown', 'Digit0');
-  key('keydown', 'ShiftLeft');
-  key('keydown', 'Digit1', { shiftKey: true });
-  key('keyup', 'ShiftLeft');
-  key('keyup', 'KeyM');
-  assert.deepEqual(events.map(event => event.value), [10, 11, 30, 31]);
-  for (let number = 1; number <= 8; number++) {
-    const before = events.length;
-    key('keydown', 'AltRight');
-    key('keydown', `Digit${number}`);
-    key('keyup', `Digit${number}`);
-    key('keyup', 'AltRight');
-    assert.deepEqual(events.slice(before), [{ type: 'variation', value: number - 1 }]);
+  const run = (modifier, number) => {
+    if (modifier) key('keydown', modifier);
+    key('keydown', `F${number}`);
+    key('keydown', `F${number}`, { repeat: true });
+    key('keyup', `F${number}`);
+    if (modifier) key('keyup', modifier);
+  };
+  for (let n = 1; n <= 12; n++) run(null, n);
+  assert.deepEqual(events.map(e => e.value), [1, 2, 4, 8, 16, 3, 5, 12, 24, 31, undefined, undefined]);
+  for (const modifier of ['ShiftLeft', 'ShiftRight']) {
+    const start = events.length;
+    for (let n = 1; n <= 5; n++) run(modifier, n);
+    assert.deepEqual(events.slice(start).map(e => e.value), [7, 14, 28, 25, 19]);
   }
-  key('keydown', 'KeyM');
+  for (const [modifier, offset] of [['ControlLeft', 0], ['ControlRight', 0], ['AltLeft', 10], ['AltRight', 10]]) {
+    const start = events.length;
+    for (let n = 1; n <= 10; n++) run(modifier, n);
+    assert.deepEqual(events.slice(start).map(e => e.value), Array.from({ length: 10 }, (_, i) => i + 1 + offset));
+  }
+  key('keydown', 'ControlLeft');
   key('keydown', 'AltRight');
-  key('keydown', 'ShiftRight');
-  key('keydown', 'Digit0', { shiftKey: true });
-  key('keyup', 'ShiftRight');
+  key('keydown', 'F1', { getModifierState: name => name === 'AltGraph' });
+  assert.deepEqual(events.at(-1), { type: 'registration', value: 11 });
+  key('keyup', 'F1');
   key('keyup', 'AltRight');
-  key('keyup', 'KeyM');
-  assert.deepEqual(events.at(-1), { type: 'registration', value: 20 });
+  key('keyup', 'ControlLeft');
 });
 
 test('remapped keys release their original actions and logical shift controls commands', t => {
@@ -179,19 +216,19 @@ test('remapped keys release their original actions and logical shift controls co
   settings.keys.KeyQ = 'IntlHash';
   key('keydown', 'IntlHash');
   assert.deepEqual(guitarChords[events.at(-1).value], ['Maj', 5, 5]);
-  settings.keys.KeyQ = 'F1';
+  settings.keys.KeyQ = 'F1'; settings.keys.F1 = 'KeyQ';
   key('keyup', 'IntlHash');
   assert.deepEqual(events.at(-1), { type: 'chord', value: 0 });
 
   settings.keys.ShiftLeft = 'KeyQ';
-  settings.keys.KeyQ = 'ShiftLeft';
+  settings.keys.F1 = 'ShiftLeft';
   key('keydown', 'ShiftLeft');
-  key('keydown', 'Digit1', { shiftKey: true });
   assert.deepEqual(events.at(-1), { type: 'command', value: 1 });
   key('keyup', 'ShiftLeft');
   key('keydown', 'KeyQ');
-  key('keydown', 'Digit1');
-  assert.deepEqual(events.at(-1), { type: 'command', value: 11 });
+  key('keydown', 'ShiftLeft');
+  assert.deepEqual(events.at(-1), { type: 'command', value: 7 });
+  key('keyup', 'ShiftLeft');
   key('keyup', 'KeyQ');
   key('keydown', 'IntlHash');
   assert.ok(events.at(-1).type === 'chord');
@@ -209,7 +246,7 @@ test('keyboard chords commit and release through the existing strummer engine', 
   engine.playMode = 'ARP_YELLOW';
   const { events, key } = setup();
   key('keydown', 'KeyW');
-  key('keydown', 'KeyN');
+  key('keydown', 'KeyZ');
   key('keydown', 'ArrowDown');
   for (const event of events) {
     if (event.type === 'chord') engine.handleFretChange(event.value);
@@ -274,7 +311,7 @@ test('only assigned remote MIDI events reach the player and live metadata', () =
   assert.deepEqual(published, [[144, 60, 100]]);
 });
 
-test('keyboard button connects the controller to arranger and voice routing', t => {
+test('keyboard button connects the controller to arranger and voice routing', async t => {
   mockAudioRuntime(t);
   const savedDocument = globalThis.document, savedWindow = globalThis.window;
   t.after(() => { globalThis.document = savedDocument; globalThis.window = savedWindow; });
@@ -293,6 +330,7 @@ test('keyboard button connects the controller to arranger and voice routing', t 
     removeEventListener: type => listeners.delete(type)
   };
   globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  const lockCalls = mockKeyboardLock(t, globalThis.document);
   const arranger = {
     requestVariation() {}, changeChord: (...chord) => calls.push(chord),
     stopImmediate: () => calls.push('stop'), playFill: variation => calls.push(['fill', variation]),
@@ -303,7 +341,7 @@ test('keyboard button connects the controller to arranger and voice routing', t 
     mixerState: {}, mixerUpdaters: {}, getRegs: () => null,
     onKeyboard: event => sent.push(event), onConnectionChange: connected => calls.push(connected)
   });
-  get('btn-qwerty').click();
+  await get('btn-qwerty').click();
   bridge.strummer.playMode = 'ARP_YELLOW';
   const press = code => listeners.get('keydown')({ code, target: {}, preventDefault() {} });
   press('KeyW');
@@ -315,10 +353,50 @@ test('keyboard button connects the controller to arranger and voice routing', t 
   assert.ok(calls.some(call => Array.isArray(call) && call.join() === 'fill,2'));
   assert.ok(sent.some(event => event.type === 'fill'));
   assert.ok(sent.some(event => event.type === 'strum'));
-  get('btn-qwerty').click();
+  await get('btn-qwerty').click();
   assert.equal(bridge.isGuitarEnabled(), false);
   assert.equal(calls.at(-1), false);
-  assert.equal(listeners.size, 0);
+  assert.equal(listeners.has('keydown'), false);
+  assert.deepEqual(lockCalls, ['fullscreen', 'lock', 'unlock', 'exit']);
+});
+
+test('keyboard lock failure is reported and leaving fullscreen disables input', async t => {
+  mockAudioRuntime(t);
+  const savedDocument = globalThis.document, savedWindow = globalThis.window;
+  t.after(() => { globalThis.document = savedDocument; globalThis.window = savedWindow; });
+  const elements = new Map(), listeners = new Map(), messages = [];
+  const get = id => {
+    if (!elements.has(id)) elements.set(id, {
+      style: {}, value: 'C', classList: { toggle() {} }, setAttribute() {}, blur() {},
+      addEventListener(type, handler) { this[type] = handler; }
+    });
+    return elements.get(id);
+  };
+  globalThis.document = {
+    getElementById: get,
+    addEventListener: (type, handler) => listeners.set(type, handler),
+    removeEventListener: type => listeners.delete(type)
+  };
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  const calls = mockKeyboardLock(t, document);
+  navigator.keyboard.lock = async () => { throw new Error('denied'); };
+  const bridge = createCrkdBridge({
+    getAudio: () => null, voices: {}, arranger: {}, mixerState: {}, mixerUpdaters: {}, getRegs: () => null,
+    logger: message => messages.push(message)
+  });
+  await get('btn-qwerty').click();
+  assert.equal(bridge.isGuitarEnabled(), false);
+  assert.match(messages.at(-1), /denied/);
+  assert.equal(document.fullscreenElement, null);
+  assert.deepEqual(calls, ['fullscreen', 'exit']);
+  navigator.keyboard.lock = async () => { calls.push('lock'); };
+  await get('btn-qwerty').click();
+  assert.equal(bridge.isGuitarEnabled(), true);
+  document.fullscreenElement = null;
+  listeners.get('fullscreenchange')();
+  assert.equal(bridge.isGuitarEnabled(), false);
+  assert.equal(listeners.has('keydown'), false);
+  assert.equal(calls.at(-1), 'unlock');
 });
 
 test('enabling keyboard cancels a pending NeoUke connection and mode follows its connection', async t => {
@@ -335,6 +413,7 @@ test('enabling keyboard cancels a pending NeoUke connection and mode follows its
   };
   globalThis.document = { getElementById: get, addEventListener() {}, removeEventListener() {} };
   globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  mockKeyboardLock(t, globalThis.document);
   const bridge = createCrkdBridge({
     getAudio: () => null, voices: {}, arranger: {}, mixerState: {}, mixerUpdaters: {}, getRegs: () => null,
     onGuitarModeChange: () => modes.push(bridge.isGuitarEnabled())
@@ -346,11 +425,11 @@ test('enabling keyboard cancels a pending NeoUke connection and mode follows its
   });
   settings.guitarDevice = 'neouke';
   const pending = get('btn-guitar').click();
-  get('btn-qwerty').click();
+  await get('btn-qwerty').click();
   assert.equal(cancelled, true);
   resolve(); await pending;
   assert.equal(bridge.isGuitarEnabled(), true);
-  get('btn-qwerty').click();
+  await get('btn-qwerty').click();
   cancelled = false;
   const connected = get('btn-guitar').click();
   resolve(); await connected;

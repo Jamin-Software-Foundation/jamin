@@ -1,14 +1,14 @@
-import { guitarChords, keyboardChordKeys, keyboardModifiers } from './guitar-voicing.js';
+import { guitarChords, keyboardChordKeys, keyboardBassThirdKeys, keyboardBassFifthKeys } from './guitar-voicing.js';
 
 const storageKey = 'jamin-settings-v1';
 export const defaultCC = { drums: 12, bass: 13, chords: 14, voice1: 16, voice2: 17, master: 15 };
 export const defaultWhammy = { 1: 1, 2: 2, 4: 4, 8: 8, 16: 16, 3: 3, 5: 5, 12: 12, 24: 24, 7: 7, 14: 14, 28: 28, 25: 25, 19: 19, 31: 31 };
 export const keyboardCodes = [...new Set([
-  ...keyboardChordKeys.map(([code]) => code), ...keyboardModifiers.slice(1),
+  ...keyboardChordKeys.map(([code]) => code), ...keyboardBassThirdKeys, ...keyboardBassFifthKeys,
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Insert', 'Enter', 'Escape', 'Backspace',
-  'Delete', 'Home', 'End', 'PageUp', 'PageDown', 'KeyM', 'Comma', 'Period', 'Slash',
-  'Minus', 'Equal', ...Array.from({ length: 10 }, (_, i) => `Digit${i}`), 'AltRight',
-  'ShiftLeft', 'ShiftRight'
+  'Delete', 'Home', 'End', 'PageUp', 'PageDown',
+  ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
+  'AltLeft', 'AltRight', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight'
 ])];
 
 export const defaultBandAppId = 'jamin-software-foundation/jamin-band-v1';
@@ -28,7 +28,7 @@ function validNumber(value, min, max) {
 }
 
 export function validKeyboardCode(code) {
-  return typeof code === 'string' && /^[A-Za-z][A-Za-z0-9]+$/.test(code) && !/^(Control|Meta)(Left|Right)$/.test(code);
+  return typeof code === 'string' && /^[A-Za-z][A-Za-z0-9]+$/.test(code) && !/^Meta(Left|Right)$/.test(code);
 }
 
 export function bandTextError(key, value) {
@@ -69,14 +69,22 @@ export function loadSettings(storage) {
   }
   const masks = Object.keys(defaultWhammy);
   if (masks.every(mask => validNumber(saved.whammy?.[mask], 1, 31)) && new Set(masks.map(mask => saved.whammy[mask])).size === masks.length) result.whammy = saved.whammy;
-  if (saved.keys && !Object.hasOwn(saved.keys, 'Backspace')) {
-    const oldCodes = keyboardCodes.filter(code => code !== 'Backspace');
-    const assigned = new Set(oldCodes.map(code => saved.keys[code]));
-    if (oldCodes.every(code => validKeyboardCode(saved.keys[code])) && assigned.size === oldCodes.length) {
-      saved.keys.Backspace = assigned.has('Backspace') ? oldCodes.find(code => !assigned.has(code)) : 'Backspace';
+  if (saved.keys && typeof saved.keys === 'object') {
+    const existing = keyboardCodes.filter(code => Object.hasOwn(saved.keys, code));
+    const assigned = new Set(existing.map(code => saved.keys[code]));
+    if (existing.every(code => validKeyboardCode(saved.keys[code])) && assigned.size === existing.length) {
+      const missing = keyboardCodes.filter(code => !existing.includes(code));
+      for (const code of missing) {
+        const physical = !assigned.has(code) ? code : keyboardCodes.find(candidate => !assigned.has(candidate) && !missing.includes(candidate));
+        if (!physical) break;
+        saved.keys[code] = physical;
+        assigned.add(physical);
+      }
+      if (keyboardCodes.every(code => validKeyboardCode(saved.keys[code])) && assigned.size === keyboardCodes.length) {
+        result.keys = Object.fromEntries(keyboardCodes.map(code => [code, saved.keys[code]]));
+      }
     }
   }
-  if (keyboardCodes.every(code => validKeyboardCode(saved.keys?.[code])) && new Set(keyboardCodes.map(code => saved.keys[code])).size === keyboardCodes.length) result.keys = saved.keys;
   const band = saved.band;
   if (band && typeof band === 'object') {
     for (const key of ['appId', 'relayUrls', 'turnUrl', 'turnUsername', 'turnCredential']) {

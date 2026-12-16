@@ -17,11 +17,13 @@ export const keyboardChordKeys = [
   ['KeyT', 'Maj', 9], ['KeyY', 'Maj', 4], ['KeyU', 'Maj', 11], ['KeyI', 'Maj', 6],
   ['KeyO', 'Maj', 1], ['KeyP', 'Maj', 8], ['BracketLeft', 'Maj', 3], ['BracketRight', 'Maj', 10],
   ['KeyA', 'Min', 2], ['KeyS', 'Min', 9], ['KeyD', 'Min', 4], ['KeyF', 'Min', 11],
-  ['KeyG', 'Min', 6], ['KeyH', 'Min', 1], ['KeyJ', 'Min', 8], ['KeyK', 'Min', 1],
+  ['KeyG', 'Min', 6], ['KeyH', 'Min', 1], ['KeyJ', 'Min', 8], ['KeyK', 'Min', 3],
   ['KeyL', 'Min', 10], ['Semicolon', 'Min', 5], ['Quote', 'Min', 0], ['Backslash', 'Min', 7]
 ];
 
 export const keyboardModifiers = ['none', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN'];
+export const keyboardBassThirdKeys = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'];
+export const keyboardBassFifthKeys = ['IntlBackslash', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash'];
 keyboardChordKeys.forEach(([, quality, root], keyIndex) => {
   keyboardModifiers.forEach((modifier, modifierIndex) => {
     let type = quality, bass = root;
