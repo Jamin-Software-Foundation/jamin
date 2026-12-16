@@ -140,7 +140,7 @@ Select **Keyboard Off** to enable the computer keyboard instead of the guitar. T
 | **Key** | **ISO** | **Z** | **X** | **C** | **V** | **B** | **N** | **M** | **,** | **.** | **/** | — |
 | Fifth bass | C | G | D | A | E | B | F# | Db | Ab | Eb | Bb | — |
 
-The ISO key is the extra key immediately left of Z; on keyboards without it, reassign it in Keyboard settings. A bass key by itself selects its column's major chord over that bass. Within a column, major + minor selects major sus4; major + third bass selects major over its second; minor + third bass selects minor over its fifth; major or minor + fifth bass selects a dominant or minor seventh; third + fifth bass selects major sixth. The most recently pressed column takes precedence. Chords are relative to the selected arranger key. If a style lacks an extended chord loop, its major or minor loop is used while the guitar voice plays the extension.
+The ISO key is the extra key immediately left of Z; on keyboards without it, reassign it in Keyboard settings. A bass key by itself selects its column's major chord over that bass. Within a column, major + minor selects major sus4; major + upper-row bass selects major over its second; minor + upper-row bass selects the minor chord with the fifth of its paired major chord in the bass (for example, S + 2 = Am/G); major or minor + fifth-row bass selects a dominant or minor seventh; upper-row + fifth-row bass selects major sixth. The most recently held chord column takes precedence. Chords are relative to the selected arranger key. If a style lacks an extended chord loop, its major or minor loop is used while the guitar voice plays the extension.
 
 | Keys | Action |
 | --- | --- |

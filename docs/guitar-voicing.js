@@ -31,7 +31,7 @@ keyboardChordKeys.forEach(([, quality, root], keyIndex) => {
     if (modifier === 'KeyX') bass = (root + (quality === 'Min' ? 3 : 4)) % 12;
     if (modifier === 'KeyC') type = 'Sus4';
     if (modifier === 'KeyV') type = quality === 'Min' ? 'Min6' : '6th';
-    if (modifier === 'KeyB') bass = (root + 7) % 12;
+    if (modifier === 'KeyB') bass = (root + (quality === 'Min' ? 10 : 7)) % 12;
     if (modifier === 'KeyN') type = quality === 'Min' ? 'Min7' : '7th';
     guitarChords[32 + keyIndex * keyboardModifiers.length + modifierIndex] = [type, root, bass];
   });

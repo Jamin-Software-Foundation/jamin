@@ -58,7 +58,7 @@ test('all columns resolve slash basses and vertical chord combinations in either
       [[third], ['Maj', root, (root + 4) % 12]],
       [[major, minor], ['Sus4', root, root]],
       [[major, third], ['Maj', root, (root + 2) % 12]],
-      [[minor, third], ['Min', minorRoot, (minorRoot + 7) % 12]]
+      [[minor, third], ['Min', minorRoot, (minorRoot + 10) % 12]]
     ];
     if (fifth) cases.push(
       [[fifth], ['Maj', root, (root + 7) % 12]],
@@ -82,7 +82,7 @@ test('all mapped chord keys and modifiers resolve to the requested intervals', (
     assert.deepEqual(definitions, [
       [quality, root, root], [quality, root, (root + 2) % 12],
       [quality, root, (root + (quality === 'Min' ? 3 : 4)) % 12], ['Sus4', root, root],
-      [quality === 'Min' ? 'Min6' : '6th', root, root], [quality, root, (root + 7) % 12],
+      [quality === 'Min' ? 'Min6' : '6th', root, root], [quality, root, (root + (quality === 'Min' ? 10 : 7)) % 12],
       [quality === 'Min' ? 'Min7' : '7th', root, root]
     ]);
     for (const def of [definitions[4], definitions[6]]) {
@@ -93,6 +93,13 @@ test('all mapped chord keys and modifiers resolve to the requested intervals', (
       }
     }
   }
+});
+
+test('S plus 2 selects Am/G, the fifth of its paired C major chord in the bass', () => {
+  const { events, key } = setup();
+  key('keydown', 'KeyS');
+  key('keydown', 'Digit2');
+  assert.deepEqual(guitarChords[events.at(-1).value], ['Min', 9, 7]);
 });
 
 test('chords stage on either modifier order, strum releases only after all arrows, and blur panics', () => {
