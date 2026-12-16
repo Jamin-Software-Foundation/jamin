@@ -1,5 +1,5 @@
 import { settings, saveSettings, resetSettings, applyChordSettings, keyboardCodes, validKeyboardCode, defaultBandAppId, bandTextError } from './settings.js';
-import { keyboardChordKeys } from './guitar-voicing.js';
+import { keyboardChordKeys, keyboardBassThirdKeys, keyboardBassFifthKeys } from './guitar-voicing.js';
 import { listSoundFonts } from './soundfont-paths.js';
 
 const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -12,22 +12,20 @@ const whammyNames = {
   25: 'Mute guitar', 19: 'Mute pad', 31: 'Stop and reset'
 };
 const keyActions = {
-  KeyZ: 'Chord bass: second', KeyX: 'Chord bass: third', KeyC: 'Chord: sus4',
-  KeyV: 'Chord: sixth', KeyB: 'Chord bass: fifth', KeyN: 'Chord: seventh',
   ArrowUp: 'Strum up', ArrowDown: 'Strum down', ArrowLeft: 'Previous variation',
   ArrowRight: 'Next variation', Insert: 'Switch variation bank', Enter: 'Start / end', Backspace: 'Fill',
   Escape: 'Stop', Delete: 'Strum sequence', Home: 'Boom chick', End: 'Arpeggio yellow',
-  PageUp: 'Arpeggio blue', PageDown: 'Arpeggio orange', KeyM: 'Command modifier',
-  Comma: 'Break (with command modifier)', Period: 'Fill (with command modifier)',
-  Slash: 'Tap tempo (with command modifier)', Minus: 'Transpose down (with command modifier)',
-  Equal: 'Transpose up (with command modifier)', AltRight: 'Variation / registration modifier',
-  ShiftLeft: 'Higher commands / registrations modifier', ShiftRight: 'Higher commands / registrations modifier'
+  PageUp: 'Arpeggio blue', PageDown: 'Arpeggio orange',
+  AltLeft: 'Registration modifier', AltRight: 'Registration modifier',
+  ControlLeft: 'Track mute / higher registration modifier', ControlRight: 'Track mute / higher registration modifier',
+  ShiftLeft: 'Strum/settings and higher registration modifier', ShiftRight: 'Strum/settings and higher registration modifier'
 };
 const keyNames = {
   BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backslash: '\\',
   Comma: ',', Period: '.', Slash: '/', Minus: '-', Equal: '=',
   ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
-  AltRight: 'Right Alt / AltGr', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift',
+  IntlBackslash: 'ISO key left of Z', AltLeft: 'Left Alt', AltRight: 'Right Alt / AltGr',
+  ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift',
   PageUp: 'Page Up', PageDown: 'Page Down'
 };
 
@@ -35,18 +33,20 @@ export function keyboardKeyLabel(code) {
   const name = keyNames[code] || code.replace(/^Key/, '').replace(/^Digit/, '');
   const chord = keyboardChordKeys.find(([key]) => key === code);
   if (chord) return `${notes[chord[2]]}${chord[1] === 'Min' ? ' minor' : ' major'} chord (${name})`;
-  const digit = /^Digit([0-9])$/.exec(code);
-  if (digit) {
-    const n = Number(digit[1]) || 10;
-    const actions = [
-      whammyNames[n] || `Unassigned command ${n}`,
-      whammyNames[n + 10] && `Shift: ${whammyNames[n + 10]}`,
-      whammyNames[n + 20] && `M: ${whammyNames[n + 20]}`,
-      n <= 8 && `AltGr: variation ${n}`,
-      `AltGr+M: registration ${n} / ${n + 10}`,
-      n === 1 && 'M+Shift: stop and reset',
-      n === 2 && 'M+Shift: tap tempo'
-    ].filter(Boolean);
+  const third = keyboardBassThirdKeys.indexOf(code), fifth = keyboardBassFifthKeys.indexOf(code);
+  if (third !== -1 || fifth !== -1) {
+    const column = third !== -1 ? third : fifth;
+    const bass = (keyboardChordKeys[column][2] + (third !== -1 ? 4 : 7)) % 12;
+    return `${notes[bass]} bass: ${third !== -1 ? 'third' : 'fifth'} (${name})`;
+  }
+  const fn = /^F([1-9]|1[0-2])$/.exec(code);
+  if (fn) {
+    const n = Number(fn[1]);
+    const commands = [1, 2, 4, 8, 16, 3, 5, 12, 24, 31];
+    const mutes = [7, 14, 28, 25, 19];
+    const actions = [`Shift: ${whammyNames[commands[n - 1]] || (n === 11 ? 'Tap tempo' : 'Break')}`,
+      mutes[n - 1] && `Ctrl: ${whammyNames[mutes[n - 1]]}`,
+      n <= 10 && `Alt: registration ${n}; Ctrl+Shift: registration ${n + 10}`].filter(Boolean);
     return `${actions.join('; ')} (${name})`;
   }
   return `${keyActions[code]} (${name})`;

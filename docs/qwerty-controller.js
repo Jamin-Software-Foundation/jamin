@@ -1,11 +1,19 @@
-import { keyboardChordKeys, keyboardModifiers } from './guitar-voicing.js';
+import { keyboardChordKeys, keyboardModifiers, keyboardBassThirdKeys, keyboardBassFifthKeys } from './guitar-voicing.js';
 import { settings } from './settings.js';
 
 const chordCodes = keyboardChordKeys.map(([code]) => code);
 const arrows = { ArrowUp: 'up', ArrowDown: 'down' };
-const extraCommands = { Comma: 'break', Period: 'fill', Slash: 'tap', Minus: 'transposeDown', Equal: 'transposeUp' };
 const modeKeys = { Delete: 1, Home: 2, End: 4, PageUp: 8, PageDown: 16 };
 const directActions = { ArrowLeft: 'previous', ArrowRight: 'next', Insert: 'toggleBank', Enter: 'startEnd', Escape: 'stop', Backspace: 'fill' };
+const functionCommands = [1, 2, 4, 8, 16, 3, 5, 12, 24, 31];
+const muteCommands = [7, 14, 28, 25, 19];
+const modifiers = ['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight'];
+const columnFor = code => {
+  const chord = chordCodes.indexOf(code);
+  if (chord !== -1) return chord % 12;
+  const third = keyboardBassThirdKeys.indexOf(code);
+  return third !== -1 ? third : keyboardBassFifthKeys.indexOf(code);
+};
 
 export function isKeyboardPerformanceEvent(event) {
   if (!event || typeof event !== 'object') return false;
@@ -53,61 +61,70 @@ export class QwertyController {
 
   updateChord() {
     const codes = [...this.held];
-    const chord = codes.filter(code => chordCodes.includes(code)).at(-1);
-    const modifier = codes.filter(code => keyboardModifiers.includes(code)).at(-1) || 'none';
-    this.send('chord', chord ? 32 + chordCodes.indexOf(chord) * keyboardModifiers.length + keyboardModifiers.indexOf(modifier) : 0);
-  }
-
-  isAltGrActive(event) {
-    return this.held.has('AltRight') || Boolean(event.getModifierState?.('AltGraph'));
+    const column = columnFor(codes.filter(code => columnFor(code) !== -1).at(-1));
+    if (column === -1) { this.send('chord', 0); return; }
+    const major = this.held.has(chordCodes[column]);
+    const minor = this.held.has(chordCodes[column + 12]);
+    const third = this.held.has(keyboardBassThirdKeys[column]);
+    const fifth = this.held.has(keyboardBassFifthKeys[column]);
+    const lastChord = codes.filter(code => code === chordCodes[column] || code === chordCodes[column + 12]).at(-1);
+    const useMinor = minor && (!major || lastChord === chordCodes[column + 12]);
+    let chordIndex = column + (useMinor ? 12 : 0), variant = 0;
+    if (major && minor) { chordIndex = column; variant = 3; }
+    else if (third && fifth) { chordIndex = column; variant = 4; }
+    else if (fifth && (major || minor)) variant = 6;
+    else if (third && minor) { chordIndex = column + 12; variant = 5; }
+    else if (third && major) { chordIndex = column; variant = 1; }
+    else if (third) { chordIndex = column; variant = 2; }
+    else if (fifth) { chordIndex = column; variant = 5; }
+    this.send('chord', 32 + chordIndex * keyboardModifiers.length + variant);
   }
 
   keyDown(event) {
     const assigned = Object.values(settings.keys).includes(event.code);
     const physical = event.code === 'IntlHash' && !assigned ? 'Backslash' : event.code;
     const code = Object.keys(settings.keys).find(key => settings.keys[key] === physical) || (Object.hasOwn(settings.keys, physical) ? '' : physical);
-    const altGr = code === 'AltRight' || this.isAltGrActive(event);
-    if (event.isComposing || event.metaKey || (!altGr && (event.ctrlKey || event.altKey))) return;
+    if (event.isComposing || event.metaKey) return;
 
     const target = event.target;
     if (target?.isContentEditable || target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
     if (event.repeat || this.held.has(code)) {
-      if (this.held.has(code) || /^Digit[0-9]$/.test(code)) event.preventDefault();
+      if (this.held.has(code)) event.preventDefault();
       return;
     }
     if (code === 'Enter' && target?.closest?.('button, a, [role="button"]')) return;
 
-    const digit = /^Digit([0-9])$/.exec(code);
     const shifted = this.held.has('ShiftLeft') || this.held.has('ShiftRight');
-    const commandMode = this.held.has('KeyM');
+    const controlled = this.held.has('ControlLeft') || this.held.has('ControlRight');
+    const alt = this.held.has('AltLeft') || this.held.has('AltRight');
+    const functionKey = /^F([1-9]|1[0-2])$/.exec(code);
     let handled = true;
 
-    if (code === 'AltRight' || code === 'ShiftLeft' || code === 'ShiftRight') {
+    if (modifiers.includes(code)) {
       this.held.add(code);
-    } else if (chordCodes.includes(code) || keyboardModifiers.includes(code)) {
+    } else if (columnFor(code) !== -1) {
       this.held.add(code);
       this.updateChord();
     } else if (arrows[code]) {
       this.held.add(code);
       this.send('strum', arrows[code]);
-    } else if (code === 'KeyM') {
-      this.held.add(code);
     } else if (Object.hasOwn(modeKeys, code)) {
       this.held.add(code);
       this.send('command', modeKeys[code]);
-    } else if (digit) {
-      const number = Number(digit[1]) || 10;
-      if (altGr) {
-        if (commandMode) this.send('registration', number + (shifted ? 10 : 0));
-        else if (number <= 8 && !shifted) this.send('variation', number - 1);
-      } else if (commandMode && shifted) {
-        if (number === 1) this.send('command', 31);
-        else if (number === 2) this.send('tap');
+    } else if (functionKey) {
+      const number = Number(functionKey[1]);
+      if (!shifted && !controlled && !alt) {
+        handled = false;
       } else {
-        this.send('command', number + (commandMode ? 20 : shifted ? 10 : 0));
+        this.held.add(code);
+        if (shifted && controlled && !alt && number <= 10) this.send('registration', number + 10);
+        else if (!shifted && !controlled && alt && number <= 10) this.send('registration', number);
+        else if (controlled && !shifted && !alt && muteCommands[number - 1]) this.send('command', muteCommands[number - 1]);
+        else if (shifted && !controlled && !alt) {
+          if (functionCommands[number - 1]) this.send('command', functionCommands[number - 1]);
+          else this.send(number === 11 ? 'tap' : 'break');
+        }
       }
-    } else if (commandMode && extraCommands[code]) {
-      this.send(extraCommands[code]);
     } else if (Object.hasOwn(directActions, code)) {
       if (code === 'ArrowLeft' || code === 'ArrowRight' || code === 'Insert' || code === 'Backspace') this.held.add(code);
       this.send(directActions[code]);
@@ -125,7 +142,7 @@ export class QwertyController {
     this.pressedCodes.delete(event.code);
     if (!this.held.delete(code)) return;
     event.preventDefault();
-    if (chordCodes.includes(code) || keyboardModifiers.includes(code)) this.updateChord();
+    if (columnFor(code) !== -1) this.updateChord();
     else if (arrows[code] && ![...this.held].some(key => arrows[key])) this.send('release');
   }
 

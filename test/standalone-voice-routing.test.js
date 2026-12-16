@@ -21,7 +21,7 @@ test('standalone devices share voices only while both are connected, without cha
   const input = { id: 'keyboard', name: 'Keyboard', state: 'connected', close: async () => {} };
   const access = { inputs: new Map([[input.id, input]]) };
   Object.defineProperties(globalThis, {
-    document: { configurable: true, value: { getElementById: get, createElement: () => ({}), querySelector: () => ({}) } },
+    document: { configurable: true, value: { getElementById: get, createElement: () => ({}), querySelector: () => ({}), addEventListener() {} } },
     navigator: { configurable: true, value: { getGamepads: () => [pad], requestMIDIAccess: async () => access } },
     requestAnimationFrame: { configurable: true, value: fn => { frames.push(fn); return frames.length; } },
     cancelAnimationFrame: { configurable: true, value: () => {} },
