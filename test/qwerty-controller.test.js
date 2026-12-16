@@ -57,7 +57,8 @@ test('all columns resolve slash basses and vertical chord combinations in either
       [[major], ['Maj', root, root]], [[minor], ['Min', minorRoot, minorRoot]],
       [[third], ['Maj', root, (root + 4) % 12]],
       [[major, minor], ['Sus4', root, root]],
-      [[major, third], ['Maj', root, (root + 2) % 12]]
+      [[major, third], ['Maj', root, (root + 2) % 12]],
+      [[minor, third], ['Min', minorRoot, (minorRoot + 7) % 12]]
     ];
     if (fifth) cases.push(
       [[fifth], ['Maj', root, (root + 7) % 12]],

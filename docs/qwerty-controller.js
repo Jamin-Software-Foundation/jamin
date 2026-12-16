@@ -73,6 +73,7 @@ export class QwertyController {
     if (major && minor) { chordIndex = column; variant = 3; }
     else if (third && fifth) { chordIndex = column; variant = 4; }
     else if (fifth && (major || minor)) variant = 6;
+    else if (third && minor) { chordIndex = column + 12; variant = 5; }
     else if (third && major) { chordIndex = column; variant = 1; }
     else if (third) { chordIndex = column; variant = 2; }
     else if (fifth) { chordIndex = column; variant = 5; }
