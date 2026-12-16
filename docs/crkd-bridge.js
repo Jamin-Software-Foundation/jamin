@@ -26,7 +26,6 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
   let lastButtons = '';
   let guitarConnected = false;
   let keyboardEnabled = false;
-  let keyboardStarting = false, keyboardGeneration = 0, keyboardOwnsFullscreen = false;
   let neoUke = null, neoActive = false;
 
   function setConnected(connected) {
@@ -155,53 +154,9 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
     onEvent: event => { applyKeyboardEvent(event); onKeyboard(event); }
   }, document, globalThis.window);
 
-  async function setKeyboardEnabled(enabled) {
-    if (enabled && (keyboardEnabled || keyboardStarting)) return;
-    const generation = ++keyboardGeneration;
-    if (enabled) {
-      keyboardStarting = true;
-      setEnabled(false);
-      try {
-        if (!navigator.keyboard?.lock || !document.documentElement?.requestFullscreen) {
-          throw new Error('Fullscreen keyboard lock is not supported by this browser.');
-        }
-        if (!document.fullscreenElement) {
-          await document.documentElement.requestFullscreen();
-          keyboardOwnsFullscreen = true;
-        }
-        if (generation !== keyboardGeneration) {
-          if (keyboardOwnsFullscreen && document.fullscreenElement) await document.exitFullscreen();
-          keyboardOwnsFullscreen = false;
-          return;
-        }
-        await navigator.keyboard.lock();
-        if (generation !== keyboardGeneration || !document.fullscreenElement) {
-          navigator.keyboard.unlock();
-          if (keyboardOwnsFullscreen && document.fullscreenElement) await document.exitFullscreen();
-          keyboardOwnsFullscreen = false;
-          return;
-        }
-      } catch (error) {
-        if (keyboardOwnsFullscreen && document.fullscreenElement) await document.exitFullscreen();
-        keyboardOwnsFullscreen = false;
-        guitarStatus.textContent = `Keyboard unavailable: ${error.message}`;
-        logger?.(guitarStatus.textContent);
-        return;
-      } finally {
-        keyboardStarting = false;
-      }
-    } else {
-      navigator.keyboard?.unlock();
-      if (keyboardOwnsFullscreen && document.fullscreenElement) {
-        keyboardOwnsFullscreen = false;
-        document.exitFullscreen().catch(error => {
-          guitarStatus.textContent = `Could not exit fullscreen: ${error.message}`;
-          logger?.(guitarStatus.textContent);
-        });
-      }
-      keyboardOwnsFullscreen = false;
-    }
+  function setKeyboardEnabled(enabled) {
     if (keyboardEnabled === enabled) return;
+    if (enabled) setEnabled(false);
     keyboardEnabled = enabled;
     keyboard.setEnabled(enabled);
     if (!enabled) strummer.stop();
@@ -211,10 +166,6 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
     keyboardBtn.setAttribute('aria-pressed', String(enabled));
     if (enabled) keyboardBtn.blur?.();
   }
-  document.addEventListener('fullscreenchange', () => {
-    if (keyboardEnabled && !document.fullscreenElement) setKeyboardEnabled(false);
-  });
-
   function pollGuitar() {
     if (!guitarEnabled) return;
     const pads = navigator.getGamepads();
@@ -246,7 +197,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
       if (neoActive) { neoActive = false; neoDisconnected(); }
     }
     if (guitarEnabled === enabled) return;
-    if (enabled && (keyboardEnabled || keyboardStarting)) setKeyboardEnabled(false);
+    if (enabled && keyboardEnabled) setKeyboardEnabled(false);
     guitarEnabled = enabled;
     if (guitarEnabled) {
       pollGuitar();
@@ -266,7 +217,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
   guitarBtn.addEventListener('click', async () => {
     if (settings.guitarDevice !== 'neouke') return setEnabled(!guitarEnabled);
     if (neoActive) { setEnabled(false); return; }
-    if (keyboardEnabled || keyboardStarting) setKeyboardEnabled(false);
+    if (keyboardEnabled) setKeyboardEnabled(false);
     if (guitarEnabled) setEnabled(false);
     guitarBtn.disabled = true;
     try {
@@ -277,7 +228,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
       onGuitarModeChange();
     } finally { guitarBtn.disabled = false; }
   });
-  keyboardBtn.addEventListener('click', () => setKeyboardEnabled(!(keyboardEnabled || keyboardStarting)));
+  keyboardBtn.addEventListener('click', () => setKeyboardEnabled(!keyboardEnabled));
 
   function neoDisconnected() {
     neoActive = false;

@@ -7,7 +7,6 @@ export const keyboardCodes = [...new Set([
   ...keyboardChordKeys.map(([code]) => code), ...keyboardBassThirdKeys, ...keyboardBassFifthKeys,
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Insert', 'Enter', 'Escape', 'Backspace',
   'Delete', 'Home', 'End', 'PageUp', 'PageDown',
-  ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
   'AltLeft', 'AltRight', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight'
 ])];
 

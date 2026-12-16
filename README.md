@@ -128,7 +128,7 @@ Guitar settings select CRKD or NeoUke, initial play mode, strum/hold and noise d
 
 ### QWERTY controller
 
-Select **Keyboard Off** to enable the computer keyboard instead of the guitar. This requests fullscreen and keyboard lock; a browser supporting both APIs is required, and OS-reserved shortcuts may still be intercepted. **Keyboard On** disables the controller and releases the lock. Leaving fullscreen also disables it. It uses the same voices, modes, arranger-key transposition and guitar role in band sessions. Chord keys stage a chord; Up strums up and Down strums down. Releasing both strum keys releases the sound unless Auto-Hold is on.
+Select **Keyboard Off** to enable the computer keyboard instead of the guitar. **Keyboard On** disables it. It uses the same voices, modes, arranger-key transposition and guitar role in band sessions. Chord keys stage a chord; Up strums up and Down strums down. Releasing both strum keys releases the sound unless Auto-Hold is on.
 
 | Key | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | - | = |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -144,18 +144,18 @@ The ISO key is the extra key immediately left of Z; on keyboards without it, rea
 
 | Keys | Action |
 | --- | --- |
-| Shift+F1–F5 | StrumSeq, Boom-Chick, yellow/blue/orange arpeggio |
-| Shift+F6–F9 | Toggle Auto-Hold, Auto-Strum, noise mode, pad |
-| Shift+F10–F12 | Stop and reset, tap tempo, break |
-| Ctrl+F1–F5 | Toggle drums, bass, chords, guitar, pad |
-| Alt+F1–F10 | Recall registrations 1–10 |
-| Ctrl+Shift+F1–F10 | Recall registrations 11–20 |
+| Shift+1–5 | StrumSeq, Boom-Chick, yellow/blue/orange arpeggio |
+| Shift+6–9 | Toggle Auto-Hold, Auto-Strum, noise mode, pad |
+| Shift+0, Shift+-, Shift+= | Stop and reset, tap tempo, break |
+| Ctrl+1–5 | Toggle drums, bass, chords, guitar, pad |
+| Alt+1–0 | Recall registrations 1–10 |
+| Ctrl+Shift+1–0 | Recall registrations 11–20 |
 | Delete, Home, End, Page Up, Page Down | StrumSeq, Boom-Chick, yellow/blue/orange arpeggio |
 | Backspace | Fill |
 
 Right/Left cycle variations forward/backward within the active 1–4 or 5–8 bank; Insert switches banks. Enter starts/ends; Escape stops immediately and silences guitar notes. Keyboard input is ignored in editable fields and while Meta is held. Losing window focus silences the keyboard; turn it off when typing elsewhere.
 
-Use Alt+F1–F10 for registrations 1–10. Ctrl+Alt combinations are not assigned.
+Press the modifier before the number key. Modified number keys do not select a bass chord; unmodified keys retain the chord mapping. Ctrl+Alt combinations are not assigned. Browser or operating system shortcuts may intercept some combinations; available shortcuts vary by device.
 
 
 ### Importing assets

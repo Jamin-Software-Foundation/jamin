@@ -37,14 +37,12 @@ export function keyboardKeyLabel(code) {
   if (third !== -1 || fifth !== -1) {
     const column = third !== -1 ? third : fifth;
     const bass = (keyboardChordKeys[column][2] + (third !== -1 ? 4 : 7)) % 12;
-    return `${notes[bass]} bass: ${third !== -1 ? 'third' : 'fifth'} (${name})`;
-  }
-  const fn = /^F([1-9]|1[0-2])$/.exec(code);
-  if (fn) {
-    const n = Number(fn[1]);
+    const bassAction = `${notes[bass]} bass: ${third !== -1 ? 'third' : 'fifth'}`;
+    if (third === -1) return `${bassAction} (${name})`;
+    const n = third + 1;
     const commands = [1, 2, 4, 8, 16, 3, 5, 12, 24, 31];
     const mutes = [7, 14, 28, 25, 19];
-    const actions = [`Shift: ${whammyNames[commands[n - 1]] || (n === 11 ? 'Tap tempo' : 'Break')}`,
+    const actions = [bassAction, `Shift: ${whammyNames[commands[n - 1]] || (n === 11 ? 'Tap tempo' : 'Break')}`,
       mutes[n - 1] && `Ctrl: ${whammyNames[mutes[n - 1]]}`,
       n <= 10 && `Alt: registration ${n}; Ctrl+Shift: registration ${n + 10}`].filter(Boolean);
     return `${actions.join('; ')} (${name})`;
