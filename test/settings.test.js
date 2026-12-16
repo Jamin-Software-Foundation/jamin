@@ -18,7 +18,9 @@ test('keyboard labels describe the default action and key for every assignment',
   assert.equal(keyboardKeyLabel('KeyX'), 'D bass: fifth (X)');
   assert.equal(keyboardKeyLabel('Comma'), 'G# bass: fifth (,)');
   assert.equal(keyboardKeyLabel('Backspace'), 'Fill (Backspace)');
-  assert.match(keyboardKeyLabel('F1'), /Shift: Strum sequence.*Ctrl: Mute drums.*Alt: registration 1; Ctrl\+Shift: registration 11.*\(F1\)$/);
+  assert.match(keyboardKeyLabel('Digit1'), /A bass: third.*Shift: Strum sequence.*Ctrl: Mute drums.*Alt: registration 1; Ctrl\+Shift: registration 11.*\(1\)$/);
+  assert.match(keyboardKeyLabel('Minus'), /Shift: Tap tempo.*\(-\)$/);
+  assert.match(keyboardKeyLabel('Equal'), /Shift: Break.*\(=\)$/);
 });
 
 test('settings restore valid values and reject malformed or ambiguous mappings', () => {
@@ -75,17 +77,17 @@ test('legacy keyboard mappings retain assignments when adding the fill shortcut'
   keys.KeyQ = 'Backspace';
   const migrated = restore();
   assert.equal(migrated.KeyQ, 'Backspace');
-  assert.equal(migrated.Backspace, 'F1');
+  assert.equal(migrated.Backspace, 'KeyQ');
   assert.equal(new Set(Object.values(migrated)).size, keyboardCodes.length);
   assert.deepEqual(loadSettings({ getItem: () => JSON.stringify({ keys: migrated }) }).keys, migrated);
 });
 
-test('legacy assignments survive introduction of function and modifier keys', () => {
+test('legacy assignments survive introduction of modifier keys', () => {
   const keys = { ...settings.keys, KeyQ: 'F1' };
   for (const code of ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'ControlLeft', 'ControlRight', 'AltLeft', 'IntlBackslash']) delete keys[code];
   const restored = loadSettings({ getItem: () => JSON.stringify({ keys }) }).keys;
   assert.equal(restored.KeyQ, 'F1');
-  assert.equal(restored.F1, 'KeyQ');
+  assert.equal(Object.hasOwn(restored, 'F1'), false);
   assert.equal(restored.ControlLeft, 'ControlLeft');
   assert.equal(new Set(Object.values(restored)).size, keyboardCodes.length);
 });

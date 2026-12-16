@@ -5,7 +5,7 @@ const chordCodes = keyboardChordKeys.map(([code]) => code);
 const arrows = { ArrowUp: 'up', ArrowDown: 'down' };
 const modeKeys = { Delete: 1, Home: 2, End: 4, PageUp: 8, PageDown: 16 };
 const directActions = { ArrowLeft: 'previous', ArrowRight: 'next', Insert: 'toggleBank', Enter: 'startEnd', Escape: 'stop', Backspace: 'fill' };
-const functionCommands = [1, 2, 4, 8, 16, 3, 5, 12, 24, 31];
+const numberCommands = [1, 2, 4, 8, 16, 3, 5, 12, 24, 31];
 const muteCommands = [7, 14, 28, 25, 19];
 const modifiers = ['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight'];
 const columnFor = code => {
@@ -37,6 +37,7 @@ export class QwertyController {
     this.enabled = false;
     this.held = new Set();
     this.pressedCodes = new Map();
+    this.commandKeys = new Set();
     this.down = event => this.keyDown(event);
     this.up = event => this.keyUp(event);
     this.blur = () => this.clear();
@@ -88,8 +89,8 @@ export class QwertyController {
 
     const target = event.target;
     if (target?.isContentEditable || target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
-    if (event.repeat || this.held.has(code)) {
-      if (this.held.has(code)) event.preventDefault();
+    if (event.repeat || this.pressedCodes.has(event.code) || this.held.has(code)) {
+      if (this.pressedCodes.has(event.code) || this.held.has(code)) event.preventDefault();
       return;
     }
     if (code === 'Enter' && target?.closest?.('button, a, [role="button"]')) return;
@@ -97,11 +98,22 @@ export class QwertyController {
     const shifted = this.held.has('ShiftLeft') || this.held.has('ShiftRight');
     const controlled = this.held.has('ControlLeft') || this.held.has('ControlRight');
     const alt = this.held.has('AltLeft') || this.held.has('AltRight');
-    const functionKey = /^F([1-9]|1[0-2])$/.exec(code);
+    const numberIndex = keyboardBassThirdKeys.indexOf(code);
     let handled = true;
 
     if (modifiers.includes(code)) {
       this.held.add(code);
+    } else if (numberIndex !== -1 && (shifted || controlled || alt)) {
+      this.commandKeys.add(event.code);
+      this.pressedCodes.set(event.code, code);
+      const number = numberIndex + 1;
+      if (shifted && controlled && !alt && number <= 10) this.send('registration', number + 10);
+      else if (!shifted && !controlled && alt && number <= 10) this.send('registration', number);
+      else if (controlled && !shifted && !alt && muteCommands[number - 1]) this.send('command', muteCommands[number - 1]);
+      else if (shifted && !controlled && !alt) {
+        if (numberCommands[number - 1]) this.send('command', numberCommands[number - 1]);
+        else this.send(number === 11 ? 'tap' : 'break');
+      }
     } else if (columnFor(code) !== -1) {
       this.held.add(code);
       this.updateChord();
@@ -111,20 +123,6 @@ export class QwertyController {
     } else if (Object.hasOwn(modeKeys, code)) {
       this.held.add(code);
       this.send('command', modeKeys[code]);
-    } else if (functionKey) {
-      const number = Number(functionKey[1]);
-      if (!shifted && !controlled && !alt) {
-        handled = false;
-      } else {
-        this.held.add(code);
-        if (shifted && controlled && !alt && number <= 10) this.send('registration', number + 10);
-        else if (!shifted && !controlled && alt && number <= 10) this.send('registration', number);
-        else if (controlled && !shifted && !alt && muteCommands[number - 1]) this.send('command', muteCommands[number - 1]);
-        else if (shifted && !controlled && !alt) {
-          if (functionCommands[number - 1]) this.send('command', functionCommands[number - 1]);
-          else this.send(number === 11 ? 'tap' : 'break');
-        }
-      }
     } else if (Object.hasOwn(directActions, code)) {
       if (code === 'ArrowLeft' || code === 'ArrowRight' || code === 'Insert' || code === 'Backspace') this.held.add(code);
       this.send(directActions[code]);
@@ -140,6 +138,7 @@ export class QwertyController {
   keyUp(event) {
     const code = this.pressedCodes.get(event.code);
     this.pressedCodes.delete(event.code);
+    if (this.commandKeys.delete(event.code)) { event.preventDefault(); return; }
     if (!this.held.delete(code)) return;
     event.preventDefault();
     if (columnFor(code) !== -1) this.updateChord();
@@ -149,6 +148,7 @@ export class QwertyController {
   clear() {
     this.held.clear();
     this.pressedCodes.clear();
+    this.commandKeys.clear();
     this.send('chord', 0);
     this.send('release');
     this.send('command', 0);
