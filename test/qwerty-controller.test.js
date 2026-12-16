@@ -102,6 +102,30 @@ test('S plus 2 selects Am/G, the fifth of its paired C major chord in the bass',
   assert.deepEqual(guitarChords[events.at(-1).value], ['Min', 9, 7]);
 });
 
+test('first-column chords commit on strum in either key order', t => {
+  mockAudioRuntime(t);
+  for (const [keys, expected] of [
+    [['KeyQ', 'KeyA'], ['Sus4', 5, 5]],
+    [['Digit1', 'KeyA'], ['Min', 2, 0]]
+  ]) {
+    for (const order of [keys, [...keys].reverse()]) {
+      for (const arrow of ['ArrowUp', 'ArrowDown']) {
+        const commits = [], { events, key } = setup();
+        const engine = new CRKDStrummerEngine({ onChordCommit: chord => commits.push(chord) });
+        engine.playMode = 'ARP_YELLOW';
+        for (const code of order) key('keydown', code);
+        key('keydown', arrow);
+        for (const event of events) {
+          if (event.type === 'chord') engine.handleFretChange(event.value);
+          if (event.type === 'strum') engine.handleStrum(event.value);
+        }
+        assert.deepEqual(commits, [expected], `${order.join('+')} ${arrow}`);
+        engine.stop();
+      }
+    }
+  }
+});
+
 test('chords stage on either modifier order, strum releases only after all arrows, and blur panics', () => {
   const { events, key, blur } = setup();
   key('keydown', 'KeyZ');
