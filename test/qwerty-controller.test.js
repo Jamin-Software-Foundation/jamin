@@ -166,9 +166,12 @@ test('Backspace triggers fill once per press', t => {
 
   settings.keys.Backspace = 'F1';
   settings.keys.F1 = 'Backspace';
+  assert.equal(key('keydown', 'Backspace'), false);
+  key('keydown', 'ShiftLeft');
   assert.equal(key('keydown', 'Backspace'), true);
   assert.equal(events.at(-1).value, 1);
   key('keyup', 'Backspace');
+  key('keyup', 'ShiftLeft');
   assert.equal(key('keydown', 'F1'), true);
   assert.equal(events.at(-1).type, 'fill');
   key('keyup', 'F1');
@@ -181,32 +184,51 @@ test('Backspace triggers fill once per press', t => {
 test('function keys address modes, mutes and registrations with either modifier', () => {
   const { events, key } = setup();
   assert.equal(key('keydown', 'KeyW', { target: { closest: () => ({}) } }), false);
-  const run = (modifier, number) => {
-    if (modifier) key('keydown', modifier);
-    key('keydown', `F${number}`);
-    key('keydown', `F${number}`, { repeat: true });
+  const run = (modifiers, number) => {
+    for (const modifier of modifiers) key('keydown', modifier);
+    assert.equal(key('keydown', `F${number}`), modifiers.length > 0);
+    assert.equal(key('keydown', `F${number}`, { repeat: true }), modifiers.length > 0);
     key('keyup', `F${number}`);
-    if (modifier) key('keyup', modifier);
+    for (const modifier of [...modifiers].reverse()) key('keyup', modifier);
   };
-  for (let n = 1; n <= 12; n++) run(null, n);
-  assert.deepEqual(events.map(e => e.value), [1, 2, 4, 8, 16, 3, 5, 12, 24, 31, undefined, undefined]);
+  for (let n = 1; n <= 12; n++) run([], n);
+  assert.deepEqual(events, []);
   for (const modifier of ['ShiftLeft', 'ShiftRight']) {
     const start = events.length;
-    for (let n = 1; n <= 5; n++) run(modifier, n);
+    for (let n = 1; n <= 12; n++) run([modifier], n);
+    assert.deepEqual(events.slice(start).map(e => [e.type, e.value]), [
+      ...[1, 2, 4, 8, 16, 3, 5, 12, 24, 31].map(value => ['command', value]),
+      ['tap', undefined], ['break', undefined]
+    ]);
+  }
+  for (const modifier of ['ControlLeft', 'ControlRight']) {
+    const start = events.length;
+    for (let n = 1; n <= 5; n++) run([modifier], n);
     assert.deepEqual(events.slice(start).map(e => e.value), [7, 14, 28, 25, 19]);
   }
-  for (const [modifier, offset] of [['ControlLeft', 0], ['ControlRight', 0], ['AltLeft', 10], ['AltRight', 10]]) {
+  for (const [modifiers, offset] of [
+    [['AltLeft'], 0], [['AltRight'], 0],
+    [['ControlLeft', 'ShiftLeft'], 10], [['ShiftLeft', 'ControlRight'], 10],
+    [['ControlRight', 'ShiftRight'], 10], [['ShiftRight', 'ControlLeft'], 10]
+  ]) {
     const start = events.length;
-    for (let n = 1; n <= 10; n++) run(modifier, n);
+    for (let n = 1; n <= 10; n++) run(modifiers, n);
     assert.deepEqual(events.slice(start).map(e => e.value), Array.from({ length: 10 }, (_, i) => i + 1 + offset));
   }
   key('keydown', 'ControlLeft');
   key('keydown', 'AltRight');
   key('keydown', 'F1', { getModifierState: name => name === 'AltGraph' });
-  assert.deepEqual(events.at(-1), { type: 'registration', value: 11 });
+  const altGrEventCount = events.length;
   key('keyup', 'F1');
   key('keyup', 'AltRight');
   key('keyup', 'ControlLeft');
+  assert.equal(events.length, altGrEventCount);
+  const count = events.length;
+  run(['ShiftLeft', 'AltLeft'], 1);
+  run(['ShiftLeft', 'ControlLeft', 'AltLeft'], 1);
+  run(['ControlLeft'], 6);
+  run(['AltLeft'], 11);
+  assert.equal(events.length, count);
 });
 
 test('remapped keys release their original actions and logical shift controls commands', t => {
@@ -222,12 +244,10 @@ test('remapped keys release their original actions and logical shift controls co
 
   settings.keys.ShiftLeft = 'KeyQ';
   settings.keys.F1 = 'ShiftLeft';
-  key('keydown', 'ShiftLeft');
-  assert.deepEqual(events.at(-1), { type: 'command', value: 1 });
-  key('keyup', 'ShiftLeft');
+  assert.equal(key('keydown', 'ShiftLeft'), false);
   key('keydown', 'KeyQ');
   key('keydown', 'ShiftLeft');
-  assert.deepEqual(events.at(-1), { type: 'command', value: 7 });
+  assert.deepEqual(events.at(-1), { type: 'command', value: 1 });
   key('keyup', 'ShiftLeft');
   key('keyup', 'KeyQ');
   key('keydown', 'IntlHash');

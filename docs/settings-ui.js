@@ -16,9 +16,9 @@ const keyActions = {
   ArrowRight: 'Next variation', Insert: 'Switch variation bank', Enter: 'Start / end', Backspace: 'Fill',
   Escape: 'Stop', Delete: 'Strum sequence', Home: 'Boom chick', End: 'Arpeggio yellow',
   PageUp: 'Arpeggio blue', PageDown: 'Arpeggio orange',
-  AltLeft: 'Registration 11–20 modifier', AltRight: 'Registration 11–20 modifier',
-  ControlLeft: 'Registration 1–10 modifier', ControlRight: 'Registration 1–10 modifier',
-  ShiftLeft: 'Track mute modifier', ShiftRight: 'Track mute modifier'
+  AltLeft: 'Registration modifier', AltRight: 'Registration modifier',
+  ControlLeft: 'Track mute / higher registration modifier', ControlRight: 'Track mute / higher registration modifier',
+  ShiftLeft: 'Strum/settings and higher registration modifier', ShiftRight: 'Strum/settings and higher registration modifier'
 };
 const keyNames = {
   BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backslash: '\\',
@@ -44,9 +44,9 @@ export function keyboardKeyLabel(code) {
     const n = Number(fn[1]);
     const commands = [1, 2, 4, 8, 16, 3, 5, 12, 24, 31];
     const mutes = [7, 14, 28, 25, 19];
-    const actions = [whammyNames[commands[n - 1]] || (n === 11 ? 'Tap tempo' : 'Break'),
-      mutes[n - 1] && `Shift: ${whammyNames[mutes[n - 1]]}`,
-      n <= 10 && `Ctrl: registration ${n}; Alt: registration ${n + 10}`].filter(Boolean);
+    const actions = [`Shift: ${whammyNames[commands[n - 1]] || (n === 11 ? 'Tap tempo' : 'Break')}`,
+      mutes[n - 1] && `Ctrl: ${whammyNames[mutes[n - 1]]}`,
+      n <= 10 && `Alt: registration ${n}; Ctrl+Shift: registration ${n + 10}`].filter(Boolean);
     return `${actions.join('; ')} (${name})`;
   }
   return `${keyActions[code]} (${name})`;

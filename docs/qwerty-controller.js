@@ -94,7 +94,7 @@ export class QwertyController {
     if (code === 'Enter' && target?.closest?.('button, a, [role="button"]')) return;
 
     const shifted = this.held.has('ShiftLeft') || this.held.has('ShiftRight');
-    const controlled = (this.held.has('ControlLeft') || this.held.has('ControlRight')) && !event.getModifierState?.('AltGraph');
+    const controlled = this.held.has('ControlLeft') || this.held.has('ControlRight');
     const alt = this.held.has('AltLeft') || this.held.has('AltRight');
     const functionKey = /^F([1-9]|1[0-2])$/.exec(code);
     let handled = true;
@@ -111,13 +111,15 @@ export class QwertyController {
       this.held.add(code);
       this.send('command', modeKeys[code]);
     } else if (functionKey) {
-      this.held.add(code);
       const number = Number(functionKey[1]);
-      if (Number(shifted) + Number(controlled) + Number(alt) <= 1) {
-        if (controlled && number <= 10) this.send('registration', number);
-        else if (alt && number <= 10) this.send('registration', number + 10);
-        else if (shifted && muteCommands[number - 1]) this.send('command', muteCommands[number - 1]);
-        else if (!shifted && !controlled && !alt) {
+      if (!shifted && !controlled && !alt) {
+        handled = false;
+      } else {
+        this.held.add(code);
+        if (shifted && controlled && !alt && number <= 10) this.send('registration', number + 10);
+        else if (!shifted && !controlled && alt && number <= 10) this.send('registration', number);
+        else if (controlled && !shifted && !alt && muteCommands[number - 1]) this.send('command', muteCommands[number - 1]);
+        else if (shifted && !controlled && !alt) {
           if (functionCommands[number - 1]) this.send('command', functionCommands[number - 1]);
           else this.send(number === 11 ? 'tap' : 'break');
         }

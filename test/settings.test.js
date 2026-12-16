@@ -18,7 +18,7 @@ test('keyboard labels describe the default action and key for every assignment',
   assert.equal(keyboardKeyLabel('KeyX'), 'D bass: fifth (X)');
   assert.equal(keyboardKeyLabel('Comma'), 'G# bass: fifth (,)');
   assert.equal(keyboardKeyLabel('Backspace'), 'Fill (Backspace)');
-  assert.match(keyboardKeyLabel('F1'), /Strum sequence.*Shift: Mute drums.*Ctrl: registration 1; Alt: registration 11.*\(F1\)$/);
+  assert.match(keyboardKeyLabel('F1'), /Shift: Strum sequence.*Ctrl: Mute drums.*Alt: registration 1; Ctrl\+Shift: registration 11.*\(F1\)$/);
 });
 
 test('settings restore valid values and reject malformed or ambiguous mappings', () => {

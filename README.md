@@ -144,16 +144,18 @@ The ISO key is the extra key immediately left of Z; on keyboards without it, rea
 
 | Keys | Action |
 | --- | --- |
-| F1–F5 | StrumSeq, Boom-Chick, yellow/blue/orange arpeggio |
-| F6–F9 | Toggle Auto-Hold, Auto-Strum, noise mode, pad |
-| F10–F12 | Stop and reset, tap tempo, break |
-| Shift+F1–F5 | Toggle drums, bass, chords, guitar, pad |
-| Ctrl+F1–F10 | Recall registrations 1–10 |
-| Alt+F1–F10 | Recall registrations 11–20 |
+| Shift+F1–F5 | StrumSeq, Boom-Chick, yellow/blue/orange arpeggio |
+| Shift+F6–F9 | Toggle Auto-Hold, Auto-Strum, noise mode, pad |
+| Shift+F10–F12 | Stop and reset, tap tempo, break |
+| Ctrl+F1–F5 | Toggle drums, bass, chords, guitar, pad |
+| Alt+F1–F10 | Recall registrations 1–10 |
+| Ctrl+Shift+F1–F10 | Recall registrations 11–20 |
 | Delete, Home, End, Page Up, Page Down | StrumSeq, Boom-Chick, yellow/blue/orange arpeggio |
 | Backspace | Fill |
 
 Right/Left cycle variations forward/backward within the active 1–4 or 5–8 bank; Insert switches banks. Enter starts/ends; Escape stops immediately and silences guitar notes. Keyboard input is ignored in editable fields and while Meta is held. Losing window focus silences the keyboard; turn it off when typing elsewhere.
+
+Use Alt+F1–F10 for registrations 1–10. Ctrl+Alt combinations are not assigned.
 
 
 ### Importing assets
