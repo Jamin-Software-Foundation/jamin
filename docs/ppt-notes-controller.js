@@ -1,0 +1,169 @@
+// docs/ppt-notes-controller.js
+import { readAllSlideNotes, writeAllSlideNotes } from './ppt-notes-zip.js';
+import { renderNotesIntoSlides } from './ppt-slide-renderer.js';
+import { buildChordProMidiBytes } from './chordpro-midi-export.js';
+
+export function createPptNotesController({
+  notesEditor,
+  saveNotesBtn,
+  displayModeSelect,
+  exportBtn,
+  exportMidiBtn,
+  logger = () => {},
+  getDeckBuffer,
+  getDeckName,
+  getCurrentSlide,
+  getFallbackTempo,
+  getFallbackKey,
+  onRebuildDeck,
+  onSaveNotesRequested = null,
+} = {}) {
+  let slideNotes = [];
+  let notesDirty = false;
+
+  function confirmDiscard(actionLabel = 'continue') {
+    if (!notesDirty) return true;
+    return window.confirm(`You have unsaved presenter notes.\n\nDiscard your changes and ${actionLabel}?`);
+  }
+
+  window.addEventListener('beforeunload', e => {
+    if (!notesDirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+
+  if (notesEditor) {
+    notesEditor.addEventListener('input', () => {
+      slideNotes[getCurrentSlide()] = notesEditor.value;
+      notesDirty = true;
+      if (saveNotesBtn) saveNotesBtn.disabled = false;
+    });
+  }
+
+  if (displayModeSelect) {
+    displayModeSelect.addEventListener('change', async () => {
+      const buffer = getDeckBuffer();
+      if (!buffer) return;
+      try {
+        const mode = displayModeSelect.value || 'lyrics-chords';
+        const updated = await renderNotesIntoSlides(buffer, slideNotes, mode);
+        await onRebuildDeck(updated);
+        notesDirty = true;
+        if (saveNotesBtn) saveNotesBtn.disabled = false;
+      } catch (err) {
+        logger(`Failed to switch slide display mode: ${err.message}`);
+      }
+    });
+  }
+
+  if (saveNotesBtn) {
+    saveNotesBtn.addEventListener('click', async () => {
+      const buffer = getDeckBuffer();
+      if (!buffer) return;
+      saveNotesBtn.disabled = true;
+      try {
+        const mode = displayModeSelect?.value || 'lyrics-chords';
+        const withNotes = await writeAllSlideNotes(buffer, slideNotes);
+        const updated = await renderNotesIntoSlides(withNotes, slideNotes, mode);
+        await onRebuildDeck(updated);
+        notesDirty = false;
+
+        if (onSaveNotesRequested) {
+          await onSaveNotesRequested(updated);
+        } else {
+          logger('Updated presenter notes and slides in memory.');
+        }
+      } catch (err) {
+        saveNotesBtn.disabled = false;
+        logger(`Failed to save presenter notes: ${err.message}`);
+      }
+    });
+  }
+
+  if (exportBtn) {
+    exportBtn.addEventListener('click', async () => {
+      const buffer = getDeckBuffer();
+      if (!buffer) return;
+      try {
+        let exportBuffer = buffer;
+        if (notesDirty) {
+          const mode = displayModeSelect?.value || 'lyrics-chords';
+          exportBuffer = await renderNotesIntoSlides(
+            await writeAllSlideNotes(buffer, slideNotes),
+            slideNotes,
+            mode
+          );
+        }
+        const blob = new Blob([exportBuffer], {
+          type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        });
+        const url = URL.createObjectURL(blob);
+        const name = getDeckName();
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name.toLowerCase().endsWith('.pptx') ? name : `${name}.pptx`;
+        a.click();
+        URL.revokeObjectURL(url);
+        logger(`Exported presentation: ${a.download}`);
+      } catch (err) {
+        logger(`PPTX export failed: ${err.message}`);
+      }
+    });
+  }
+
+  if (exportMidiBtn) {
+    exportMidiBtn.addEventListener('click', () => {
+      try {
+        const midiBytes = buildChordProMidiBytes(slideNotes, {
+          fallbackTempo: getFallbackTempo?.() || 120,
+          fallbackKey: getFallbackKey?.() || 'C',
+        });
+        const blob = new Blob([midiBytes], { type: 'audio/midi' });
+        const url = URL.createObjectURL(blob);
+        const baseName = getDeckName().replace(/\.pptx$/i, '');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${baseName}.mid`;
+        a.click();
+        URL.revokeObjectURL(url);
+        logger(`Exported MIDI sequence: ${a.download}`);
+      } catch (err) {
+        logger(`MIDI export failed: ${err.message}`);
+      }
+    });
+  }
+
+  return {
+    appendEmptySlide() {
+      slideNotes.push('');
+      notesDirty = true;
+      if (saveNotesBtn) saveNotesBtn.disabled = false;
+    },
+    async loadFromBuffer(buffer, totalSlides) {
+      slideNotes = await readAllSlideNotes(buffer, totalSlides);
+      notesDirty = false;
+      if (notesEditor) notesEditor.disabled = false;
+      if (saveNotesBtn) saveNotesBtn.disabled = true;
+      if (exportBtn) exportBtn.disabled = false;
+      if (exportMidiBtn) exportMidiBtn.disabled = false;
+    },
+    syncSlide(index) {
+      if (notesEditor) notesEditor.value = slideNotes[index] ?? '';
+    },
+    clear() {
+      slideNotes = [];
+      notesDirty = false;
+      if (saveNotesBtn) saveNotesBtn.disabled = true;
+      if (exportBtn) exportBtn.disabled = true;
+      if (exportMidiBtn) exportMidiBtn.disabled = true;
+      if (notesEditor) {
+        notesEditor.value = '';
+        notesEditor.disabled = true;
+      }
+    },
+    confirmDiscard,
+    hasUnsavedNotes: () => notesDirty,
+    getSlideNotes: () => [...slideNotes],
+    getCurrentSlideNote: () => slideNotes[getCurrentSlide()] ?? '',
+  };
+}

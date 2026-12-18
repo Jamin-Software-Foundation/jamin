@@ -65,18 +65,39 @@
                     <div id="band-messages" role="log" aria-live="polite"></div>
                     <form id="band-chat"><label for="band-message">Message</label><input id="band-message" maxlength="500" autocomplete="off" disabled><button disabled>Send</button></form>
                 </div>	
-				<div id="ppt-browser" hidden style="flex-direction:column; gap:8px; height:100%; min-height:0;">
-					<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-						<input id="ppt-file-input" type="file" accept=".pptx" />
-						<button id="ppt-prev-btn" type="button" disabled>Prev</button>
-						<span id="ppt-status" style="font-size:0.85rem;">No presentation loaded</span>
-						<button id="ppt-next-btn" type="button" disabled>Next</button>
-						<button id="ppt-audience-btn" type="button">2nd Screen</button>
-						<button id="ppt-delete-btn" type="button" disabled>Delete</button>
+				<div id="ppt-browser" hidden style="flex-direction:column; gap:6px; height:100%; min-height:0;">
+				  <div style="display:flex; flex-direction:column; gap:4px;">
+					<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+					  <input id="ppt-file-input" type="file" accept=".pptx" style="width:auto; max-width:210px;" />
+					  <button id="ppt-new-btn" type="button">New Deck</button>
+					  <button id="ppt-audience-btn" type="button">2nd Screen</button>
+					  <button id="ppt-export-btn" type="button" disabled>Export</button>
+					  <button id="ppt-delete-btn" type="button" disabled>Delete</button>
 					</div>
-					<div id="ppt-stage" style="flex:1; min-height:0; display:flex; align-items:center; justify-content:center; background:#090d16; border-radius:6px; overflow:hidden;">
-						<canvas id="ppt-presenter-canvas"></canvas>
+					<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+					  <button id="ppt-seq-play-btn" type="button">Play Song</button>
+					  <button id="ppt-seq-play-slide-btn" type="button" disabled>Play Slide</button>
+					  <button id="ppt-seq-loop-btn" type="button" aria-pressed="false" title="Loop current slide during Play Slide">Loop: Off</button>
+					  <button id="ppt-export-midi-btn" type="button" disabled>Export MIDI</button>
+					  <button id="ppt-prev-btn" type="button" disabled>Prev</button>
+					  <span id="ppt-status" style="font-size:0.85rem; white-space:nowrap;">No presentation loaded</span>
+					  <button id="ppt-next-btn" type="button" disabled>Next</button>
+					  <button id="ppt-save-notes-btn" type="button" disabled>Save Notes</button>
+					  <select id="ppt-display-mode" aria-label="Slide lyrics mode" style="width:auto;">
+						<option value="lyrics-chords">Lyrics + Chords</option>
+						<option value="lyrics-only">Lyrics Only</option>
+					  </select>
 					</div>
+				  </div>
+				  <div style="flex:1; min-height:0; display:flex; gap:8px;">
+					<div id="ppt-stage" style="flex:1.4; min-width:0; min-height:0; display:flex; align-items:center; justify-content:center; background:#090d16; border-radius:6px; overflow:hidden;">
+					  <canvas id="ppt-presenter-canvas"></canvas>
+					</div>
+					<div style="flex:1; min-width:220px; min-height:0; display:flex; flex-direction:column; gap:4px;">
+					  <label for="ppt-notes-editor" style="font-size:0.75rem; opacity:0.8;">SLIDE CHORDPRO / PRESENTER NOTES</label>
+					  <textarea id="ppt-notes-editor" disabled placeholder="{t: Song Title}&#10;{tempo: 120}&#10;[C]Amazing [G]grace..." style="flex:1; min-height:0; resize:none; font-family:monospace; font-size:0.85rem; padding:8px; border-radius:6px; background:#111625; color:#cdd6f4; border:1px solid #313244;"></textarea>
+					</div>
+				  </div>
 				</div>
 				<div id="storage-browser" hidden style="height:100%; min-height:0;"></div>
 				<div id="style-editor-browser" hidden style="height:100%; min-height:0;"></div>

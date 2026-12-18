@@ -1,4 +1,5 @@
 // index.js
+import { createPptSequencerBridge } from './ppt-sequencer-bridge.js';
 import { MoqBroadcaster } from './moq-broadcaster.js';
 import { createVoices } from './voices.js';
 import { mergeImportedAssets } from './imported-assets.js';
@@ -16,6 +17,7 @@ import { findBandAsset } from './band-assets.js';
 import { createAssetManager } from './asset-manager.js';
 import { createBandBridge } from './band-session-bridge.js';
 import { createPptAssetBridge } from './ppt-asset-bridge.js';
+import { createChordProSequencer } from './chordpro-sequencer.js';
 import { noteNames, createMixerController, createStyleAndTransportController } from './mixer-style-bridge.js';
 import { settings, applyChordSettings, routeProgramChange } from './settings.js';
 import { createSettingsUI } from './settings-ui.js';
@@ -47,6 +49,8 @@ window.addEventListener('load', initializeAssets);
 const assetManager = createAssetManager({ getRootDir: () => rootDirJson, logger, onAssetsChanged: async () => { if (rootDirJson) await initializeAssets(); } });
 window.addEventListener('jamin-storage-shown', () => assetManager.refresh());
 
+let chordProSeq = null;
+
 const arranger = createArrangerPlayer({
   getAudio, ensureMixer, midiEngine: kstMidiEngine, logger,
   onTransport: () => { if (!stylePreview.isActive()) band?.publishState('transport'); pptPresenter.onTransportStartOrStop(); },
@@ -57,6 +61,10 @@ const arranger = createArrangerPlayer({
     setVariationIndex: v => bridgeRef.strummer?.setVariationIndex(v), syncBarStart: t => bridgeRef.strummer?.syncBarStart(t), stop: () => bridgeRef.strummer?.stop()
   }
 });
+
+const seqPlayBtn = document.getElementById('ppt-seq-play-btn');
+const seqPlaySlideBtn = document.getElementById('ppt-seq-play-slide-btn');
+let playingFromSlide = false;
 
 const stylePreview = createStylePreview({
   getRootDir: () => rootDirJson, getSelectedStyle: () => styleCtrl.getSelectedStyle(), getSavedStyle: () => styleCtrl.getSavedStyle(),
@@ -78,6 +86,17 @@ const guitar = createCrkdBridge({
 const { strummer, isGuitarEnabled } = guitar;
 const voiceRouting = createControllerVoiceRouting(strummer.voice, () => midi.clearActiveNotes(true));
 bridgeRef.strummer = strummer;
+
+chordProSeq = createPptSequencerBridge({
+  getAudio,
+  arranger,
+  pptPresenter,
+  voices,
+  strummer,
+  keyInput,
+  tempoInput,
+  logger,
+});
 
 const styleCtrl = createStyleAndTransportController({
   getAudio, getRootDir: () => rootDirJson, styleGroups, styleView, arranger, kstMidiEngine,

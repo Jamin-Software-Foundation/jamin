@@ -7,6 +7,7 @@ import { settings } from './settings.js';
 
 export class CRKDStrummerEngine {
   constructor(options = {}) {
+    this.externalChordDef = null;
     this.onStateChange = options.onStateChange || (() => {});
     this.onTrackMute = options.onTrackMute || (() => {});
     this.onChordCommit = options.onChordCommit || (() => {});
@@ -60,7 +61,12 @@ export class CRKDStrummerEngine {
   syncBarStart(tsSec) { this.clock.syncBarStart(tsSec); }
   setVariationIndex(varIdx) {this.currentVariation = Math.max(0, Math.min(7, Number(varIdx) || 0)); this.arpStep = 0; this.emitState();}
   
-  stop() { this.clock.stopClock(); this.voice.muteAllStrings(); this.voice.stopPadChord(); }
+  stop() {
+    this.externalChordDef = null;
+    this.clock.stopClock();
+    this.voice.muteAllStrings();
+    this.voice.stopPadChord();
+  }
 
   syncModeReverb() {
     if (!this.voice?.voices?.setVoiceReverb) return;
@@ -83,6 +89,88 @@ export class CRKDStrummerEngine {
     this.lastValidVoicing = resolveSixStringVoicing(def, this.transpose);
     return this.lastValidVoicing;
   }
+
+  getActiveVoicing() {
+    if (this.externalChordDef) {
+      this.lastValidVoicing = resolveSixStringVoicing(this.externalChordDef, this.transpose);
+      return this.lastValidVoicing;
+    }
+    return this.getCommittedVoicing();
+  }
+
+  triggerExternalPatternStep(isBarDownbeat = true) {
+    const voicing = this.getActiveVoicing();
+    if (!voicing || !this.playMode) return;
+
+    const isArpMode = Boolean(ARPEGGIO_SEQUENCES[this.playMode]);
+
+    if (this.playMode === 'STRUMSEQ') {
+      if (!this.clock.isRunning) {
+        this.clock.startClock(() => this.getActiveVoicing());
+      }
+    } else if (this.playMode === 'BOOM_CHICK') {
+      if (isBarDownbeat) {
+        const bass = voicing.bassString;
+        const alt = Math.min(5, bass + 1);
+        const idx = (this.boomChickToggle && voicing.strings.at(alt) !== null) ? alt : bass;
+        this.voice.pluckString(idx, voicing.strings.at(idx), 102);
+        this.boomChickToggle = !this.boomChickToggle;
+      } else {
+        this.voice.strumChord(voicing, { direction: 'up', velocity: 88, spreadMs: 30, subset: 'treble' });
+      }
+    } else if (isArpMode) {
+      const bank = ARPEGGIO_SEQUENCES[this.playMode];
+      const seq = bank.at(this.currentVariation % bank.length);
+      if (isBarDownbeat) {
+        this.arpStep = 1 % seq.length;
+        this.voice.pluckString(voicing.bassString, voicing.strings.at(voicing.bassString), 100);
+      } else {
+        const token = seq.at(this.arpStep % seq.length);
+        const idx = token === 'bass' ? voicing.bassString : token;
+        const validIdx = voicing.strings.at(idx) !== null ? idx : voicing.bassString;
+        this.voice.pluckString(validIdx, voicing.strings.at(validIdx), 86);
+        this.arpStep = (this.arpStep + 1) % seq.length;
+      }
+    } else {
+      this.voice.strumChord(voicing, {
+        direction: isBarDownbeat ? 'down' : 'up',
+        velocity: isBarDownbeat ? 102 : 88,
+        spreadMs: 32,
+        subset: isBarDownbeat ? 'all' : 'treble',
+      });
+    }
+  }
+
+  setExternalChord(chordDef, { playVoice1 = true, playVoice2 = true, isBarDownbeat = true } = {}) {
+    if (!chordDef) {
+      this.externalChordDef = null;
+      this.stop();
+      return;
+    }
+
+    if (this.clock.barStartTimeSec === null) this.clock.syncBarStart();
+    if (this.externalChordDef) {
+      this.voice.releasePreviousStringsAfter((60 * 1000) / this.clock.bpm);
+    }
+
+    this.externalChordDef = chordDef;
+    this.boomChickToggle = false;
+    this.arpStep = 0;
+
+    const voicing = this.getActiveVoicing();
+    if (!voicing) return;
+
+    if (playVoice2) {
+      this.voice.playPadChord(voicing);
+    } else {
+      this.voice.stopPadChord();
+    }
+
+    if (playVoice1) {
+      this.triggerExternalPatternStep(isBarDownbeat);
+    }
+  }
+
 
   syncClock() {
     if (this.playMode === 'STRUMSEQ' && this.autoStrum && this.autoHold && this.committedChordMask > 0) {

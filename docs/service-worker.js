@@ -1,7 +1,8 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.145';
+const CACHE_NAME = 'jamin-offline-v1.167';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './theme.css', './theme.js', './mobile-layout.js', './trystero-nostr.min.js',
+  './setup/', './setup/index.html', './setup/setup.css', './setup/zip-loader.js', './setup/setup.js',
   './listen/', './listen/index.html', './listen/listen.css', './listen/listen.js',  
   './listen/stage-renderer.js', './listen/stage-theme.js', './listen/stage-performers.js', './listen/stage-highway.js', './listen/stage-fx.js',
   './index.js', './settings.js', './settings-ui.js', './soundfont-paths.js', './moq-broadcaster.js',  './vendor/moq/moq-publish.bundle.js', './vendor/moq/moq-watch-element.bundle.js',
@@ -19,7 +20,10 @@ const SHELL = [
   './spessasynth/stb-vorbis.js', './vendor/encode-ogg/ogg-encode.js', './vendor/encode-flac.bundle.js',
   './band-audio-io.js', './band-audio-capture.js', './band-audio-remotes.js', 
   './band-ui.js', './band-asset-sync.js', './band-performance.js', './band-protocol.js',
-  './ppt-asset-bridge.js', './ppt-presenter.js', './audience.html', './audience.js', './vendor/pptx-viewer.bundle.js', './asset-manager.js', './style-editor.js', './style-editor-builder.js', './style-editor-actions.js' 
+  './ppt-asset-bridge.js', './ppt-presenter.js', './ppt-notes-zip.js', './ppt-deck-builder.js', './ppt-xml-templates.js', './ppt-xml-constants.js', 
+  './ppt-slide-renderer.js', './ppt-audience-sync.js', './ppt-notes-controller.js', './ppt-sequencer-bridge.js',
+  './chordpro-parser.js', './chordpro-chords.js', './chordpro-sequencer.js', 
+  './audience.html', './audience.js', './vendor/pptx-viewer.bundle.js', './asset-manager.js', './style-editor.js', './style-editor-builder.js', './style-editor-actions.js' 
 ];
 
 
@@ -63,7 +67,7 @@ self.addEventListener('install', event => {
       if (!manifestResponse.ok) throw new Error(`manifest.json: HTTP ${manifestResponse.status}`);
       const manifest = await manifestResponse.clone().json();
 
-      // Locate previous cache and its manifest
+      // Locate previous cache (or 'jamin-offline-preload' from ./setup/) and its manifest
       const oldCacheName = (await caches.keys()).find(
         name => name.startsWith('jamin-offline-') && name !== CACHE_NAME
       );
@@ -84,7 +88,7 @@ self.addEventListener('install', event => {
       const toDownload = [];
       let reusedCount = 0;
 
-      // Pass 1: Immediately copy unchanged assets from the previous cache
+      // Pass 1: Immediately copy unchanged assets from the previous or preloaded cache
       for (const relUrl of allUrls) {
         const url = new URL(relUrl, self.registration.scope);
         const isAsset = newAssets.has(relUrl);
@@ -174,6 +178,7 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  if (event.request.cache === 'no-store') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
   event.respondWith((async () => {

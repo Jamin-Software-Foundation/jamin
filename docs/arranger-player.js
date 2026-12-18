@@ -176,6 +176,16 @@ export function createArrangerPlayer({ getAudio, ensureMixer, strummer, midiEngi
   }
 
   return {
+    setTempo(newTempo) {
+      if (!newTempo || newTempo <= 0) return;
+      tempo = newTempo;
+      const effectiveBpm = Math.ceil(tempo * getRate());
+      strummer.clock.bpm = effectiveBpm;
+      midiEngine?.setBpm(effectiveBpm);
+      beatCounter?.setBpm(effectiveBpm);
+      const label = document.getElementById('style-tempo');
+      if (label) label.textContent = `${effectiveBpm} BPM`;
+    },
     setStyleData(newTempo, buffers) {
       tempo = newTempo;
       audioLoops.setBuffers(buffers);

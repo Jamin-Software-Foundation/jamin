@@ -4,7 +4,8 @@
 $ErrorActionPreference = 'Stop'
 
 $RootDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$VendorDir = Join-Path $RootDir 'vendor'
+$DocsDir = Join-Path $RootDir 'docs'
+$VendorDir = Join-Path $DocsDir 'vendor'
 $OutFile = Join-Path $VendorDir 'pptx-viewer.bundle.js'
 $TempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("jamin-ppt-build-" + [Guid]::NewGuid().ToString('N'))
 
@@ -26,7 +27,7 @@ try {
     }
 
     Write-Host "Bundling $OutFile..." -ForegroundColor Cyan
-    'export * from "pptxviewjs";' | & $EsbuildBin `
+    'export * from "pptxviewjs"; export { default as JSZip } from "jszip";' | & $EsbuildBin `
         --bundle `
         --minify `
         --format=esm `
