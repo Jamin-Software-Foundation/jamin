@@ -2,27 +2,44 @@
 import { readAsset } from './imported-assets.js';
 import { parseAndLoadKst } from './kshp-loader.js';
 import { settings } from './settings.js';
+import { createWamRack } from './wam-rack.js';
 
-export const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+export const noteNames = Array.of('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B');
 
-export function createMixerController({ getAudio, moqBroadcaster, bridgeRef, getBand }) {
+export function createMixerController({ getAudio, getRootDir, moqBroadcaster, bridgeRef, getBand }) {
   let mixer = null;
-  const mixerState = Object.fromEntries(['drums', 'bass', 'chords', 'voice1', 'voice2', 'master'].map(n => [n, { volume: 1, muted: false }]));
+  let insertOut = null;
+  const channelNames = Array.of('drums', 'bass', 'chords', 'voice1', 'voice2', 'master');
+  const mixerState = Object.fromEntries(channelNames.map(n => Array.of(n, { volume: 1, muted: false })));
   const getChannelGain = (n) => (mixerState[n].muted ? 0 : mixerState[n].volume * (n === 'voice1' || n === 'voice2' ? 2.8 : 1));
 
   function ensureMixer() {
     if (mixer) return mixer;
     const audioCtx = getAudio();
     mixer = {};
-    for (const n of Object.keys(mixerState)) { mixer[n] = audioCtx.createGain(); mixer[n].gain.value = getChannelGain(n); }
+    insertOut = {};
+    for (const n of channelNames) {
+      mixer[n] = audioCtx.createGain();
+      mixer[n].gain.value = getChannelGain(n);
+      insertOut[n] = audioCtx.createGain();
+      mixer[n].connect(insertOut[n]);
+    }
     const limiter = audioCtx.createDynamicsCompressor();
     limiter.threshold.value = -3; limiter.knee.value = 6; limiter.ratio.value = 12;
     limiter.attack.value = 0.003; limiter.release.value = 0.15;
-    mixer.master.connect(limiter); limiter.connect(audioCtx.destination);
+    insertOut.master.connect(limiter); limiter.connect(audioCtx.destination);
     moqBroadcaster.attach(audioCtx, limiter);
-    for (const n of ['drums', 'bass', 'chords', 'voice1', 'voice2']) mixer[n].connect(mixer.master);
+    for (const n of Array.of('drums', 'bass', 'chords', 'voice1', 'voice2')) insertOut[n].connect(mixer.master);
     return mixer;
   }
+
+  const wamRack = createWamRack({
+    getAudio,
+    getRootDir,
+    ensureMixer,
+    getNodes: () => ({ mixer, insertOut }),
+    channelNames
+  });
 
   const mixerUpdaters = {};
   for (const n of Object.keys(mixerState)) {
@@ -33,7 +50,7 @@ export function createMixerController({ getAudio, moqBroadcaster, bridgeRef, get
       if (mixer) mixer[n].gain.setValueAtTime(getChannelGain(n), getAudio().currentTime);
       const band = getBand();
       if (band?.active() && bridgeRef.strummer) {
-        if (['drums', 'bass', 'chords'].includes(n)) bridgeRef.strummer.trackMutes[n] = mixerState[n].muted;
+        if (Array.of('drums', 'bass', 'chords').includes(n)) bridgeRef.strummer.trackMutes[n] = mixerState[n].muted;
         if (n === 'voice1' && bridgeRef.strummer.voice.mutes.guitar !== mixerState[n].muted) {
           bridgeRef.strummer.voice.setVoiceMute('guitar', mixerState[n].muted, false);
         }
@@ -44,7 +61,7 @@ export function createMixerController({ getAudio, moqBroadcaster, bridgeRef, get
     mute.addEventListener('click', () => { mixerState[n].muted = !mixerState[n].muted; update(); getBand()?.publishState('mixer'); });
   }
 
-  return { getMixer: () => mixer, ensureMixer, mixerState, mixerUpdaters };
+  return { getMixer: () => mixer, ensureMixer, mixerState, mixerUpdaters, getWamRack: () => wamRack };
 }
 
 export function createStyleAndTransportController({

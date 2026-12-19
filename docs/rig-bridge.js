@@ -10,7 +10,7 @@ export function resolveIrEntry(root, irPath) {
 }
 
 export function initRigBridge({
-  getAudio, ensureMixer, getRootDir, initializeAssets, voices, mixerState, mixerUpdaters,
+  getAudio, ensureMixer, getWamRack, getRootDir, initializeAssets, voices, mixerState, mixerUpdaters,
   arranger, strummer, isGuitarEnabled, strumSeqBrowser, styleGroups,
   getSelectedStyle, selectStyle, keyInput, tempoInput, noteNames, syncKeyToVoices, logger, canRecall, getBandGuitar = () => null, onRigChange = () => {}
 }) {
@@ -51,7 +51,6 @@ export function initRigBridge({
     return paths;
   }
 
-
   async function scanManifestIRs(json) {
     const builtIn = extractManifestIRs(json);
     const imported = await getImportedIrPaths();
@@ -74,11 +73,12 @@ export function initRigBridge({
     prepareState: async reg => {
       if ((reg.style || reg.voices?.voices?.some(voice => voice.soundFont)) && !getRootDir()) await initializeAssets();
     },
-    getState: () => ({
+    getState: async () => ({
       selectedStyleInfo: getSelectedStyle(),
       key: keyInput.value,
       tempoShift: Number(tempoInput.value),
       ...arranger.getState(),
+      wamInserts: getWamRack ? await getWamRack().getState() : null,
       guitar: {
         strumSeqPath: strumSeqBrowser.getSelectedPath(),
         playMode: strummer.playMode,
@@ -92,9 +92,9 @@ export function initRigBridge({
       if (noteNames.includes(reg.performance.key)) keyInput.value = reg.performance.key;
       syncKeyToVoices();
       tempoInput.value = reg.performance.tempoShift || 0;
-	  const step = Number(tempoInput.value);
-	  document.getElementById('lbl-tempo').textContent = `Tempo Shift Step: ${step > 0 ? `+${step}` : step}`;
-	  tempoInput.dispatchEvent(new Event('input'));
+      const step = Number(tempoInput.value);
+      document.getElementById('lbl-tempo').textContent = `Tempo Shift Step: ${step > 0 ? `+${step}` : step}`;
+      tempoInput.dispatchEvent(new Event('input'));
 
       arranger.applyState(reg.performance);
       if (reg.style) {
@@ -122,11 +122,13 @@ export function initRigBridge({
         strummer.syncClock();
         strummer.emitState();
       }
+      if (getWamRack) {
+        await getWamRack().setState(reg.wamInserts || null, missing);
+      }
       syncMode();
       logger(`Registration ${n} recalled.${missing.length ? ` Missing: ${missing.join(', ')}` : ''}`);
     }
   });
 
   return { attachVoice1Synth: rig.attachVoice1Synth, scanManifestIRs, syncTempo: rig.syncTempo, syncMode, getRigState: rig.getState, setRigState: rig.setState, regs };
-   
 }

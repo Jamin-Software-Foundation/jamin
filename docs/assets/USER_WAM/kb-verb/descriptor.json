@@ -1,0 +1,18 @@
+﻿{
+    "identifier":  "net.toneflix.studio.kbverb",
+    "name":  "KB Verb",
+    "vendor":  "Toneflix",
+    "description":  "Lush allpass-loop reverb, a port of KBVerb by Corey Kereliuk",
+    "keywords":  [
+                     "effect",
+                     "reverb",
+                     "space",
+                     "ambient"
+                 ],
+    "path":  "toneflix/kbverb.js",
+    "thumbnail":  "toneflix/kbverb.png",
+    "version":  "1.0.0",
+    "isInstrument":  false,
+    "license":  "MIT",
+    "homepage":  "https://github.com/toneflix/studio"
+}

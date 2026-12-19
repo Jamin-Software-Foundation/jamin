@@ -1,11 +1,12 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.167';
+const CACHE_NAME = 'jamin-offline-v1.178';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './theme.css', './theme.js', './mobile-layout.js', './trystero-nostr.min.js',
   './setup/', './setup/index.html', './setup/setup.css', './setup/zip-loader.js', './setup/setup.js',
   './listen/', './listen/index.html', './listen/listen.css', './listen/listen.js',  
   './listen/stage-renderer.js', './listen/stage-theme.js', './listen/stage-performers.js', './listen/stage-highway.js', './listen/stage-fx.js',
-  './index.js', './settings.js', './settings-ui.js', './soundfont-paths.js', './moq-broadcaster.js',  './vendor/moq/moq-publish.bundle.js', './vendor/moq/moq-watch-element.bundle.js',
+  './index.js', './app-bridges.js', './settings.js', './settings-ui.js', './settings-ui-sections.js', 
+  './soundfont-paths.js', './moq-broadcaster.js',  './vendor/moq/moq-publish.bundle.js', './vendor/moq/moq-watch-element.bundle.js',
   './band-session.js', './band-session-bridge.js', './band-assets.js', './band-mixer.js', './arranger-player.js', './arranger-audio.js', './crkd-bridge.js', './crkd-gamepad.js',
   './crkd-strummer-engine.js', './dual-guitar-voice.js', './guitar-rig-ui.js',
   './guitar-voicing.js', './qwerty-controller.js', './imported-assets.js', './ir-cabinet.js', './kshp-loader.js',
@@ -23,6 +24,7 @@ const SHELL = [
   './ppt-asset-bridge.js', './ppt-presenter.js', './ppt-notes-zip.js', './ppt-deck-builder.js', './ppt-xml-templates.js', './ppt-xml-constants.js', 
   './ppt-slide-renderer.js', './ppt-audience-sync.js', './ppt-notes-controller.js', './ppt-sequencer-bridge.js',
   './chordpro-parser.js', './chordpro-chords.js', './chordpro-sequencer.js', 
+  './wam-storage.js', './wam-rack.js', './wam-ui.js', './wam-instrument.js', 'wam-dialog.js',
   './audience.html', './audience.js', './vendor/pptx-viewer.bundle.js', './asset-manager.js', './style-editor.js', './style-editor-builder.js', './style-editor-actions.js' 
 ];
 
@@ -176,16 +178,53 @@ self.addEventListener('activate', event => {
   })());
 });
 
+const WAM_MIME = {
+  js: 'application/javascript; charset=utf-8', mjs: 'application/javascript; charset=utf-8',
+  wasm: 'application/wasm', json: 'application/json; charset=utf-8',
+  css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8',
+  svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+  webp: 'image/webp', wav: 'audio/wav', ogg: 'audio/ogg', flac: 'audio/flac'
+};
+
+async function serveVirtualWam(idbPath) {
+  const blob = await new Promise((resolve, reject) => {
+    const req = indexedDB.open('jamin', 1);
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('files')) { db.close(); return resolve(null); }
+      const getReq = db.transaction('files', 'readonly').objectStore('files').get(idbPath);
+      getReq.onsuccess = () => { const v = getReq.result; db.close(); resolve(v?.blob || v || null); };
+      getReq.onerror = () => { db.close(); reject(getReq.error); };
+    };
+  });
+  if (!blob) return new Response(`WAM asset not found: ${idbPath}`, { status: 404 });
+  const ext = idbPath.split('.').pop()?.toLowerCase() || '';
+  return new Response(blob, {
+    status: 200,
+    headers: { 'Content-Type': WAM_MIME[ext] || 'application/octet-stream', 'Cross-Origin-Resource-Policy': 'same-origin' }
+  });
+}
+
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
-  if (event.request.cache === 'no-store') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
+
+  // Serve imported USER_WAM/<slug>/... assets from IndexedDB regardless of request.cache mode
+  const scopeRelPath = decodeURIComponent(url.pathname.slice(new URL(self.registration.scope).pathname.length));
+  if (scopeRelPath.startsWith('USER_WAM/')) {
+    event.respondWith(serveVirtualWam(scopeRelPath));
+    return;
+  }
+
+  if (event.request.cache === 'no-store') return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     return await cache.match(event.request, { ignoreSearch: true }) || fetch(event.request);
   })());
 });
+
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();

@@ -11,23 +11,34 @@ export function createRegistrationManager({ getState, applyState, prepareState =
     }
   }
 
-  function save(n) {
-    const s = getState();
-    const payload = {
-      version: 1,
-      style: s.selectedStyleInfo ? { path: s.selectedStyleInfo.path, name: s.selectedStyleInfo.name } : null,
-      performance: {
-        key: s.key, tempoShift: s.tempoShift, autoFill: document.getElementById('auto-fill').checked,
-        introEnding: s.introEnding, variation: s.currentVariation % 4, alt: s.altVariation, solo: s.soloActive
-      },
-      guitar: s.guitar || null,
-      mixer: JSON.parse(JSON.stringify(mixerState)),
-      voices: voices.getState()
-    };
-    localStorage.setItem(`jamin-registration-${n}`, JSON.stringify(payload, null, 2));
-    logger(`Registration ${n} saved.`);
-    refresh();
+  let saving = false;
+
+  async function save(n) {
+	if (saving) return;
+	
+	saving = true;
+	try {
+		const s = await getState();
+		const payload = {
+		  version: 1,
+		  style: s.selectedStyleInfo ? { path: s.selectedStyleInfo.path, name: s.selectedStyleInfo.name } : null,
+		  performance: {
+			key: s.key, tempoShift: s.tempoShift, autoFill: document.getElementById('auto-fill').checked,
+			introEnding: s.introEnding, variation: s.currentVariation % 4, alt: s.altVariation, solo: s.soloActive
+		  },
+		  guitar: s.guitar || null,
+		  wamInserts: s.wamInserts || null,
+		  mixer: JSON.parse(JSON.stringify(mixerState)),
+		  voices: await voices.getState()
+		};
+		localStorage.setItem(`jamin-registration-${n}`, JSON.stringify(payload, null, 2));
+		logger(`Registration ${n} saved.`);
+		refresh();
+	} finally {
+		saving = false;
+	}
   }
+
 
   async function recall(n) {
     if (!canRecall()) return logger('Registration recall is disabled during band mode.');

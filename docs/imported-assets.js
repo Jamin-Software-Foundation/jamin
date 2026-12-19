@@ -1,7 +1,7 @@
 import "./spessasynth/fflate.js";
 import { settings } from './settings.js';
 
-const folders = new Set(['VOICES', 'USER_MODELING', 'USER_STYLE', 'USER_IR']);
+const folders = new Set(['VOICES', 'USER_MODELING', 'USER_STYLE', 'USER_IR', 'USER_WAM']);
 const audioExtension = /\.(wav|ogg|flac)$/i;
 
 let dbPromise = null;
@@ -147,7 +147,10 @@ export async function importAssets(file, audioContext, progress = () => {}) {
             if (entry.name.endsWith('/')) return;
             const path = importPath(entry.name);
             if (!path) return;
-            const target = importFormat === 'wav' ? path : path.replace(/\.wav$/i, `.${importFormat}`);
+			
+			const isWam = path.startsWith('USER_WAM/');
+			const target = (importFormat === 'wav' || isWam) ? path : path.replace(/\.wav$/i, `.${importFormat}`);
+			
             const identity = target.startsWith('USER_MODELING/') ? target.replace(audioExtension, '') : target;
             if (seen.has(identity.toLowerCase())) throw new Error(`Duplicate ZIP entry: ${target}`);
             seen.add(identity.toLowerCase());
@@ -164,9 +167,9 @@ export async function importAssets(file, audioContext, progress = () => {}) {
                 active--;
                 writes = writes.then(async () => {
                     const blob = new Blob(chunks);
-                    const value = /\.wav$/i.test(path) && importFormat !== 'wav'
-                        ? await encodeWav(new Uint8Array(await blob.arrayBuffer()), audioContext, importFormat, importOggQuality)
-                        : blob;
+					const value = (!isWam && /\.wav$/i.test(path) && importFormat !== 'wav')
+						? await encodeWav(new Uint8Array(await blob.arrayBuffer()), audioContext, importFormat, importOggQuality)
+						: blob;
                     pendingBatch.push([target, value]);
                     count++;
                     progress(`Importing ${count}: ${target}`);

@@ -11842,6 +11842,633 @@
       }
     },
     {
+      "name": "USER_WAM",
+      "path": "assets/USER_WAM",
+      "type": "directory",
+      "children": [
+        {
+          "name": "kb-verb",
+          "path": "assets/USER_WAM/kb-verb",
+          "type": "directory",
+          "children": [
+            {
+              "name": "base.js",
+              "path": "assets/USER_WAM/kb-verb/base.js",
+              "type": "file",
+              "hash": "eab8d7b8d3581bd5"
+            },
+            {
+              "name": "chorus.js",
+              "path": "assets/USER_WAM/kb-verb/chorus.js",
+              "type": "file",
+              "hash": "788e52c5bdf5aa05"
+            },
+            {
+              "name": "chorus.png",
+              "path": "assets/USER_WAM/kb-verb/chorus.png",
+              "type": "file",
+              "hash": "7c9ec650deb452ba"
+            },
+            {
+              "name": "compressor.js",
+              "path": "assets/USER_WAM/kb-verb/compressor.js",
+              "type": "file",
+              "hash": "413d83f127afbbea"
+            },
+            {
+              "name": "compressor.png",
+              "path": "assets/USER_WAM/kb-verb/compressor.png",
+              "type": "file",
+              "hash": "be34605323abde06"
+            },
+            {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
+            },
+            {
+              "name": "drive.js",
+              "path": "assets/USER_WAM/kb-verb/drive.js",
+              "type": "file",
+              "hash": "b205376a14b97907"
+            },
+            {
+              "name": "drive.png",
+              "path": "assets/USER_WAM/kb-verb/drive.png",
+              "type": "file",
+              "hash": "c56898043d692fd0"
+            },
+            {
+              "name": "echo.js",
+              "path": "assets/USER_WAM/kb-verb/echo.js",
+              "type": "file",
+              "hash": "8d4f597f9ea78474"
+            },
+            {
+              "name": "echo.png",
+              "path": "assets/USER_WAM/kb-verb/echo.png",
+              "type": "file",
+              "hash": "7a7ddd6b5f79e1bc"
+            },
+            {
+              "name": "eq.js",
+              "path": "assets/USER_WAM/kb-verb/eq.js",
+              "type": "file",
+              "hash": "600a290b0cdb3fc2"
+            },
+            {
+              "name": "eq.png",
+              "path": "assets/USER_WAM/kb-verb/eq.png",
+              "type": "file",
+              "hash": "8c81e2748a9688bc"
+            },
+            {
+              "name": "gate.js",
+              "path": "assets/USER_WAM/kb-verb/gate.js",
+              "type": "file",
+              "hash": "e580fef552c32226"
+            },
+            {
+              "name": "gate.png",
+              "path": "assets/USER_WAM/kb-verb/gate.png",
+              "type": "file",
+              "hash": "58b62bfe9e11bd92"
+            },
+            {
+              "name": "index.js",
+              "path": "assets/USER_WAM/kb-verb/index.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            {
+              "name": "kbverb.js",
+              "path": "assets/USER_WAM/kb-verb/kbverb.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            {
+              "name": "kbverb.png",
+              "path": "assets/USER_WAM/kb-verb/kbverb.png",
+              "type": "file",
+              "hash": "b2d45a178afd7ee5"
+            },
+            {
+              "name": "limiter.js",
+              "path": "assets/USER_WAM/kb-verb/limiter.js",
+              "type": "file",
+              "hash": "1674b62d791e2526"
+            },
+            {
+              "name": "limiter.png",
+              "path": "assets/USER_WAM/kb-verb/limiter.png",
+              "type": "file",
+              "hash": "93c1155bdcc4f89e"
+            },
+            {
+              "name": "phaser.js",
+              "path": "assets/USER_WAM/kb-verb/phaser.js",
+              "type": "file",
+              "hash": "eb1e1e07469dc7cf"
+            },
+            {
+              "name": "phaser.png",
+              "path": "assets/USER_WAM/kb-verb/phaser.png",
+              "type": "file",
+              "hash": "7962e95726c3852c"
+            },
+            {
+              "name": "reverb.js",
+              "path": "assets/USER_WAM/kb-verb/reverb.js",
+              "type": "file",
+              "hash": "a2b4f23d9401f6dd"
+            },
+            {
+              "name": "reverb.png",
+              "path": "assets/USER_WAM/kb-verb/reverb.png",
+              "type": "file",
+              "hash": "33a99947586eb8f9"
+            },
+            {
+              "name": "stone-phaser.js",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.js",
+              "type": "file",
+              "hash": "f7c2f10c7d3ecb2f"
+            },
+            {
+              "name": "stone-phaser.png",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.png",
+              "type": "file",
+              "hash": "c194470b0db0d195"
+            }
+          ],
+          "list": {
+            "base.js": {
+              "name": "base.js",
+              "path": "assets/USER_WAM/kb-verb/base.js",
+              "type": "file",
+              "hash": "eab8d7b8d3581bd5"
+            },
+            "chorus.js": {
+              "name": "chorus.js",
+              "path": "assets/USER_WAM/kb-verb/chorus.js",
+              "type": "file",
+              "hash": "788e52c5bdf5aa05"
+            },
+            "chorus.png": {
+              "name": "chorus.png",
+              "path": "assets/USER_WAM/kb-verb/chorus.png",
+              "type": "file",
+              "hash": "7c9ec650deb452ba"
+            },
+            "compressor.js": {
+              "name": "compressor.js",
+              "path": "assets/USER_WAM/kb-verb/compressor.js",
+              "type": "file",
+              "hash": "413d83f127afbbea"
+            },
+            "compressor.png": {
+              "name": "compressor.png",
+              "path": "assets/USER_WAM/kb-verb/compressor.png",
+              "type": "file",
+              "hash": "be34605323abde06"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
+            },
+            "drive.js": {
+              "name": "drive.js",
+              "path": "assets/USER_WAM/kb-verb/drive.js",
+              "type": "file",
+              "hash": "b205376a14b97907"
+            },
+            "drive.png": {
+              "name": "drive.png",
+              "path": "assets/USER_WAM/kb-verb/drive.png",
+              "type": "file",
+              "hash": "c56898043d692fd0"
+            },
+            "echo.js": {
+              "name": "echo.js",
+              "path": "assets/USER_WAM/kb-verb/echo.js",
+              "type": "file",
+              "hash": "8d4f597f9ea78474"
+            },
+            "echo.png": {
+              "name": "echo.png",
+              "path": "assets/USER_WAM/kb-verb/echo.png",
+              "type": "file",
+              "hash": "7a7ddd6b5f79e1bc"
+            },
+            "eq.js": {
+              "name": "eq.js",
+              "path": "assets/USER_WAM/kb-verb/eq.js",
+              "type": "file",
+              "hash": "600a290b0cdb3fc2"
+            },
+            "eq.png": {
+              "name": "eq.png",
+              "path": "assets/USER_WAM/kb-verb/eq.png",
+              "type": "file",
+              "hash": "8c81e2748a9688bc"
+            },
+            "gate.js": {
+              "name": "gate.js",
+              "path": "assets/USER_WAM/kb-verb/gate.js",
+              "type": "file",
+              "hash": "e580fef552c32226"
+            },
+            "gate.png": {
+              "name": "gate.png",
+              "path": "assets/USER_WAM/kb-verb/gate.png",
+              "type": "file",
+              "hash": "58b62bfe9e11bd92"
+            },
+            "index.js": {
+              "name": "index.js",
+              "path": "assets/USER_WAM/kb-verb/index.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            "kbverb.js": {
+              "name": "kbverb.js",
+              "path": "assets/USER_WAM/kb-verb/kbverb.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            "kbverb.png": {
+              "name": "kbverb.png",
+              "path": "assets/USER_WAM/kb-verb/kbverb.png",
+              "type": "file",
+              "hash": "b2d45a178afd7ee5"
+            },
+            "limiter.js": {
+              "name": "limiter.js",
+              "path": "assets/USER_WAM/kb-verb/limiter.js",
+              "type": "file",
+              "hash": "1674b62d791e2526"
+            },
+            "limiter.png": {
+              "name": "limiter.png",
+              "path": "assets/USER_WAM/kb-verb/limiter.png",
+              "type": "file",
+              "hash": "93c1155bdcc4f89e"
+            },
+            "phaser.js": {
+              "name": "phaser.js",
+              "path": "assets/USER_WAM/kb-verb/phaser.js",
+              "type": "file",
+              "hash": "eb1e1e07469dc7cf"
+            },
+            "phaser.png": {
+              "name": "phaser.png",
+              "path": "assets/USER_WAM/kb-verb/phaser.png",
+              "type": "file",
+              "hash": "7962e95726c3852c"
+            },
+            "reverb.js": {
+              "name": "reverb.js",
+              "path": "assets/USER_WAM/kb-verb/reverb.js",
+              "type": "file",
+              "hash": "a2b4f23d9401f6dd"
+            },
+            "reverb.png": {
+              "name": "reverb.png",
+              "path": "assets/USER_WAM/kb-verb/reverb.png",
+              "type": "file",
+              "hash": "33a99947586eb8f9"
+            },
+            "stone-phaser.js": {
+              "name": "stone-phaser.js",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.js",
+              "type": "file",
+              "hash": "f7c2f10c7d3ecb2f"
+            },
+            "stone-phaser.png": {
+              "name": "stone-phaser.png",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.png",
+              "type": "file",
+              "hash": "c194470b0db0d195"
+            }
+          }
+        }
+      ],
+      "list": {
+        "kb-verb": {
+          "name": "kb-verb",
+          "path": "assets/USER_WAM/kb-verb",
+          "type": "directory",
+          "children": [
+            {
+              "name": "base.js",
+              "path": "assets/USER_WAM/kb-verb/base.js",
+              "type": "file",
+              "hash": "eab8d7b8d3581bd5"
+            },
+            {
+              "name": "chorus.js",
+              "path": "assets/USER_WAM/kb-verb/chorus.js",
+              "type": "file",
+              "hash": "788e52c5bdf5aa05"
+            },
+            {
+              "name": "chorus.png",
+              "path": "assets/USER_WAM/kb-verb/chorus.png",
+              "type": "file",
+              "hash": "7c9ec650deb452ba"
+            },
+            {
+              "name": "compressor.js",
+              "path": "assets/USER_WAM/kb-verb/compressor.js",
+              "type": "file",
+              "hash": "413d83f127afbbea"
+            },
+            {
+              "name": "compressor.png",
+              "path": "assets/USER_WAM/kb-verb/compressor.png",
+              "type": "file",
+              "hash": "be34605323abde06"
+            },
+            {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
+            },
+            {
+              "name": "drive.js",
+              "path": "assets/USER_WAM/kb-verb/drive.js",
+              "type": "file",
+              "hash": "b205376a14b97907"
+            },
+            {
+              "name": "drive.png",
+              "path": "assets/USER_WAM/kb-verb/drive.png",
+              "type": "file",
+              "hash": "c56898043d692fd0"
+            },
+            {
+              "name": "echo.js",
+              "path": "assets/USER_WAM/kb-verb/echo.js",
+              "type": "file",
+              "hash": "8d4f597f9ea78474"
+            },
+            {
+              "name": "echo.png",
+              "path": "assets/USER_WAM/kb-verb/echo.png",
+              "type": "file",
+              "hash": "7a7ddd6b5f79e1bc"
+            },
+            {
+              "name": "eq.js",
+              "path": "assets/USER_WAM/kb-verb/eq.js",
+              "type": "file",
+              "hash": "600a290b0cdb3fc2"
+            },
+            {
+              "name": "eq.png",
+              "path": "assets/USER_WAM/kb-verb/eq.png",
+              "type": "file",
+              "hash": "8c81e2748a9688bc"
+            },
+            {
+              "name": "gate.js",
+              "path": "assets/USER_WAM/kb-verb/gate.js",
+              "type": "file",
+              "hash": "e580fef552c32226"
+            },
+            {
+              "name": "gate.png",
+              "path": "assets/USER_WAM/kb-verb/gate.png",
+              "type": "file",
+              "hash": "58b62bfe9e11bd92"
+            },
+            {
+              "name": "index.js",
+              "path": "assets/USER_WAM/kb-verb/index.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            {
+              "name": "kbverb.js",
+              "path": "assets/USER_WAM/kb-verb/kbverb.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            {
+              "name": "kbverb.png",
+              "path": "assets/USER_WAM/kb-verb/kbverb.png",
+              "type": "file",
+              "hash": "b2d45a178afd7ee5"
+            },
+            {
+              "name": "limiter.js",
+              "path": "assets/USER_WAM/kb-verb/limiter.js",
+              "type": "file",
+              "hash": "1674b62d791e2526"
+            },
+            {
+              "name": "limiter.png",
+              "path": "assets/USER_WAM/kb-verb/limiter.png",
+              "type": "file",
+              "hash": "93c1155bdcc4f89e"
+            },
+            {
+              "name": "phaser.js",
+              "path": "assets/USER_WAM/kb-verb/phaser.js",
+              "type": "file",
+              "hash": "eb1e1e07469dc7cf"
+            },
+            {
+              "name": "phaser.png",
+              "path": "assets/USER_WAM/kb-verb/phaser.png",
+              "type": "file",
+              "hash": "7962e95726c3852c"
+            },
+            {
+              "name": "reverb.js",
+              "path": "assets/USER_WAM/kb-verb/reverb.js",
+              "type": "file",
+              "hash": "a2b4f23d9401f6dd"
+            },
+            {
+              "name": "reverb.png",
+              "path": "assets/USER_WAM/kb-verb/reverb.png",
+              "type": "file",
+              "hash": "33a99947586eb8f9"
+            },
+            {
+              "name": "stone-phaser.js",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.js",
+              "type": "file",
+              "hash": "f7c2f10c7d3ecb2f"
+            },
+            {
+              "name": "stone-phaser.png",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.png",
+              "type": "file",
+              "hash": "c194470b0db0d195"
+            }
+          ],
+          "list": {
+            "base.js": {
+              "name": "base.js",
+              "path": "assets/USER_WAM/kb-verb/base.js",
+              "type": "file",
+              "hash": "eab8d7b8d3581bd5"
+            },
+            "chorus.js": {
+              "name": "chorus.js",
+              "path": "assets/USER_WAM/kb-verb/chorus.js",
+              "type": "file",
+              "hash": "788e52c5bdf5aa05"
+            },
+            "chorus.png": {
+              "name": "chorus.png",
+              "path": "assets/USER_WAM/kb-verb/chorus.png",
+              "type": "file",
+              "hash": "7c9ec650deb452ba"
+            },
+            "compressor.js": {
+              "name": "compressor.js",
+              "path": "assets/USER_WAM/kb-verb/compressor.js",
+              "type": "file",
+              "hash": "413d83f127afbbea"
+            },
+            "compressor.png": {
+              "name": "compressor.png",
+              "path": "assets/USER_WAM/kb-verb/compressor.png",
+              "type": "file",
+              "hash": "be34605323abde06"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
+            },
+            "drive.js": {
+              "name": "drive.js",
+              "path": "assets/USER_WAM/kb-verb/drive.js",
+              "type": "file",
+              "hash": "b205376a14b97907"
+            },
+            "drive.png": {
+              "name": "drive.png",
+              "path": "assets/USER_WAM/kb-verb/drive.png",
+              "type": "file",
+              "hash": "c56898043d692fd0"
+            },
+            "echo.js": {
+              "name": "echo.js",
+              "path": "assets/USER_WAM/kb-verb/echo.js",
+              "type": "file",
+              "hash": "8d4f597f9ea78474"
+            },
+            "echo.png": {
+              "name": "echo.png",
+              "path": "assets/USER_WAM/kb-verb/echo.png",
+              "type": "file",
+              "hash": "7a7ddd6b5f79e1bc"
+            },
+            "eq.js": {
+              "name": "eq.js",
+              "path": "assets/USER_WAM/kb-verb/eq.js",
+              "type": "file",
+              "hash": "600a290b0cdb3fc2"
+            },
+            "eq.png": {
+              "name": "eq.png",
+              "path": "assets/USER_WAM/kb-verb/eq.png",
+              "type": "file",
+              "hash": "8c81e2748a9688bc"
+            },
+            "gate.js": {
+              "name": "gate.js",
+              "path": "assets/USER_WAM/kb-verb/gate.js",
+              "type": "file",
+              "hash": "e580fef552c32226"
+            },
+            "gate.png": {
+              "name": "gate.png",
+              "path": "assets/USER_WAM/kb-verb/gate.png",
+              "type": "file",
+              "hash": "58b62bfe9e11bd92"
+            },
+            "index.js": {
+              "name": "index.js",
+              "path": "assets/USER_WAM/kb-verb/index.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            "kbverb.js": {
+              "name": "kbverb.js",
+              "path": "assets/USER_WAM/kb-verb/kbverb.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            "kbverb.png": {
+              "name": "kbverb.png",
+              "path": "assets/USER_WAM/kb-verb/kbverb.png",
+              "type": "file",
+              "hash": "b2d45a178afd7ee5"
+            },
+            "limiter.js": {
+              "name": "limiter.js",
+              "path": "assets/USER_WAM/kb-verb/limiter.js",
+              "type": "file",
+              "hash": "1674b62d791e2526"
+            },
+            "limiter.png": {
+              "name": "limiter.png",
+              "path": "assets/USER_WAM/kb-verb/limiter.png",
+              "type": "file",
+              "hash": "93c1155bdcc4f89e"
+            },
+            "phaser.js": {
+              "name": "phaser.js",
+              "path": "assets/USER_WAM/kb-verb/phaser.js",
+              "type": "file",
+              "hash": "eb1e1e07469dc7cf"
+            },
+            "phaser.png": {
+              "name": "phaser.png",
+              "path": "assets/USER_WAM/kb-verb/phaser.png",
+              "type": "file",
+              "hash": "7962e95726c3852c"
+            },
+            "reverb.js": {
+              "name": "reverb.js",
+              "path": "assets/USER_WAM/kb-verb/reverb.js",
+              "type": "file",
+              "hash": "a2b4f23d9401f6dd"
+            },
+            "reverb.png": {
+              "name": "reverb.png",
+              "path": "assets/USER_WAM/kb-verb/reverb.png",
+              "type": "file",
+              "hash": "33a99947586eb8f9"
+            },
+            "stone-phaser.js": {
+              "name": "stone-phaser.js",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.js",
+              "type": "file",
+              "hash": "f7c2f10c7d3ecb2f"
+            },
+            "stone-phaser.png": {
+              "name": "stone-phaser.png",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.png",
+              "type": "file",
+              "hash": "c194470b0db0d195"
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "VOICES",
       "path": "assets/VOICES",
       "type": "directory",
@@ -24627,6 +25254,633 @@
               "path": "assets/USER_STYLE/Pop/FUNK.-SOUL.KST",
               "type": "file",
               "hash": "486cd7fbd257545b"
+            }
+          }
+        }
+      }
+    },
+    "USER_WAM": {
+      "name": "USER_WAM",
+      "path": "assets/USER_WAM",
+      "type": "directory",
+      "children": [
+        {
+          "name": "kb-verb",
+          "path": "assets/USER_WAM/kb-verb",
+          "type": "directory",
+          "children": [
+            {
+              "name": "base.js",
+              "path": "assets/USER_WAM/kb-verb/base.js",
+              "type": "file",
+              "hash": "eab8d7b8d3581bd5"
+            },
+            {
+              "name": "chorus.js",
+              "path": "assets/USER_WAM/kb-verb/chorus.js",
+              "type": "file",
+              "hash": "788e52c5bdf5aa05"
+            },
+            {
+              "name": "chorus.png",
+              "path": "assets/USER_WAM/kb-verb/chorus.png",
+              "type": "file",
+              "hash": "7c9ec650deb452ba"
+            },
+            {
+              "name": "compressor.js",
+              "path": "assets/USER_WAM/kb-verb/compressor.js",
+              "type": "file",
+              "hash": "413d83f127afbbea"
+            },
+            {
+              "name": "compressor.png",
+              "path": "assets/USER_WAM/kb-verb/compressor.png",
+              "type": "file",
+              "hash": "be34605323abde06"
+            },
+            {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
+            },
+            {
+              "name": "drive.js",
+              "path": "assets/USER_WAM/kb-verb/drive.js",
+              "type": "file",
+              "hash": "b205376a14b97907"
+            },
+            {
+              "name": "drive.png",
+              "path": "assets/USER_WAM/kb-verb/drive.png",
+              "type": "file",
+              "hash": "c56898043d692fd0"
+            },
+            {
+              "name": "echo.js",
+              "path": "assets/USER_WAM/kb-verb/echo.js",
+              "type": "file",
+              "hash": "8d4f597f9ea78474"
+            },
+            {
+              "name": "echo.png",
+              "path": "assets/USER_WAM/kb-verb/echo.png",
+              "type": "file",
+              "hash": "7a7ddd6b5f79e1bc"
+            },
+            {
+              "name": "eq.js",
+              "path": "assets/USER_WAM/kb-verb/eq.js",
+              "type": "file",
+              "hash": "600a290b0cdb3fc2"
+            },
+            {
+              "name": "eq.png",
+              "path": "assets/USER_WAM/kb-verb/eq.png",
+              "type": "file",
+              "hash": "8c81e2748a9688bc"
+            },
+            {
+              "name": "gate.js",
+              "path": "assets/USER_WAM/kb-verb/gate.js",
+              "type": "file",
+              "hash": "e580fef552c32226"
+            },
+            {
+              "name": "gate.png",
+              "path": "assets/USER_WAM/kb-verb/gate.png",
+              "type": "file",
+              "hash": "58b62bfe9e11bd92"
+            },
+            {
+              "name": "index.js",
+              "path": "assets/USER_WAM/kb-verb/index.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            {
+              "name": "kbverb.js",
+              "path": "assets/USER_WAM/kb-verb/kbverb.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            {
+              "name": "kbverb.png",
+              "path": "assets/USER_WAM/kb-verb/kbverb.png",
+              "type": "file",
+              "hash": "b2d45a178afd7ee5"
+            },
+            {
+              "name": "limiter.js",
+              "path": "assets/USER_WAM/kb-verb/limiter.js",
+              "type": "file",
+              "hash": "1674b62d791e2526"
+            },
+            {
+              "name": "limiter.png",
+              "path": "assets/USER_WAM/kb-verb/limiter.png",
+              "type": "file",
+              "hash": "93c1155bdcc4f89e"
+            },
+            {
+              "name": "phaser.js",
+              "path": "assets/USER_WAM/kb-verb/phaser.js",
+              "type": "file",
+              "hash": "eb1e1e07469dc7cf"
+            },
+            {
+              "name": "phaser.png",
+              "path": "assets/USER_WAM/kb-verb/phaser.png",
+              "type": "file",
+              "hash": "7962e95726c3852c"
+            },
+            {
+              "name": "reverb.js",
+              "path": "assets/USER_WAM/kb-verb/reverb.js",
+              "type": "file",
+              "hash": "a2b4f23d9401f6dd"
+            },
+            {
+              "name": "reverb.png",
+              "path": "assets/USER_WAM/kb-verb/reverb.png",
+              "type": "file",
+              "hash": "33a99947586eb8f9"
+            },
+            {
+              "name": "stone-phaser.js",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.js",
+              "type": "file",
+              "hash": "f7c2f10c7d3ecb2f"
+            },
+            {
+              "name": "stone-phaser.png",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.png",
+              "type": "file",
+              "hash": "c194470b0db0d195"
+            }
+          ],
+          "list": {
+            "base.js": {
+              "name": "base.js",
+              "path": "assets/USER_WAM/kb-verb/base.js",
+              "type": "file",
+              "hash": "eab8d7b8d3581bd5"
+            },
+            "chorus.js": {
+              "name": "chorus.js",
+              "path": "assets/USER_WAM/kb-verb/chorus.js",
+              "type": "file",
+              "hash": "788e52c5bdf5aa05"
+            },
+            "chorus.png": {
+              "name": "chorus.png",
+              "path": "assets/USER_WAM/kb-verb/chorus.png",
+              "type": "file",
+              "hash": "7c9ec650deb452ba"
+            },
+            "compressor.js": {
+              "name": "compressor.js",
+              "path": "assets/USER_WAM/kb-verb/compressor.js",
+              "type": "file",
+              "hash": "413d83f127afbbea"
+            },
+            "compressor.png": {
+              "name": "compressor.png",
+              "path": "assets/USER_WAM/kb-verb/compressor.png",
+              "type": "file",
+              "hash": "be34605323abde06"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
+            },
+            "drive.js": {
+              "name": "drive.js",
+              "path": "assets/USER_WAM/kb-verb/drive.js",
+              "type": "file",
+              "hash": "b205376a14b97907"
+            },
+            "drive.png": {
+              "name": "drive.png",
+              "path": "assets/USER_WAM/kb-verb/drive.png",
+              "type": "file",
+              "hash": "c56898043d692fd0"
+            },
+            "echo.js": {
+              "name": "echo.js",
+              "path": "assets/USER_WAM/kb-verb/echo.js",
+              "type": "file",
+              "hash": "8d4f597f9ea78474"
+            },
+            "echo.png": {
+              "name": "echo.png",
+              "path": "assets/USER_WAM/kb-verb/echo.png",
+              "type": "file",
+              "hash": "7a7ddd6b5f79e1bc"
+            },
+            "eq.js": {
+              "name": "eq.js",
+              "path": "assets/USER_WAM/kb-verb/eq.js",
+              "type": "file",
+              "hash": "600a290b0cdb3fc2"
+            },
+            "eq.png": {
+              "name": "eq.png",
+              "path": "assets/USER_WAM/kb-verb/eq.png",
+              "type": "file",
+              "hash": "8c81e2748a9688bc"
+            },
+            "gate.js": {
+              "name": "gate.js",
+              "path": "assets/USER_WAM/kb-verb/gate.js",
+              "type": "file",
+              "hash": "e580fef552c32226"
+            },
+            "gate.png": {
+              "name": "gate.png",
+              "path": "assets/USER_WAM/kb-verb/gate.png",
+              "type": "file",
+              "hash": "58b62bfe9e11bd92"
+            },
+            "index.js": {
+              "name": "index.js",
+              "path": "assets/USER_WAM/kb-verb/index.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            "kbverb.js": {
+              "name": "kbverb.js",
+              "path": "assets/USER_WAM/kb-verb/kbverb.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            "kbverb.png": {
+              "name": "kbverb.png",
+              "path": "assets/USER_WAM/kb-verb/kbverb.png",
+              "type": "file",
+              "hash": "b2d45a178afd7ee5"
+            },
+            "limiter.js": {
+              "name": "limiter.js",
+              "path": "assets/USER_WAM/kb-verb/limiter.js",
+              "type": "file",
+              "hash": "1674b62d791e2526"
+            },
+            "limiter.png": {
+              "name": "limiter.png",
+              "path": "assets/USER_WAM/kb-verb/limiter.png",
+              "type": "file",
+              "hash": "93c1155bdcc4f89e"
+            },
+            "phaser.js": {
+              "name": "phaser.js",
+              "path": "assets/USER_WAM/kb-verb/phaser.js",
+              "type": "file",
+              "hash": "eb1e1e07469dc7cf"
+            },
+            "phaser.png": {
+              "name": "phaser.png",
+              "path": "assets/USER_WAM/kb-verb/phaser.png",
+              "type": "file",
+              "hash": "7962e95726c3852c"
+            },
+            "reverb.js": {
+              "name": "reverb.js",
+              "path": "assets/USER_WAM/kb-verb/reverb.js",
+              "type": "file",
+              "hash": "a2b4f23d9401f6dd"
+            },
+            "reverb.png": {
+              "name": "reverb.png",
+              "path": "assets/USER_WAM/kb-verb/reverb.png",
+              "type": "file",
+              "hash": "33a99947586eb8f9"
+            },
+            "stone-phaser.js": {
+              "name": "stone-phaser.js",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.js",
+              "type": "file",
+              "hash": "f7c2f10c7d3ecb2f"
+            },
+            "stone-phaser.png": {
+              "name": "stone-phaser.png",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.png",
+              "type": "file",
+              "hash": "c194470b0db0d195"
+            }
+          }
+        }
+      ],
+      "list": {
+        "kb-verb": {
+          "name": "kb-verb",
+          "path": "assets/USER_WAM/kb-verb",
+          "type": "directory",
+          "children": [
+            {
+              "name": "base.js",
+              "path": "assets/USER_WAM/kb-verb/base.js",
+              "type": "file",
+              "hash": "eab8d7b8d3581bd5"
+            },
+            {
+              "name": "chorus.js",
+              "path": "assets/USER_WAM/kb-verb/chorus.js",
+              "type": "file",
+              "hash": "788e52c5bdf5aa05"
+            },
+            {
+              "name": "chorus.png",
+              "path": "assets/USER_WAM/kb-verb/chorus.png",
+              "type": "file",
+              "hash": "7c9ec650deb452ba"
+            },
+            {
+              "name": "compressor.js",
+              "path": "assets/USER_WAM/kb-verb/compressor.js",
+              "type": "file",
+              "hash": "413d83f127afbbea"
+            },
+            {
+              "name": "compressor.png",
+              "path": "assets/USER_WAM/kb-verb/compressor.png",
+              "type": "file",
+              "hash": "be34605323abde06"
+            },
+            {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
+            },
+            {
+              "name": "drive.js",
+              "path": "assets/USER_WAM/kb-verb/drive.js",
+              "type": "file",
+              "hash": "b205376a14b97907"
+            },
+            {
+              "name": "drive.png",
+              "path": "assets/USER_WAM/kb-verb/drive.png",
+              "type": "file",
+              "hash": "c56898043d692fd0"
+            },
+            {
+              "name": "echo.js",
+              "path": "assets/USER_WAM/kb-verb/echo.js",
+              "type": "file",
+              "hash": "8d4f597f9ea78474"
+            },
+            {
+              "name": "echo.png",
+              "path": "assets/USER_WAM/kb-verb/echo.png",
+              "type": "file",
+              "hash": "7a7ddd6b5f79e1bc"
+            },
+            {
+              "name": "eq.js",
+              "path": "assets/USER_WAM/kb-verb/eq.js",
+              "type": "file",
+              "hash": "600a290b0cdb3fc2"
+            },
+            {
+              "name": "eq.png",
+              "path": "assets/USER_WAM/kb-verb/eq.png",
+              "type": "file",
+              "hash": "8c81e2748a9688bc"
+            },
+            {
+              "name": "gate.js",
+              "path": "assets/USER_WAM/kb-verb/gate.js",
+              "type": "file",
+              "hash": "e580fef552c32226"
+            },
+            {
+              "name": "gate.png",
+              "path": "assets/USER_WAM/kb-verb/gate.png",
+              "type": "file",
+              "hash": "58b62bfe9e11bd92"
+            },
+            {
+              "name": "index.js",
+              "path": "assets/USER_WAM/kb-verb/index.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            {
+              "name": "kbverb.js",
+              "path": "assets/USER_WAM/kb-verb/kbverb.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            {
+              "name": "kbverb.png",
+              "path": "assets/USER_WAM/kb-verb/kbverb.png",
+              "type": "file",
+              "hash": "b2d45a178afd7ee5"
+            },
+            {
+              "name": "limiter.js",
+              "path": "assets/USER_WAM/kb-verb/limiter.js",
+              "type": "file",
+              "hash": "1674b62d791e2526"
+            },
+            {
+              "name": "limiter.png",
+              "path": "assets/USER_WAM/kb-verb/limiter.png",
+              "type": "file",
+              "hash": "93c1155bdcc4f89e"
+            },
+            {
+              "name": "phaser.js",
+              "path": "assets/USER_WAM/kb-verb/phaser.js",
+              "type": "file",
+              "hash": "eb1e1e07469dc7cf"
+            },
+            {
+              "name": "phaser.png",
+              "path": "assets/USER_WAM/kb-verb/phaser.png",
+              "type": "file",
+              "hash": "7962e95726c3852c"
+            },
+            {
+              "name": "reverb.js",
+              "path": "assets/USER_WAM/kb-verb/reverb.js",
+              "type": "file",
+              "hash": "a2b4f23d9401f6dd"
+            },
+            {
+              "name": "reverb.png",
+              "path": "assets/USER_WAM/kb-verb/reverb.png",
+              "type": "file",
+              "hash": "33a99947586eb8f9"
+            },
+            {
+              "name": "stone-phaser.js",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.js",
+              "type": "file",
+              "hash": "f7c2f10c7d3ecb2f"
+            },
+            {
+              "name": "stone-phaser.png",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.png",
+              "type": "file",
+              "hash": "c194470b0db0d195"
+            }
+          ],
+          "list": {
+            "base.js": {
+              "name": "base.js",
+              "path": "assets/USER_WAM/kb-verb/base.js",
+              "type": "file",
+              "hash": "eab8d7b8d3581bd5"
+            },
+            "chorus.js": {
+              "name": "chorus.js",
+              "path": "assets/USER_WAM/kb-verb/chorus.js",
+              "type": "file",
+              "hash": "788e52c5bdf5aa05"
+            },
+            "chorus.png": {
+              "name": "chorus.png",
+              "path": "assets/USER_WAM/kb-verb/chorus.png",
+              "type": "file",
+              "hash": "7c9ec650deb452ba"
+            },
+            "compressor.js": {
+              "name": "compressor.js",
+              "path": "assets/USER_WAM/kb-verb/compressor.js",
+              "type": "file",
+              "hash": "413d83f127afbbea"
+            },
+            "compressor.png": {
+              "name": "compressor.png",
+              "path": "assets/USER_WAM/kb-verb/compressor.png",
+              "type": "file",
+              "hash": "be34605323abde06"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
+            },
+            "drive.js": {
+              "name": "drive.js",
+              "path": "assets/USER_WAM/kb-verb/drive.js",
+              "type": "file",
+              "hash": "b205376a14b97907"
+            },
+            "drive.png": {
+              "name": "drive.png",
+              "path": "assets/USER_WAM/kb-verb/drive.png",
+              "type": "file",
+              "hash": "c56898043d692fd0"
+            },
+            "echo.js": {
+              "name": "echo.js",
+              "path": "assets/USER_WAM/kb-verb/echo.js",
+              "type": "file",
+              "hash": "8d4f597f9ea78474"
+            },
+            "echo.png": {
+              "name": "echo.png",
+              "path": "assets/USER_WAM/kb-verb/echo.png",
+              "type": "file",
+              "hash": "7a7ddd6b5f79e1bc"
+            },
+            "eq.js": {
+              "name": "eq.js",
+              "path": "assets/USER_WAM/kb-verb/eq.js",
+              "type": "file",
+              "hash": "600a290b0cdb3fc2"
+            },
+            "eq.png": {
+              "name": "eq.png",
+              "path": "assets/USER_WAM/kb-verb/eq.png",
+              "type": "file",
+              "hash": "8c81e2748a9688bc"
+            },
+            "gate.js": {
+              "name": "gate.js",
+              "path": "assets/USER_WAM/kb-verb/gate.js",
+              "type": "file",
+              "hash": "e580fef552c32226"
+            },
+            "gate.png": {
+              "name": "gate.png",
+              "path": "assets/USER_WAM/kb-verb/gate.png",
+              "type": "file",
+              "hash": "58b62bfe9e11bd92"
+            },
+            "index.js": {
+              "name": "index.js",
+              "path": "assets/USER_WAM/kb-verb/index.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            "kbverb.js": {
+              "name": "kbverb.js",
+              "path": "assets/USER_WAM/kb-verb/kbverb.js",
+              "type": "file",
+              "hash": "db9513bcf3524ec1"
+            },
+            "kbverb.png": {
+              "name": "kbverb.png",
+              "path": "assets/USER_WAM/kb-verb/kbverb.png",
+              "type": "file",
+              "hash": "b2d45a178afd7ee5"
+            },
+            "limiter.js": {
+              "name": "limiter.js",
+              "path": "assets/USER_WAM/kb-verb/limiter.js",
+              "type": "file",
+              "hash": "1674b62d791e2526"
+            },
+            "limiter.png": {
+              "name": "limiter.png",
+              "path": "assets/USER_WAM/kb-verb/limiter.png",
+              "type": "file",
+              "hash": "93c1155bdcc4f89e"
+            },
+            "phaser.js": {
+              "name": "phaser.js",
+              "path": "assets/USER_WAM/kb-verb/phaser.js",
+              "type": "file",
+              "hash": "eb1e1e07469dc7cf"
+            },
+            "phaser.png": {
+              "name": "phaser.png",
+              "path": "assets/USER_WAM/kb-verb/phaser.png",
+              "type": "file",
+              "hash": "7962e95726c3852c"
+            },
+            "reverb.js": {
+              "name": "reverb.js",
+              "path": "assets/USER_WAM/kb-verb/reverb.js",
+              "type": "file",
+              "hash": "a2b4f23d9401f6dd"
+            },
+            "reverb.png": {
+              "name": "reverb.png",
+              "path": "assets/USER_WAM/kb-verb/reverb.png",
+              "type": "file",
+              "hash": "33a99947586eb8f9"
+            },
+            "stone-phaser.js": {
+              "name": "stone-phaser.js",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.js",
+              "type": "file",
+              "hash": "f7c2f10c7d3ecb2f"
+            },
+            "stone-phaser.png": {
+              "name": "stone-phaser.png",
+              "path": "assets/USER_WAM/kb-verb/stone-phaser.png",
+              "type": "file",
+              "hash": "c194470b0db0d195"
             }
           }
         }
