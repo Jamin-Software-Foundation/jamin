@@ -1,0 +1,18 @@
+﻿{
+    "identifier":  "net.toneflix.studio.limiter",
+    "name":  "Limiter",
+    "vendor":  "Toneflix",
+    "description":  "Peak limiter with gain and a hard ceiling",
+    "keywords":  [
+                     "effect",
+                     "dynamics",
+                     "limiter",
+                     "master"
+                 ],
+    "path":  "toneflix/limiter.js",
+    "thumbnail":  "toneflix/limiter.png",
+    "version":  "1.0.0",
+    "isInstrument":  false,
+    "license":  "MIT",
+    "homepage":  "https://github.com/toneflix/studio"
+}

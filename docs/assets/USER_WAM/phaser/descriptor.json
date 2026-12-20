@@ -1,0 +1,17 @@
+﻿{
+    "identifier":  "net.toneflix.studio.phaser",
+    "name":  "Phaser",
+    "vendor":  "Toneflix",
+    "description":  "Six-stage phaser with feedback",
+    "keywords":  [
+                     "effect",
+                     "modulation",
+                     "phaser"
+                 ],
+    "path":  "toneflix/phaser.js",
+    "thumbnail":  "toneflix/phaser.png",
+    "version":  "1.0.0",
+    "isInstrument":  false,
+    "license":  "MIT",
+    "homepage":  "https://github.com/toneflix/studio"
+}

@@ -1,0 +1,18 @@
+﻿{
+    "identifier":  "net.toneflix.studio.stone-phaser",
+    "name":  "Stone Phaser",
+    "vendor":  "Toneflix",
+    "description":  "Four-stage analog phaser model, a port of Stone Phaser by Jean Pierre Cimalando",
+    "keywords":  [
+                     "effect",
+                     "modulation",
+                     "phaser",
+                     "analog"
+                 ],
+    "path":  "toneflix/stone-phaser.js",
+    "thumbnail":  "toneflix/stone-phaser.png",
+    "version":  "1.0.0",
+    "isInstrument":  false,
+    "license":  "MIT",
+    "homepage":  "https://github.com/toneflix/studio"
+}

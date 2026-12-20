@@ -1,0 +1,17 @@
+﻿{
+    "identifier":  "net.toneflix.studio.reverb",
+    "name":  "Reverb",
+    "vendor":  "Toneflix",
+    "description":  "Room-to-hall reverb with decay, pre-delay and tone",
+    "keywords":  [
+                     "effect",
+                     "reverb",
+                     "space"
+                 ],
+    "path":  "toneflix/reverb.js",
+    "thumbnail":  "toneflix/reverb.png",
+    "version":  "1.0.0",
+    "isInstrument":  false,
+    "license":  "MIT",
+    "homepage":  "https://github.com/toneflix/studio"
+}

@@ -1,0 +1,17 @@
+﻿{
+    "identifier":  "net.toneflix.studio.drive",
+    "name":  "Drive",
+    "vendor":  "Toneflix",
+    "description":  "Warm saturation with tone and level",
+    "keywords":  [
+                     "effect",
+                     "distortion",
+                     "saturation"
+                 ],
+    "path":  "toneflix/drive.js",
+    "thumbnail":  "toneflix/drive.png",
+    "version":  "1.0.0",
+    "isInstrument":  false,
+    "license":  "MIT",
+    "homepage":  "https://github.com/toneflix/studio"
+}
