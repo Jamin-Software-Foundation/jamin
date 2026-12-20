@@ -249,6 +249,8 @@ A `.pptx` can be saved automatically alongside a selected style as `STYLE_NAME.p
 
 If no frets are held, a CRKD strum-down/up event advances or reverses the loaded presentation when the PPT view or audience window is active.
 
+Presenter notes can contain extended ChordPro for synchronized arranger playback, slide lyrics and MIDI export. See [ChordPro presenter and sequencer](CHORDPRO.md).
+
 ## Offline use
 
 Jamin supports PWA-style offline caching on HTTPS or localhost:
