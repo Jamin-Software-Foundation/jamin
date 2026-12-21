@@ -6,16 +6,22 @@ const audioExtension = /\.(wav|ogg|flac)$/i;
 
 let dbPromise = null;
 
-function openDatabase() {
+export function openDatabase() {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve, reject) => {
-        const request = indexedDB.open('jamin', 1);
+        const request = indexedDB.open('jamin', 2);
+        let abandoned = false;
         request.onupgradeneeded = () => {
-            request.result.createObjectStore('files');
-            request.result.createObjectStore('staging');
+            const db = request.result;
+            if (!db.objectStoreNames.contains('files')) db.createObjectStore('files');
+            if (!db.objectStoreNames.contains('staging')) db.createObjectStore('staging');
         };
         request.onsuccess = () => {
             const db = request.result;
+            if (abandoned) {
+                db.close();
+                return;
+            }
             db.onversionchange = () => {
                 db.close();
                 dbPromise = null;
@@ -23,10 +29,12 @@ function openDatabase() {
             resolve(db);
         };
         request.onerror = () => {
+            if (abandoned) return;
             dbPromise = null;
             reject(request.error);
         };
         request.onblocked = () => {
+            abandoned = true;
             dbPromise = null;
             reject(new Error('IndexedDB upgrade is blocked by another tab.'));
         };

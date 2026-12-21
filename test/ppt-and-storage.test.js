@@ -88,7 +88,7 @@ test('Batch delete and clearStagingStore clean up IndexedDB stores', async () =>
 
   // Seed a leftover staging record directly to verify clearStagingStore() purges it
   const db = await new Promise((resolve, reject) => {
-    const req = indexedDB.open('jamin', 1);
+    const req = indexedDB.open('jamin');
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
@@ -98,6 +98,7 @@ test('Batch delete and clearStagingStore clean up IndexedDB stores', async () =>
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);
   });
+  db.close();
 
   const clearedStaging = await clearStagingStore();
   assert.equal(clearedStaging, 1);

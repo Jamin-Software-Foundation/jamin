@@ -1,5 +1,5 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.185';
+const CACHE_NAME = 'jamin-offline-v1.186';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './theme.css', './theme.js', './mobile-layout.js', './trystero-nostr.min.js',
   './setup/', './setup/index.html', './setup/setup.css', './setup/zip-loader.js', './setup/setup.js',
@@ -188,10 +188,11 @@ const WAM_MIME = {
 
 async function serveVirtualWam(idbPath) {
   const blob = await new Promise((resolve, reject) => {
-    const req = indexedDB.open('jamin', 1);
+    const req = indexedDB.open('jamin');
     req.onerror = () => reject(req.error);
     req.onsuccess = () => {
       const db = req.result;
+      db.onversionchange = () => db.close();
       if (!db.objectStoreNames.contains('files')) { db.close(); return resolve(null); }
       const getReq = db.transaction('files', 'readonly').objectStore('files').get(idbPath);
       getReq.onsuccess = () => { const v = getReq.result; db.close(); resolve(v?.blob || v || null); };
