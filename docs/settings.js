@@ -49,7 +49,8 @@ export function loadSettings(storage) {
   if (typeof saved.autoFill === 'boolean') result.autoFill = saved.autoFill;
   if (['wav', 'flac', 'ogg'].includes(saved.importFormat)) result.importFormat = saved.importFormat;
   if (validNumber(saved.importOggQuality, -1, 10)) result.importOggQuality = saved.importOggQuality;
-  if (['crkd', 'neouke'].includes(saved.guitarDevice)) result.guitarDevice = saved.guitarDevice;
+  if (['crkd', 'neouke', 'liberlive'].includes(saved.guitarDevice)) result.guitarDevice = saved.guitarDevice;
+  
   if (typeof saved.midiDevice === 'string') result.midiDevice = saved.midiDevice;
   if (typeof saved.soundFont === 'string') result.soundFont = saved.soundFont;
   if (['STRUMSEQ', 'BOOM_CHICK', 'ARP_YELLOW', 'ARP_BLUE', 'ARP_ORANGE'].includes(saved.guitarMode)) result.guitarMode = saved.guitarMode;

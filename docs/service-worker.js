@@ -1,5 +1,5 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.190';
+const CACHE_NAME = 'jamin-offline-v1.193';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './theme.css', './theme.js', './mobile-layout.js', './trystero-nostr.min.js',
   './setup/', './setup/index.html', './setup/setup.css', './setup/zip-loader.js', './setup/setup.js',
@@ -8,7 +8,7 @@ const SHELL = [
   './index.js', './app-bridges.js', './settings.js', './settings-ui.js', './settings-ui-sections.js', 
   './soundfont-paths.js', './moq-broadcaster.js',  './vendor/moq/moq-publish.bundle.js', './vendor/moq/moq-watch-element.bundle.js',
   './band-session.js', './band-session-bridge.js', './band-assets.js', './band-mixer.js', './arranger-player.js', './arranger-audio.js', './crkd-bridge.js', './crkd-gamepad.js',
-  './crkd-strummer-engine.js', './dual-guitar-voice.js', './guitar-rig-ui.js',
+  './crkd-strummer-engine.js', './dual-guitar-voice.js', './guitar-rig-ui.js', './guitar-hud.js', './keyboard-bridge.js', './liberlive-ble.js', 
   './guitar-voicing.js', './qwerty-controller.js', './imported-assets.js', './ir-cabinet.js', './kshp-loader.js',
   './kst-midi-parser.js', './kst-midi-synth.js', './kst-midi-engine.js', './mixer-style-bridge.js', './kst-midi-worklet.js', 
   './midi-keyboard.js', './neouke-ble.js', './offline.js', './registrations.js',

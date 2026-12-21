@@ -1,6 +1,7 @@
 // docs/app-bridges.js
 import { initMidiAndKeyboard } from './midi-keyboard.js';
 import { initNeoUke } from './neouke-ble.js';
+import { initLiberLive } from './liberlive-ble.js';
 import { initRigBridge } from './rig-bridge.js';
 import { createBandBridge } from './band-session-bridge.js';
 import { noteNames } from './mixer-style-bridge.js';
@@ -51,8 +52,10 @@ export function initAppBridges({
     keyInput, tempoInput, noteNames, logger
   });
   setBand(band);
-
-  guitar.setNeoUke(initNeoUke({ arranger, getRegs: () => rigBridge.regs, logger, onDisconnect: guitar.neoDisconnected }));
+  
+  guitar.setBleDevice('neouke', initNeoUke({ arranger, getRegs: () => rigBridge.regs, logger, onDisconnect: guitar.bleDisconnected }));
+  guitar.setBleDevice('liberlive', initLiberLive({ arranger, strummer, getAudio, getRegs: () => rigBridge.regs, logger, onDisconnect: guitar.bleDisconnected }));
+  
   strummer.clock.bpm = settings.tempo;
   rigBridge.syncTempo(strummer.clock.bpm);
 

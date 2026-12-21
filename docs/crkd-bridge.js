@@ -1,39 +1,25 @@
-// crkd-bridge.js
+// docs/crkd-bridge.js
 import { CRKDStrummerEngine } from './crkd-strummer-engine.js';
 import { crkdProfile } from './crkd-gamepad.js';
-import { QwertyController, isKeyboardPerformanceEvent } from './qwerty-controller.js';
 import { settings } from './settings.js';
+import { renderGuitarHud } from './guitar-hud.js';
+import { createKeyboardBridge } from './keyboard-bridge.js';
 
 const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
-export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, logger, onGamepad = () => {}, onKeyboard = () => {}, onConnectionChange = () => {}, onGuitarModeChange = () => {}, onMixerChange = () => {}, canControlTransport = () => true, onNoFretStrum = () => {} }) {
+export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixerUpdaters, getRegs, onGamepad = () => {}, onKeyboard = () => {}, onConnectionChange = () => {}, onGuitarModeChange = () => {}, onMixerChange = () => {}, canControlTransport = () => true, onNoFretStrum = () => {} }) {
   const keyInput = document.getElementById('ctrl-key');
   const guitarBtn = document.getElementById('btn-guitar');
-  const keyboardBtn = document.getElementById('btn-qwerty');
   const guitarStatus = document.getElementById('guitar-status');
-  
-  const MODE_COLORS = {
-	  STRUMSEQ:   { bg: '#2ea043', fg: '#fff', label: 'STRUMSEQ' },
-	  BOOM_CHICK: { bg: '#da3633', fg: '#fff', label: 'BOOM-CHICK' },
-	  ARP_YELLOW: { bg: '#d29922', fg: '#000', label: 'ARP: YELLOW' },
-	  ARP_BLUE:   { bg: '#1f6feb', fg: '#fff', label: 'ARP: BLUE' },
-	  ARP_ORANGE: { bg: '#db6d28', fg: '#fff', label: 'ARP: ORANGE' }
-  };
-  
+
   let guitarEnabled = false;
   let guitarIndex = null;
   let guitarFrame = null;
   let lastButtons = '';
   let guitarConnected = false;
-  let keyboardEnabled = false;
-  let neoUke = null, neoActive = false;
-
-  function setConnected(connected) {
-    if (connected === guitarConnected) return;
-    guitarConnected = connected;
-    if (!connected && !keyboardEnabled) strummer.stop();
-    onConnectionChange(connected || keyboardEnabled);
-  }
+  const bleDevices = {};
+  let bleDevice = null;
+  let bleActive = false;
 
   const strummer = new CRKDStrummerEngine({
     voices,
@@ -67,13 +53,12 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
       arranger.requestVariation();
       arranger.changeChord(t, r, b);
     },
-	onTranspose: (step) => {
-		const nextIdx = (noteNames.indexOf(keyInput.value) + step + 12) % 12;
-		keyInput.value = noteNames.at(nextIdx);
-		keyInput.dispatchEvent(new Event('change'));
-	},
+    onTranspose: (step) => {
+      const nextIdx = (noteNames.indexOf(keyInput.value) + step + 12) % 12;
+      keyInput.value = noteNames.at(nextIdx);
+      keyInput.dispatchEvent(new Event('change'));
+    },
     onNoFretStrum,
-
     onTrackMute: (track, isMuted) => {
       if (mixerState[track]) {
         mixerState[track].muted = isMuted;
@@ -81,91 +66,29 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
         onMixerChange();
       }
     },
-    onStateChange: (state) => {
-      const modeEl = document.getElementById('hud-mode');
-      const holdEl = document.getElementById('hud-hold');
-      const noiseEl = document.getElementById('hud-noise');
-      const chordEl = document.getElementById('hud-chord');
-      if (!modeEl) return;
-	  
-      const autoStrumEl = document.getElementById('hud-autostrum');
-      if (autoStrumEl) {
-        autoStrumEl.textContent = `STRUM: ${state.autoStrum ? 'AUTO' : 'MAN'}`;
-        autoStrumEl.style.background = state.autoStrum ? '#2ea043' : '#313244';
-        autoStrumEl.style.color = state.autoStrum ? '#fff' : '#a6adc8';
-      }
-	  
-
-      const theme = MODE_COLORS[state.playMode] || MODE_COLORS.STRUMSEQ;
-      modeEl.textContent = theme.label;
-      modeEl.style.background = theme.bg;
-      modeEl.style.color = theme.fg;
-
-      holdEl.textContent = `HOLD: ${state.autoHold ? 'ON' : 'OFF'}`;
-      holdEl.style.background = state.autoHold ? '#2ea043' : '#313244';
-      holdEl.style.color = state.autoHold ? '#fff' : '#a6adc8';
-
-      noiseEl.textContent = `NOISE: ${state.noiseMode === 'MUTED_SYNC' ? 'SYNC' : 'FX'}`;
-
-      if (state.chordDef) {
-        const [qual, root, bass] = state.chordDef;
-        const rName = noteNames[(root + state.transpose + 120) % 12];
-        const bName = noteNames[(bass + state.transpose + 120) % 12];
-        chordEl.textContent = `CHORD: ${rName} ${qual}${root === bass ? '' : `/${bName}`}`;
-      } else {
-        chordEl.textContent = 'CHORD: --';
-      }
-    },
-	
+    onStateChange: renderGuitarHud
   });
 
-  function applyKeyboardEvent(event) {
-    if (!isKeyboardPerformanceEvent(event)) return;
-    const ctx = getAudio();
-    if (ctx && strummer.clock.audioCtx !== ctx) strummer.setAudioContext(ctx);
-    switch (event.type) {
-      case 'chord': strummer.handleFretChange(event.value); break;
-      case 'strum': strummer.handleStrum(event.value); break;
-      case 'release': strummer.handleStrumRelease(); break;
-      case 'command': strummer.executeWhammyCommand(event.value); break;
-      case 'startEnd': strummer.onLogoPress(0); break;
-      case 'stop':
-        if (canControlTransport()) arranger.stopImmediate();
-        strummer.executeWhammyCommand(0);
-        break;
-      case 'next': arranger.nextVar(); break;
-      case 'previous': arranger.prevVar(); break;
-      case 'variation': arranger.setVariation(event.value); break;
-      case 'registration': strummer.onRecallReg(event.value); break;
-      case 'toggleBank': {
-        const state = arranger.getState();
-        arranger.setVariation((Math.max(0, state.currentVariation) % 4) + (state.altVariation ? 0 : 4));
-        break;
-      }
-      case 'break': arranger.playBreak(); break;
-      case 'fill': arranger.playFill(Math.max(0, arranger.getState().currentVariation)); break;
-      case 'tap': if (strummer.clock.registerTap()) { strummer.syncClock(); strummer.emitState(); } break;
-      case 'transposeDown': strummer.onTranspose(-1); break;
-      case 'transposeUp': strummer.onTranspose(1); break;
+  const keyboard = createKeyboardBridge({
+    getAudio,
+    strummer,
+    arranger,
+    canControlTransport,
+    onKeyboard,
+    onToggle: (enabled) => {
+      if (enabled) setEnabled(false);
+      else strummer.stop();
+      onConnectionChange(guitarConnected || enabled);
     }
+  });
+
+  function setConnected(connected) {
+    if (connected === guitarConnected) return;
+    guitarConnected = connected;
+    if (!connected && !keyboard.isEnabled()) strummer.stop();
+    onConnectionChange(connected || keyboard.isEnabled());
   }
 
-  const keyboard = new QwertyController({
-    onEvent: event => { applyKeyboardEvent(event); onKeyboard(event); }
-  }, document, globalThis.window);
-
-  function setKeyboardEnabled(enabled) {
-    if (keyboardEnabled === enabled) return;
-    if (enabled) setEnabled(false);
-    keyboardEnabled = enabled;
-    keyboard.setEnabled(enabled);
-    if (!enabled) strummer.stop();
-    onConnectionChange(guitarConnected || enabled);
-    keyboardBtn.textContent = enabled ? 'Keyboard On' : 'Keyboard Off';
-    keyboardBtn.classList.toggle('active', enabled);
-    keyboardBtn.setAttribute('aria-pressed', String(enabled));
-    if (enabled) keyboardBtn.blur?.();
-  }
   function pollGuitar() {
     if (!guitarEnabled) return;
     const pads = navigator.getGamepads();
@@ -174,7 +97,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
       strummer.gamepad.reset();
       pad = Array.from(pads).find(c => c?.connected && c.mapping === 'standard');
       guitarIndex = pad ? pad.index : null;
-      guitarStatus.textContent = pad ? `Guitar: On` : 'Waiting....';
+      guitarStatus.textContent = pad ? 'Guitar: On' : 'Waiting....';
     }
     setConnected(Boolean(pad));
     if (pad) {
@@ -191,13 +114,23 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
     guitarFrame = requestAnimationFrame(pollGuitar);
   }
 
+  function bleDisconnected() {
+    bleActive = false;
+    bleDevice = null;
+    guitarBtn.textContent = 'Guitar Off';
+    guitarBtn.classList.remove('active');
+    guitarStatus.textContent = 'Guitar off';
+    onGuitarModeChange();
+  }
+
   function setEnabled(enabled) {
     if (!enabled) {
-      neoUke?.disconnect();
-      if (neoActive) { neoActive = false; neoDisconnected(); }
+      bleDevice?.disconnect();
+      bleDevice = null;
+      if (bleActive) { bleActive = false; bleDisconnected(); }
     }
     if (guitarEnabled === enabled) return;
-    if (enabled && keyboardEnabled) setKeyboardEnabled(false);
+    if (enabled && keyboard.isEnabled()) keyboard.setEnabled(false);
     guitarEnabled = enabled;
     if (guitarEnabled) {
       pollGuitar();
@@ -214,28 +147,34 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
     guitarBtn.textContent = guitarEnabled ? 'Guitar On' : 'Guitar Off';
     guitarBtn.classList.toggle('active', guitarEnabled);
   }
+
   guitarBtn.addEventListener('click', async () => {
-    if (settings.guitarDevice !== 'neouke') return setEnabled(!guitarEnabled);
-    if (neoActive) { setEnabled(false); return; }
-    if (keyboardEnabled) setKeyboardEnabled(false);
+    if (settings.guitarDevice === 'crkd') return setEnabled(!guitarEnabled);
+    if (bleActive) { setEnabled(false); return; }
+    if (keyboard.isEnabled()) keyboard.setEnabled(false);
     if (guitarEnabled) setEnabled(false);
     guitarBtn.disabled = true;
     try {
-      neoActive = await neoUke.connect();
-      guitarBtn.textContent = neoActive ? 'Guitar On' : 'Guitar Off';
-      guitarBtn.classList.toggle('active', neoActive);
-      guitarStatus.textContent = neoActive ? 'NeoUke connected' : 'Guitar off';
+      const device = bleDevices[settings.guitarDevice];
+      if (!device) return;
+      bleDevice = device;
+      bleActive = await device.connect();
+      if (!bleActive) bleDevice = null;
+      const label = settings.guitarDevice === 'liberlive' ? 'LiberLive' : 'NeoUke';
+      guitarBtn.textContent = bleActive ? 'Guitar On' : 'Guitar Off';
+      guitarBtn.classList.toggle('active', bleActive);
+      guitarStatus.textContent = bleActive ? `${label} connected` : 'Guitar off';
       onGuitarModeChange();
     } finally { guitarBtn.disabled = false; }
   });
-  keyboardBtn.addEventListener('click', () => setKeyboardEnabled(!keyboardEnabled));
 
-  function neoDisconnected() {
-    neoActive = false;
-    guitarBtn.textContent = 'Guitar Off'; guitarBtn.classList.remove('active');
-    guitarStatus.textContent = 'Guitar off';
-    onGuitarModeChange();
-  }
-  return { strummer, isGuitarEnabled: () => guitarEnabled || keyboardEnabled || neoActive, setEnabled, setKeyboardEnabled, applyKeyboardEvent,
-    setNeoUke: device => { neoUke = device; }, neoDisconnected };
+  return {
+    strummer,
+    isGuitarEnabled: () => guitarEnabled || keyboard.isEnabled() || bleActive,
+    setEnabled,
+    setKeyboardEnabled: keyboard.setEnabled,
+    applyKeyboardEvent: keyboard.applyKeyboardEvent,
+    setBleDevice: (type, device) => { bleDevices[type] = device; },
+    bleDisconnected
+  };
 }

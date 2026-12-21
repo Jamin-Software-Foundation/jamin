@@ -55,9 +55,10 @@ export function keyboardKeyLabel(code) {
 }
 
 export function mountExtraSettingsTabs({ panels, status, save, heading, field, number, select, bandConfig, onGuitarDeviceChange, onGuitarDefaultsChange }) {
-  select(panels.Guitar, 'Guitar device', [['crkd', 'CRKD Guitar'], ['neouke', 'Sonicake NeoUke']], settings.guitarDevice, value => {
-    onGuitarDeviceChange(); settings.guitarDevice = value;
+  select(panels.Guitar, 'Guitar device', [['crkd', 'CRKD Guitar'], ['neouke', 'Sonicake NeoUke'], ['liberlive', 'LiberLive C1']], settings.guitarDevice, value => {
+	onGuitarDeviceChange(); settings.guitarDevice = value;
   });
+  
   select(panels.Guitar, 'Default play mode', [['STRUMSEQ', 'Strum sequence'], ['BOOM_CHICK', 'Boom chick'], ['ARP_YELLOW', 'Arpeggio yellow'], ['ARP_BLUE', 'Arpeggio blue'], ['ARP_ORANGE', 'Arpeggio orange']], settings.guitarMode, value => {
     settings.guitarMode = value; onGuitarDefaultsChange();
   });
