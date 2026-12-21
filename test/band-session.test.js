@@ -7,6 +7,27 @@ import { initBandSession } from '../docs/band-session.js';
 globalThis.self = globalThis;
 const { missingStyleAssetPaths } = await import('../docs/band-assets.js');
 
+test('application disables band entry and displays unavailable status for invitations', async () => {
+  const [app, layout] = await Promise.all([
+    readFile(new URL('../docs/app-bridges.js', import.meta.url), 'utf8'),
+    readFile(new URL('../docs/console-layout.js', import.meta.url), 'utf8')
+  ]);
+  assert.doesNotMatch(app, /createBandBridge|initBandSession/);
+  assert.match(layout, /id="band-status"[^>]*>Band sessions are temporarily unavailable/);
+  const start = layout.indexOf("    const bandButton = document.createElement('button');");
+  const end = layout.indexOf("    old('global-actions').appendChild(bandButton);", start);
+  assert.ok(start >= 0 && end > start);
+  const button = {};
+  vm.runInNewContext(layout.slice(start, end), { document: { createElement: () => button } });
+  assert.equal(button.disabled, true);
+  assert.equal(button.textContent, 'Band unavailable');
+  const initialView = layout.match(/window\.showBrowser\((new URLSearchParams\(location\.hash\.slice\(1\)\)\.has\('band'\) \? 'band' : 'style')\)/);
+  assert.ok(initialView);
+  for (const [hash, expected] of [['#band=invite', 'band'], ['#other=1', 'style'], ['', 'style']]) {
+    assert.equal(vm.runInNewContext(initialView[1], { URLSearchParams, location: { hash } }), expected);
+  }
+});
+
 test('leader variation is restored for late members and updated without restarting playback', async () => {
   const source = await readFile(new URL('../docs/band-session-bridge.js', import.meta.url), 'utf8');
   const start = source.indexOf('applyLeaderState: async');

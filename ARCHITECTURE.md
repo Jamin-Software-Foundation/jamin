@@ -270,6 +270,11 @@ Registrations are JSON data in `localStorage`; they include style selection and 
 
 ## Band workflow
 
+Band sessions are temporarily disabled at application startup. The following
+diagram and protocol description document the retained implementation, not an
+available workflow; voice state, ChordPro and Bluetooth guitar synchronization
+need compatibility work before it can be re-enabled.
+
 ```mermaid
 flowchart TB
     subgraph Leader["Leader browser"]
