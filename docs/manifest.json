@@ -11864,6 +11864,12 @@
               "hash": "7c9ec650deb452ba"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/chorus/descriptor.json",
+              "type": "file",
+              "hash": "e68237bd01dd42f7"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/chorus/index.js",
               "type": "file",
@@ -11882,6 +11888,12 @@
               "path": "assets/USER_WAM/chorus/chorus.png",
               "type": "file",
               "hash": "7c9ec650deb452ba"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/chorus/descriptor.json",
+              "type": "file",
+              "hash": "e68237bd01dd42f7"
             },
             "index.js": {
               "name": "index.js",
@@ -11909,6 +11921,12 @@
               "hash": "be34605323abde06"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/compressor/descriptor.json",
+              "type": "file",
+              "hash": "7a289787f97d7ac2"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/compressor/index.js",
               "type": "file",
@@ -11927,6 +11945,12 @@
               "path": "assets/USER_WAM/compressor/compressor.png",
               "type": "file",
               "hash": "be34605323abde06"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/compressor/descriptor.json",
+              "type": "file",
+              "hash": "7a289787f97d7ac2"
             },
             "index.js": {
               "name": "index.js",
@@ -11948,6 +11972,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/drive/descriptor.json",
+              "type": "file",
+              "hash": "69845f37c0dc8307"
+            },
+            {
               "name": "drive.png",
               "path": "assets/USER_WAM/drive/drive.png",
               "type": "file",
@@ -11966,6 +11996,12 @@
               "path": "assets/USER_WAM/drive/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/drive/descriptor.json",
+              "type": "file",
+              "hash": "69845f37c0dc8307"
             },
             "drive.png": {
               "name": "drive.png",
@@ -11993,6 +12029,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/echo/descriptor.json",
+              "type": "file",
+              "hash": "533b5274b452499e"
+            },
+            {
               "name": "echo.png",
               "path": "assets/USER_WAM/echo/echo.png",
               "type": "file",
@@ -12011,6 +12053,12 @@
               "path": "assets/USER_WAM/echo/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/echo/descriptor.json",
+              "type": "file",
+              "hash": "533b5274b452499e"
             },
             "echo.png": {
               "name": "echo.png",
@@ -12038,6 +12086,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/eq/descriptor.json",
+              "type": "file",
+              "hash": "6ee767cd4f90a864"
+            },
+            {
               "name": "eq.png",
               "path": "assets/USER_WAM/eq/eq.png",
               "type": "file",
@@ -12056,6 +12110,12 @@
               "path": "assets/USER_WAM/eq/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/eq/descriptor.json",
+              "type": "file",
+              "hash": "6ee767cd4f90a864"
             },
             "eq.png": {
               "name": "eq.png",
@@ -12083,6 +12143,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/gate/descriptor.json",
+              "type": "file",
+              "hash": "d7c3fd8419e38999"
+            },
+            {
               "name": "gate.png",
               "path": "assets/USER_WAM/gate/gate.png",
               "type": "file",
@@ -12101,6 +12167,12 @@
               "path": "assets/USER_WAM/gate/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/gate/descriptor.json",
+              "type": "file",
+              "hash": "d7c3fd8419e38999"
             },
             "gate.png": {
               "name": "gate.png",
@@ -12128,6 +12200,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/kb-verb/index.js",
               "type": "file",
@@ -12146,6 +12224,12 @@
               "path": "assets/USER_WAM/kb-verb/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
             },
             "index.js": {
               "name": "index.js",
@@ -12173,6 +12257,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/limiter/descriptor.json",
+              "type": "file",
+              "hash": "75f6fc351da7434b"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/limiter/index.js",
               "type": "file",
@@ -12191,6 +12281,12 @@
               "path": "assets/USER_WAM/limiter/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/limiter/descriptor.json",
+              "type": "file",
+              "hash": "75f6fc351da7434b"
             },
             "index.js": {
               "name": "index.js",
@@ -12218,6 +12314,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/phaser/descriptor.json",
+              "type": "file",
+              "hash": "98547c4507af1b50"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/phaser/index.js",
               "type": "file",
@@ -12236,6 +12338,12 @@
               "path": "assets/USER_WAM/phaser/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/phaser/descriptor.json",
+              "type": "file",
+              "hash": "98547c4507af1b50"
             },
             "index.js": {
               "name": "index.js",
@@ -12263,6 +12371,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/reverb/descriptor.json",
+              "type": "file",
+              "hash": "11484448b647a149"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/reverb/index.js",
               "type": "file",
@@ -12281,6 +12395,12 @@
               "path": "assets/USER_WAM/reverb/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/reverb/descriptor.json",
+              "type": "file",
+              "hash": "11484448b647a149"
             },
             "index.js": {
               "name": "index.js",
@@ -12308,6 +12428,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/stone-phaser/descriptor.json",
+              "type": "file",
+              "hash": "8bfa58e9ba8701b0"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/stone-phaser/index.js",
               "type": "file",
@@ -12326,6 +12452,12 @@
               "path": "assets/USER_WAM/stone-phaser/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/stone-phaser/descriptor.json",
+              "type": "file",
+              "hash": "8bfa58e9ba8701b0"
             },
             "index.js": {
               "name": "index.js",
@@ -12361,6 +12493,12 @@
               "hash": "7c9ec650deb452ba"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/chorus/descriptor.json",
+              "type": "file",
+              "hash": "e68237bd01dd42f7"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/chorus/index.js",
               "type": "file",
@@ -12379,6 +12517,12 @@
               "path": "assets/USER_WAM/chorus/chorus.png",
               "type": "file",
               "hash": "7c9ec650deb452ba"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/chorus/descriptor.json",
+              "type": "file",
+              "hash": "e68237bd01dd42f7"
             },
             "index.js": {
               "name": "index.js",
@@ -12406,6 +12550,12 @@
               "hash": "be34605323abde06"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/compressor/descriptor.json",
+              "type": "file",
+              "hash": "7a289787f97d7ac2"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/compressor/index.js",
               "type": "file",
@@ -12424,6 +12574,12 @@
               "path": "assets/USER_WAM/compressor/compressor.png",
               "type": "file",
               "hash": "be34605323abde06"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/compressor/descriptor.json",
+              "type": "file",
+              "hash": "7a289787f97d7ac2"
             },
             "index.js": {
               "name": "index.js",
@@ -12445,6 +12601,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/drive/descriptor.json",
+              "type": "file",
+              "hash": "69845f37c0dc8307"
+            },
+            {
               "name": "drive.png",
               "path": "assets/USER_WAM/drive/drive.png",
               "type": "file",
@@ -12463,6 +12625,12 @@
               "path": "assets/USER_WAM/drive/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/drive/descriptor.json",
+              "type": "file",
+              "hash": "69845f37c0dc8307"
             },
             "drive.png": {
               "name": "drive.png",
@@ -12490,6 +12658,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/echo/descriptor.json",
+              "type": "file",
+              "hash": "533b5274b452499e"
+            },
+            {
               "name": "echo.png",
               "path": "assets/USER_WAM/echo/echo.png",
               "type": "file",
@@ -12508,6 +12682,12 @@
               "path": "assets/USER_WAM/echo/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/echo/descriptor.json",
+              "type": "file",
+              "hash": "533b5274b452499e"
             },
             "echo.png": {
               "name": "echo.png",
@@ -12535,6 +12715,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/eq/descriptor.json",
+              "type": "file",
+              "hash": "6ee767cd4f90a864"
+            },
+            {
               "name": "eq.png",
               "path": "assets/USER_WAM/eq/eq.png",
               "type": "file",
@@ -12553,6 +12739,12 @@
               "path": "assets/USER_WAM/eq/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/eq/descriptor.json",
+              "type": "file",
+              "hash": "6ee767cd4f90a864"
             },
             "eq.png": {
               "name": "eq.png",
@@ -12580,6 +12772,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/gate/descriptor.json",
+              "type": "file",
+              "hash": "d7c3fd8419e38999"
+            },
+            {
               "name": "gate.png",
               "path": "assets/USER_WAM/gate/gate.png",
               "type": "file",
@@ -12598,6 +12796,12 @@
               "path": "assets/USER_WAM/gate/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/gate/descriptor.json",
+              "type": "file",
+              "hash": "d7c3fd8419e38999"
             },
             "gate.png": {
               "name": "gate.png",
@@ -12625,6 +12829,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/kb-verb/index.js",
               "type": "file",
@@ -12643,6 +12853,12 @@
               "path": "assets/USER_WAM/kb-verb/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
             },
             "index.js": {
               "name": "index.js",
@@ -12670,6 +12886,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/limiter/descriptor.json",
+              "type": "file",
+              "hash": "75f6fc351da7434b"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/limiter/index.js",
               "type": "file",
@@ -12688,6 +12910,12 @@
               "path": "assets/USER_WAM/limiter/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/limiter/descriptor.json",
+              "type": "file",
+              "hash": "75f6fc351da7434b"
             },
             "index.js": {
               "name": "index.js",
@@ -12715,6 +12943,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/phaser/descriptor.json",
+              "type": "file",
+              "hash": "98547c4507af1b50"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/phaser/index.js",
               "type": "file",
@@ -12733,6 +12967,12 @@
               "path": "assets/USER_WAM/phaser/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/phaser/descriptor.json",
+              "type": "file",
+              "hash": "98547c4507af1b50"
             },
             "index.js": {
               "name": "index.js",
@@ -12760,6 +13000,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/reverb/descriptor.json",
+              "type": "file",
+              "hash": "11484448b647a149"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/reverb/index.js",
               "type": "file",
@@ -12778,6 +13024,12 @@
               "path": "assets/USER_WAM/reverb/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/reverb/descriptor.json",
+              "type": "file",
+              "hash": "11484448b647a149"
             },
             "index.js": {
               "name": "index.js",
@@ -12805,6 +13057,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/stone-phaser/descriptor.json",
+              "type": "file",
+              "hash": "8bfa58e9ba8701b0"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/stone-phaser/index.js",
               "type": "file",
@@ -12823,6 +13081,12 @@
               "path": "assets/USER_WAM/stone-phaser/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/stone-phaser/descriptor.json",
+              "type": "file",
+              "hash": "8bfa58e9ba8701b0"
             },
             "index.js": {
               "name": "index.js",
@@ -25654,6 +25918,12 @@
               "hash": "7c9ec650deb452ba"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/chorus/descriptor.json",
+              "type": "file",
+              "hash": "e68237bd01dd42f7"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/chorus/index.js",
               "type": "file",
@@ -25672,6 +25942,12 @@
               "path": "assets/USER_WAM/chorus/chorus.png",
               "type": "file",
               "hash": "7c9ec650deb452ba"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/chorus/descriptor.json",
+              "type": "file",
+              "hash": "e68237bd01dd42f7"
             },
             "index.js": {
               "name": "index.js",
@@ -25699,6 +25975,12 @@
               "hash": "be34605323abde06"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/compressor/descriptor.json",
+              "type": "file",
+              "hash": "7a289787f97d7ac2"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/compressor/index.js",
               "type": "file",
@@ -25717,6 +25999,12 @@
               "path": "assets/USER_WAM/compressor/compressor.png",
               "type": "file",
               "hash": "be34605323abde06"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/compressor/descriptor.json",
+              "type": "file",
+              "hash": "7a289787f97d7ac2"
             },
             "index.js": {
               "name": "index.js",
@@ -25738,6 +26026,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/drive/descriptor.json",
+              "type": "file",
+              "hash": "69845f37c0dc8307"
+            },
+            {
               "name": "drive.png",
               "path": "assets/USER_WAM/drive/drive.png",
               "type": "file",
@@ -25756,6 +26050,12 @@
               "path": "assets/USER_WAM/drive/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/drive/descriptor.json",
+              "type": "file",
+              "hash": "69845f37c0dc8307"
             },
             "drive.png": {
               "name": "drive.png",
@@ -25783,6 +26083,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/echo/descriptor.json",
+              "type": "file",
+              "hash": "533b5274b452499e"
+            },
+            {
               "name": "echo.png",
               "path": "assets/USER_WAM/echo/echo.png",
               "type": "file",
@@ -25801,6 +26107,12 @@
               "path": "assets/USER_WAM/echo/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/echo/descriptor.json",
+              "type": "file",
+              "hash": "533b5274b452499e"
             },
             "echo.png": {
               "name": "echo.png",
@@ -25828,6 +26140,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/eq/descriptor.json",
+              "type": "file",
+              "hash": "6ee767cd4f90a864"
+            },
+            {
               "name": "eq.png",
               "path": "assets/USER_WAM/eq/eq.png",
               "type": "file",
@@ -25846,6 +26164,12 @@
               "path": "assets/USER_WAM/eq/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/eq/descriptor.json",
+              "type": "file",
+              "hash": "6ee767cd4f90a864"
             },
             "eq.png": {
               "name": "eq.png",
@@ -25873,6 +26197,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/gate/descriptor.json",
+              "type": "file",
+              "hash": "d7c3fd8419e38999"
+            },
+            {
               "name": "gate.png",
               "path": "assets/USER_WAM/gate/gate.png",
               "type": "file",
@@ -25891,6 +26221,12 @@
               "path": "assets/USER_WAM/gate/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/gate/descriptor.json",
+              "type": "file",
+              "hash": "d7c3fd8419e38999"
             },
             "gate.png": {
               "name": "gate.png",
@@ -25918,6 +26254,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/kb-verb/index.js",
               "type": "file",
@@ -25936,6 +26278,12 @@
               "path": "assets/USER_WAM/kb-verb/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
             },
             "index.js": {
               "name": "index.js",
@@ -25963,6 +26311,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/limiter/descriptor.json",
+              "type": "file",
+              "hash": "75f6fc351da7434b"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/limiter/index.js",
               "type": "file",
@@ -25981,6 +26335,12 @@
               "path": "assets/USER_WAM/limiter/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/limiter/descriptor.json",
+              "type": "file",
+              "hash": "75f6fc351da7434b"
             },
             "index.js": {
               "name": "index.js",
@@ -26008,6 +26368,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/phaser/descriptor.json",
+              "type": "file",
+              "hash": "98547c4507af1b50"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/phaser/index.js",
               "type": "file",
@@ -26026,6 +26392,12 @@
               "path": "assets/USER_WAM/phaser/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/phaser/descriptor.json",
+              "type": "file",
+              "hash": "98547c4507af1b50"
             },
             "index.js": {
               "name": "index.js",
@@ -26053,6 +26425,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/reverb/descriptor.json",
+              "type": "file",
+              "hash": "11484448b647a149"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/reverb/index.js",
               "type": "file",
@@ -26071,6 +26449,12 @@
               "path": "assets/USER_WAM/reverb/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/reverb/descriptor.json",
+              "type": "file",
+              "hash": "11484448b647a149"
             },
             "index.js": {
               "name": "index.js",
@@ -26098,6 +26482,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/stone-phaser/descriptor.json",
+              "type": "file",
+              "hash": "8bfa58e9ba8701b0"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/stone-phaser/index.js",
               "type": "file",
@@ -26116,6 +26506,12 @@
               "path": "assets/USER_WAM/stone-phaser/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/stone-phaser/descriptor.json",
+              "type": "file",
+              "hash": "8bfa58e9ba8701b0"
             },
             "index.js": {
               "name": "index.js",
@@ -26151,6 +26547,12 @@
               "hash": "7c9ec650deb452ba"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/chorus/descriptor.json",
+              "type": "file",
+              "hash": "e68237bd01dd42f7"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/chorus/index.js",
               "type": "file",
@@ -26169,6 +26571,12 @@
               "path": "assets/USER_WAM/chorus/chorus.png",
               "type": "file",
               "hash": "7c9ec650deb452ba"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/chorus/descriptor.json",
+              "type": "file",
+              "hash": "e68237bd01dd42f7"
             },
             "index.js": {
               "name": "index.js",
@@ -26196,6 +26604,12 @@
               "hash": "be34605323abde06"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/compressor/descriptor.json",
+              "type": "file",
+              "hash": "7a289787f97d7ac2"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/compressor/index.js",
               "type": "file",
@@ -26214,6 +26628,12 @@
               "path": "assets/USER_WAM/compressor/compressor.png",
               "type": "file",
               "hash": "be34605323abde06"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/compressor/descriptor.json",
+              "type": "file",
+              "hash": "7a289787f97d7ac2"
             },
             "index.js": {
               "name": "index.js",
@@ -26235,6 +26655,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/drive/descriptor.json",
+              "type": "file",
+              "hash": "69845f37c0dc8307"
+            },
+            {
               "name": "drive.png",
               "path": "assets/USER_WAM/drive/drive.png",
               "type": "file",
@@ -26253,6 +26679,12 @@
               "path": "assets/USER_WAM/drive/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/drive/descriptor.json",
+              "type": "file",
+              "hash": "69845f37c0dc8307"
             },
             "drive.png": {
               "name": "drive.png",
@@ -26280,6 +26712,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/echo/descriptor.json",
+              "type": "file",
+              "hash": "533b5274b452499e"
+            },
+            {
               "name": "echo.png",
               "path": "assets/USER_WAM/echo/echo.png",
               "type": "file",
@@ -26298,6 +26736,12 @@
               "path": "assets/USER_WAM/echo/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/echo/descriptor.json",
+              "type": "file",
+              "hash": "533b5274b452499e"
             },
             "echo.png": {
               "name": "echo.png",
@@ -26325,6 +26769,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/eq/descriptor.json",
+              "type": "file",
+              "hash": "6ee767cd4f90a864"
+            },
+            {
               "name": "eq.png",
               "path": "assets/USER_WAM/eq/eq.png",
               "type": "file",
@@ -26343,6 +26793,12 @@
               "path": "assets/USER_WAM/eq/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/eq/descriptor.json",
+              "type": "file",
+              "hash": "6ee767cd4f90a864"
             },
             "eq.png": {
               "name": "eq.png",
@@ -26370,6 +26826,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/gate/descriptor.json",
+              "type": "file",
+              "hash": "d7c3fd8419e38999"
+            },
+            {
               "name": "gate.png",
               "path": "assets/USER_WAM/gate/gate.png",
               "type": "file",
@@ -26388,6 +26850,12 @@
               "path": "assets/USER_WAM/gate/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/gate/descriptor.json",
+              "type": "file",
+              "hash": "d7c3fd8419e38999"
             },
             "gate.png": {
               "name": "gate.png",
@@ -26415,6 +26883,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/kb-verb/index.js",
               "type": "file",
@@ -26433,6 +26907,12 @@
               "path": "assets/USER_WAM/kb-verb/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/kb-verb/descriptor.json",
+              "type": "file",
+              "hash": "08627fd4791ab330"
             },
             "index.js": {
               "name": "index.js",
@@ -26460,6 +26940,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/limiter/descriptor.json",
+              "type": "file",
+              "hash": "75f6fc351da7434b"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/limiter/index.js",
               "type": "file",
@@ -26478,6 +26964,12 @@
               "path": "assets/USER_WAM/limiter/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/limiter/descriptor.json",
+              "type": "file",
+              "hash": "75f6fc351da7434b"
             },
             "index.js": {
               "name": "index.js",
@@ -26505,6 +26997,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/phaser/descriptor.json",
+              "type": "file",
+              "hash": "98547c4507af1b50"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/phaser/index.js",
               "type": "file",
@@ -26523,6 +27021,12 @@
               "path": "assets/USER_WAM/phaser/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/phaser/descriptor.json",
+              "type": "file",
+              "hash": "98547c4507af1b50"
             },
             "index.js": {
               "name": "index.js",
@@ -26550,6 +27054,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/reverb/descriptor.json",
+              "type": "file",
+              "hash": "11484448b647a149"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/reverb/index.js",
               "type": "file",
@@ -26568,6 +27078,12 @@
               "path": "assets/USER_WAM/reverb/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/reverb/descriptor.json",
+              "type": "file",
+              "hash": "11484448b647a149"
             },
             "index.js": {
               "name": "index.js",
@@ -26595,6 +27111,12 @@
               "hash": "eab8d7b8d3581bd5"
             },
             {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/stone-phaser/descriptor.json",
+              "type": "file",
+              "hash": "8bfa58e9ba8701b0"
+            },
+            {
               "name": "index.js",
               "path": "assets/USER_WAM/stone-phaser/index.js",
               "type": "file",
@@ -26613,6 +27135,12 @@
               "path": "assets/USER_WAM/stone-phaser/base.js",
               "type": "file",
               "hash": "eab8d7b8d3581bd5"
+            },
+            "descriptor.json": {
+              "name": "descriptor.json",
+              "path": "assets/USER_WAM/stone-phaser/descriptor.json",
+              "type": "file",
+              "hash": "8bfa58e9ba8701b0"
             },
             "index.js": {
               "name": "index.js",

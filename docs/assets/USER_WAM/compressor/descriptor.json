@@ -1,0 +1,17 @@
+﻿{
+    "identifier":  "net.toneflix.studio.compressor",
+    "name":  "Compressor",
+    "vendor":  "Toneflix",
+    "description":  "Compressor with threshold, ratio, attack, release, knee and make-up gain",
+    "keywords":  [
+                     "effect",
+                     "dynamics",
+                     "compressor"
+                 ],
+    "path":  "toneflix/compressor.js",
+    "thumbnail":  "toneflix/compressor.png",
+    "version":  "1.0.0",
+    "isInstrument":  false,
+    "license":  "MIT",
+    "homepage":  "https://github.com/toneflix/studio"
+}

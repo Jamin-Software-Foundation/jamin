@@ -1,0 +1,18 @@
+﻿{
+    "identifier":  "net.toneflix.studio.eq",
+    "name":  "EQ",
+    "vendor":  "Toneflix",
+    "description":  "Three-band equalizer with a sweepable mid",
+    "keywords":  [
+                     "effect",
+                     "eq",
+                     "equalizer",
+                     "filter"
+                 ],
+    "path":  "toneflix/eq.js",
+    "thumbnail":  "toneflix/eq.png",
+    "version":  "1.0.0",
+    "isInstrument":  false,
+    "license":  "MIT",
+    "homepage":  "https://github.com/toneflix/studio"
+}
