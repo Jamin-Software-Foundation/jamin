@@ -55,6 +55,7 @@ function harness({ failPath, indexedDB } = {}) {
 }
 
 test('precache includes every deployed manifest asset and serves it offline under a subpath', async () => {
+    await access(new URL('../docs/.nojekyll', import.meta.url));
     const h = harness();
     await h.run('install');
     const cached = h.stores.get(cacheName);
@@ -65,6 +66,7 @@ test('precache includes every deployed manifest asset and serves it offline unde
     }
     const asset = 'assets/STRUMSEQ/Pop/Four_On_The_Floor_Pop.strumseq';
     assert.ok(cached.has(scope + asset));
+    assert.ok(cached.has(scope + 'assets/USER_WAM/sdk-parammgr/src/sdk/__test__/jest.d.ts'));
     assert.equal(h.messages.at(-1).done, h.messages.at(-1).total);
     const before = h.requests.length;
     let response;
