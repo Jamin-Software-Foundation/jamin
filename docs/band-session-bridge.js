@@ -1,11 +1,11 @@
 // band-session-bridge.js
 import { initBandSession, missingAssetPaths } from './band-session.js';
 import { getBandMixerState, applyBandMixerState } from './band-mixer.js';
-import { findBandAsset, listBandAssetFiles, styleBandAssetPaths, missingBandAssetPaths, missingStyleAssetPaths } from './band-assets.js';
+import { findBandAsset, listBandAssetFiles, styleBandAssetPaths, voiceBandAssetPaths, wamBandAssetPaths, missingBandAssetPaths, missingStyleAssetPaths } from './band-assets.js';
 import { readAssetForTransfer, saveImportedAsset } from './imported-assets.js';
 
 export function createBandBridge({
-  getAudio, ensureMixer, broadcaster, guitar, midi, rigBridge, voices,
+  getAudio, ensureMixer, getWamRack, broadcaster, guitar, midi, rigBridge, voices,
   arranger, mixerState, mixerUpdaters, stylePreview, voiceRouting,
   pptPresenter, styleGroups, selectStyle, renderStyles, renderTempoLabel,
   syncKeyToVoices, initializeAssets, getRootDir, ensureRootDir,
@@ -45,6 +45,15 @@ export function createBandBridge({
       }));
     },
     getBandAssetPaths: async kind => {
+      if (kind === 'voices') {
+        await ensureBandAssets();
+        return voiceBandAssetPaths(getRootDir(), (await voices.getState()).voices);
+      }
+      if (kind === 'wam') {
+        await ensureBandAssets();
+        const state = await getWamRack?.().getState();
+        return wamBandAssetPaths(getRootDir(), Object.values(state || {}).flat().map(item => item.slug));
+      }
       const selected = getSelectedStyle();
       if (kind === 'transport' && selected?.handle) {
         await ensureBandAssets();
@@ -66,8 +75,9 @@ export function createBandBridge({
     },
     storeBandAsset: saveImportedAsset,
     onAssetsReceived: initializeAssets,
-    getLeaderState: kind => {
+    getLeaderState: async kind => {
       if (kind === 'voices') return voices.getState();
+      if (kind === 'wam') return getWamRack?.().getState() ?? {};
       if (kind === 'mixer') return getBandMixerState(mixerState);
       if (kind === 'rig') return rigBridge.getRigState();
       const state = arranger.getState();
@@ -80,13 +90,70 @@ export function createBandBridge({
         variation: state.currentVariation,
         playing: state.isPlaying,
         position: arranger.getPlaybackPosition(),
-        playbackId: arranger.getPlaybackId()
+        playbackId: arranger.getPlaybackId(),
+        chord: { type: state.currentChordType, root: state.currentChordRoot, bass: state.currentBassRoot }
       };
+    },
+    applyChordProEvent: async event => {
+      if (Number.isInteger(event.slideIndex)) pptPresenter.goToSlide?.(event.slideIndex);
+      for (const command of event.commands) {
+        if (command === 'IA' || command === 'IB' || command === 'IC' || command === 'ID') {
+          arranger.setIntroEnding(command === 'IA' ? 0 : command === 'IB' ? 1 : 2);
+        } else if (command[0] === 'M') {
+          arranger.setVariation(command.charCodeAt(1) - 65, 'chordpro');
+        } else if (command[0] === 'F') {
+          arranger.playFill(command.charCodeAt(1) - 65);
+        } else if (command === 'BR') {
+          arranger.playBreak();
+        } else if (command[0] === 'E') {
+          arranger.setIntroEnding(command === 'EA' ? 0 : command === 'EB' ? 1 : 2);
+          if (arranger.getState().isPlaying && !arranger.getState().endingScheduled) arranger.toggleStartEnd();
+        }
+      }
+      if (event.chord) {
+        const { ketronType, rootPitch, bassPitch } = event.chord;
+        arranger.changeChord(ketronType, rootPitch, bassPitch);
+        const voiceList = (await voices.getState()).voices;
+        const ctx = getAudio();
+        if (ctx && guitar.strummer.clock.audioCtx !== ctx) guitar.strummer.setAudioContext(ctx);
+        guitar.strummer.setExternalChord([ketronType, rootPitch, bassPitch], {
+          playVoice1: Boolean(voiceList[0]?.patch || voiceList[0]?.wamSlug),
+          playVoice2: Boolean(voiceList[1]?.patch || voiceList[1]?.wamSlug),
+          isBarDownbeat: event.isBarDownbeat
+        });
+      }
+    },
+    applyLiberLiveEvent: event => {
+      if (event.type === 'keyboard') {
+        guitar.applyKeyboardEvent(event.event);
+      } else if (event.type === 'key') {
+        keyInput.value = noteNames[event.semitone];
+        keyInput.dispatchEvent(new Event('change'));
+      } else if (event.type === 'chord') {
+        const ctx = getAudio();
+        if (ctx && guitar.strummer.clock.audioCtx !== ctx) guitar.strummer.setAudioContext(ctx);
+        arranger.requestVariation();
+        arranger.changeChord(...event.chord);
+        guitar.strummer.setExternalChord(event.chord, {
+          playVoice1: true,
+          playVoice2: true,
+          isBarDownbeat: event.direction === 'down'
+        });
+      } else if (event.type === 'release' && !guitar.strummer.autoHold) {
+        guitar.strummer.stop();
+      }
     },
     applyLeaderState: async (kind, state, receivedAt, isCurrent) => {
       if (!state || typeof state !== 'object') throw new Error('Invalid leader state.');
       if (kind === 'mixer') {
         applyBandMixerState(state, mixerState, mixerUpdaters);
+        return;
+      }
+      if (kind === 'wam') {
+        if (!getWamRack || !isValidWamRackState(state)) throw new Error('Invalid WAM effect state.');
+        const missing = [];
+        await getWamRack().setState(state, missing);
+        if (missing.length) throw Object.assign(new Error(`Missing ${missing.join(', ')}`), { missing: missingAssetPaths(missing) });
         return;
       }
       if (kind === 'rig') {
@@ -106,8 +173,12 @@ export function createBandBridge({
         return;
       }
       if (kind === 'voices') {
-        if (!Array.isArray(state.voices) || state.voices.length !== 2) throw new Error('Invalid voice settings.');
-        if (state.voices.some(v => v.soundFont)) await ensureBandAssets();
+        if (!Array.isArray(state.voices) || state.voices.length !== 2 ||
+          state.voices.some(voice => !voice || typeof voice !== 'object' ||
+            (voice.wamSlug != null && (typeof voice.wamSlug !== 'string' || !/^[a-z0-9._-]+$/i.test(voice.wamSlug) || voice.wamSlug === '.' || voice.wamSlug === '..')))) {
+          throw new Error('Invalid voice settings.');
+        }
+        if (state.voices.some(v => v.soundFont || v.wamSlug)) await ensureBandAssets();
         if (!isCurrent()) return;
         const missing = await voices.setState(state);
         if (missing.length) throw Object.assign(new Error(`Missing ${missing.join(', ')}`), { missing: missingAssetPaths(missing) });
@@ -117,7 +188,10 @@ export function createBandBridge({
         !Number.isFinite(state.position) || state.position < 0 ||
         !noteNames.includes(state.key) || !Number.isFinite(state.tempoShift) || state.tempoShift < -6 || state.tempoShift > 6 ||
         !Number.isInteger(state.introEnding) || state.introEnding < 0 || state.introEnding > 2 ||
-        (state.variation !== undefined && (!Number.isInteger(state.variation) || state.variation < -1 || state.variation > 7))) {
+        (state.variation !== undefined && (!Number.isInteger(state.variation) || state.variation < -1 || state.variation > 7)) ||
+        (state.chord !== undefined && (!state.chord || typeof state.chord.type !== 'string' ||
+          !Number.isInteger(state.chord.root) || state.chord.root < 0 || state.chord.root > 11 ||
+          !Number.isInteger(state.chord.bass) || state.chord.bass < 0 || state.chord.bass > 11))) {
         throw new Error('Invalid style playback state.');
       }
 
@@ -160,8 +234,19 @@ export function createBandBridge({
         const elapsed = state.position + Math.max(0, (Date.now() - receivedAt) / 1000);
         arranger.syncPlayback(state.playing, elapsed);
       }
+      if (state.chord) arranger.changeChord(state.chord.type, state.chord.root, state.chord.bass);
       if (state.variation >= 0 && arranger.getState().currentVariation !== state.variation) arranger.setVariation(state.variation);
       syncedPlayback = state.playing ? state.playbackId : null;
     }
   });
+}
+
+function isValidWamRackState(state) {
+  const channels = ['master', 'drums', 'bass', 'chords', 'voice1', 'voice2'];
+  return Boolean(state && typeof state === 'object' && channels.every(channel =>
+    Array.isArray(state[channel]) && state[channel].length <= 16 &&
+    state[channel].every(item => item && typeof item.slug === 'string' &&
+      /^[a-z0-9._-]+$/i.test(item.slug) && item.slug !== '.' && item.slug !== '..' &&
+      typeof item.bypassed === 'boolean' &&
+      (item.state === null || (item.state && typeof item.state === 'object')))));
 }

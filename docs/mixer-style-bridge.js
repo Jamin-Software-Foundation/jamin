@@ -40,6 +40,11 @@ export function createMixerController({ getAudio, getRootDir, moqBroadcaster, br
     getNodes: () => ({ mixer, insertOut }),
     channelNames
   });
+  let wamPublishTimer = null;
+  wamRack.onChange(() => {
+    clearTimeout(wamPublishTimer);
+    wamPublishTimer = setTimeout(() => getBand()?.publishState('wam'), 100);
+  });
 
   const mixerUpdaters = {};
   for (const n of Object.keys(mixerState)) {

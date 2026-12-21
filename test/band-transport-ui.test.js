@@ -31,7 +31,7 @@ function harness() {
     querySelectorAll: selector => selector === '.intro-choice' ? choices : []
   };
   const state = { tempo: 120, isPlaying: false };
-  const calls = { publish: 0, restart: 0, sync: [], rig: [], key: 0, select: [] };
+  const calls = { publish: 0, restart: 0, sync: [], rig: [], key: 0, select: [], wam: [] };
   const arranger = {
     getState: () => state,
     setIntroEnding: value => { state.introEnding = value; },
@@ -43,6 +43,11 @@ function harness() {
     document, tempoInput, keyInput, arranger, Event,
     strummer: { clock: {} }, kstMidiEngine: { setBpm() {} },
     rigBridge: { syncTempo: bpm => calls.rig.push(bpm) },
+    getWamRack: () => ({ setState: async state => calls.wam.push(state) }),
+    isValidWamRackState: state => Boolean(state && typeof state === 'object' &&
+      ['master', 'drums', 'bass', 'chords', 'voice1', 'voice2'].every(channel =>
+        Array.isArray(state[channel]) && state[channel].every(item => item && typeof item.slug === 'string' &&
+          typeof item.bypassed === 'boolean' && (item.state === null || typeof item.state === 'object')))),
     band: { publishState: () => { calls.publish++; } },
     noteNames: ['C', 'D'], syncKeyToVoices: () => { calls.key++; },
     ensureBandAssets: async () => {},
@@ -107,4 +112,12 @@ test('tempo input and reset each update transport once', () => {
   assert.equal(h.calls.restart, 1);
   assert.equal(h.tempoInput.handlers.input.length, 1);
   assert.equal(h.elements['lbl-tempo'].handlers.click.length, 1);
+});
+
+test('guest loads the leader WAM effect rack state', async () => {
+  const h = harness();
+  const state = Object.fromEntries(['master', 'drums', 'bass', 'chords', 'voice1', 'voice2'].map(channel => [channel, []]));
+  state.master = [{ slug: 'reverb', bypassed: true, state: { mix: 0.5 } }];
+  await h.applyLeaderState('wam', state, Date.now(), () => true);
+  assert.deepEqual(h.calls.wam, [state]);
 });

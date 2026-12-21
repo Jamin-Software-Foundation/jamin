@@ -329,6 +329,26 @@ test('band guitar keyboard events are validated, routed and snapshotted', () => 
   assert.equal(isKeyboardPerformanceEvent({ type: 'chord', value: 31 }), false);
 });
 
+test('band routes ChordPro events only from the leader and LiberLive events only from the guitar role', async () => {
+  const chords = [], liber = [];
+  const perf = createBandPerformance({
+    guitar: {}, getState: () => ({ leaderPeer: 'leader' }), send() {}, report() {},
+    applyChordProEvent: event => chords.push(event),
+    applyLiberLiveEvent: event => liber.push(event)
+  });
+  const chordPro = {
+    slideIndex: 1, commands: ['MB'], chord: { symbol: 'C', ketronType: 'Maj', rootPitch: 0, bassPitch: 0 },
+    isBarDownbeat: true
+  };
+  await perf.handlePerformance({ role: 'chordpro', event: chordPro }, 'intruder', true, {}, 'leader');
+  await perf.handlePerformance({ role: 'chordpro', event: chordPro }, 'leader', true, {}, 'leader');
+  await perf.handlePerformance({ role: 'guitar', liberLive: { type: 'keyboard', event: { type: 'next' } } }, 'member', true, { member: 'guitar' });
+  await perf.handlePerformance({ role: 'guitar', liberLive: { type: 'keyboard', event: { type: 'next' } } }, 'intruder', true, { member: 'guitar' });
+  await perf.handlePerformance({ role: 'guitar', liberLive: { type: 'key', semitone: 12 } }, 'member', true, { member: 'guitar' });
+  assert.deepEqual(chords, [chordPro]);
+  assert.deepEqual(liber, [{ type: 'keyboard', event: { type: 'next' } }]);
+});
+
 test('band state guards become stale when the leader or session changes during loading', async () => {
   let state = { room: {}, leaderPeer: 'leader', session: 1 };
   let release, current;

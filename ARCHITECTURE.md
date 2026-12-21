@@ -270,11 +270,6 @@ Registrations are JSON data in `localStorage`; they include style selection and 
 
 ## Band workflow
 
-Band sessions are temporarily disabled at application startup. The following
-diagram and protocol description document the retained implementation, not an
-available workflow; voice state, ChordPro and Bluetooth guitar synchronization
-need compatibility work before it can be re-enabled.
-
 ```mermaid
 flowchart TB
     subgraph Leader["Leader browser"]
@@ -332,9 +327,11 @@ The room snapshot contains the last recalled registration and leader-owned state
 - Style and transport
 - Variations and Arranger state
 - Voice selections and effects
+- WAM instruments and effect insert chains
 - Guitar rig and pedal state
 - Mixer tracks and mutes
 - Band role assignments
+- ChordPro playback and Bluetooth guitar controller events
 
 Asset synchronization discovers missing styles, SoundFonts, loops, and IRs, streams files in chunks, and writes accepted files to member IndexedDB. Unavailable, oversized, or failed transfers are reported.
 

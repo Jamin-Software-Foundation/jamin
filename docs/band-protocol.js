@@ -7,7 +7,11 @@ export function createBandProtocol({ ui, assetSync, perf, registrations, send, r
     const s = getState();
 
     if (data.type === 'ready') {
-      perf.sendSnapshotTo(ctx.peerId, ui.getCurrentRole(), s.action, s.performanceAction, s.getLeaderState);
+      try {
+        await perf.sendSnapshotTo(ctx.peerId, ui.getCurrentRole(), s.action, s.performanceAction, s.getLeaderState);
+      } catch (err) {
+        report(`Could not send band snapshot: ${err.message}`);
+      }
     }
     if (s.leader && data.type === 'asset-stored' && typeof data.id === 'string') assetSync.handleLeaderAck(ctx.peerId, data);
     if (s.leader && data.type === 'need' && Array.isArray(data.paths)) assetSync.queueAssets(ctx.peerId, data.paths.slice(0, 50));

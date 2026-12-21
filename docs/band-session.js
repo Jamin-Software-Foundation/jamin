@@ -9,7 +9,7 @@ import { bandRoomConfig } from './settings.js';
 
 export { isSafeAssetPath, missingAssetPaths };
 
-export function initBandSession({ getAudio, ensureMixer, broadcaster, guitar, midi, registrations, logger, syncRig = () => {}, setBandMode = () => {}, onLeaderLeave = () => {}, getLeaderState = () => null, applyLeaderState = async () => {}, listBandAssets = async () => [], getBandAssetPaths = async () => [], findMissingAssets = async () => [], storeBandAsset = async () => {}, onAssetsReceived = async () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
+export function initBandSession({ getAudio, ensureMixer, broadcaster, guitar, midi, registrations, logger, syncRig = () => {}, setBandMode = () => {}, onLeaderLeave = () => {}, getLeaderState = () => null, applyLeaderState = async () => {}, applyChordProEvent = async () => {}, applyLiberLiveEvent = async () => {}, listBandAssets = async () => [], getBandAssetPaths = async () => [], findMissingAssets = async () => [], storeBandAsset = async () => {}, onAssetsReceived = async () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
   const resolveAudio = getAudio || guitar.getAudio;	
   let room = null, self = null, leader = false, leaderPeer = null, assignments = {};
   let action, performanceAction, chatAction, fileAction, session = 0, ready = false;
@@ -27,7 +27,7 @@ export function initBandSession({ getAudio, ensureMixer, broadcaster, guitar, mi
 
   const bandAudioIO = createBandAudioIO({ getAudio: resolveAudio, ensureMixer, report });
   const assetSync = createBandAssetSync({ report, send, getContext: getState, listBandAssets, getBandAssetPaths, findMissingAssets, storeBandAsset, onAssetsReceived, registrations });
-  const perf = createBandPerformance({ guitar, midi, getState, send, report, applyLeaderState, assetSync,
+  const perf = createBandPerformance({ guitar, midi, getState, send, report, applyLeaderState, applyChordProEvent, applyLiberLiveEvent, assetSync,
     onRemoteMidi: (...bytes) => broadcaster?.recordMidiNote?.(...bytes) });
   const onControl = createBandProtocol({ ui, assetSync, perf, registrations, send, report, assign, getState, setLeaderPeer: p => { leaderPeer = p; }, setReady: r => { ready = r; }, setAssignments: a => { assignments = a; }, render });
 
@@ -67,7 +67,7 @@ export function initBandSession({ getAudio, ensureMixer, broadcaster, guitar, mi
       assetSync.attachFileChannel(joined, fileAction);
       joined.onError(err => report(`Band connection: ${err.message || err.code}`));
       action.onMessage((data, ctx) => onControl(data, ctx, joined, token));
-      performanceAction.onMessage((data, { peerId }) => perf.handlePerformance(data, peerId, ready, assignments));
+      performanceAction.onMessage((data, { peerId }) => perf.handlePerformance(data, peerId, ready, assignments, leaderPeer));
       chatAction.onMessage((text, { peerId }) => ui.onChatReceived(peerId, text));
       joined.onPeerStream((remote, { peerId }) => ui.attachPeerAudio(peerId, remote));
       joined.onPeerJoin(({ peerId, roles: peerRoles }) => {
@@ -101,10 +101,21 @@ export function initBandSession({ getAudio, ensureMixer, broadcaster, guitar, mi
   return {
     active: () => Boolean(room), isLeader: () => Boolean(room && leader),
     getLeaderLatencySec: () => leaderPeer ? bandAudioIO.getOneWayLatencySec(leaderPeer) : 0,
-    publishState: kind => { if (room && leader) { assetSync.bumpRevision(kind); const v = getLeaderState(kind); if (v) send(action, { type: 'state', kind, value: v }); assetSync.sendInventory(kind); } },
+    publishState: async kind => {
+      if (!room || !leader) return;
+      const currentRoom = room, token = session;
+      assetSync.bumpRevision(kind);
+      assetSync.sendInventory(kind);
+      try {
+        const value = await getLeaderState(kind);
+        if (value && room === currentRoom && session === token && leader) send(action, { type: 'state', kind, value });
+      } catch (err) { report(`Could not publish band ${kind} state: ${err.message}`); }
+    },
     hasGuitar: () => Boolean(room && Object.values(assignments).includes('guitar')), canPlayMidi: () => !room || ui.getCurrentRole() === 'midi',
     sendGuitar: buttons => { if (room && ui.getCurrentRole() === 'guitar') perf.sendGuitar(performanceAction, buttons); },
     sendKeyboard: event => { if (room && ui.getCurrentRole() === 'guitar') perf.sendKeyboard(performanceAction, event); },
+    sendLiberLive: event => { if (room && ui.getCurrentRole() === 'guitar') perf.sendLiberLive(performanceAction, event); },
+    sendChordProEvent: event => { if (room && leader) perf.sendChordPro(performanceAction, event); },
     sendMidi: (s, n, v, d) => { if (room && ui.getCurrentRole() === 'midi') perf.sendMidi(performanceAction, s, n, v, d); }
   };
 }

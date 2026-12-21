@@ -7,25 +7,21 @@ import { initBandSession } from '../docs/band-session.js';
 globalThis.self = globalThis;
 const { missingStyleAssetPaths } = await import('../docs/band-assets.js');
 
-test('application disables band entry and displays unavailable status for invitations', async () => {
+test('application initializes band sessions and retains the standard band entry point', async () => {
   const [app, layout] = await Promise.all([
     readFile(new URL('../docs/app-bridges.js', import.meta.url), 'utf8'),
     readFile(new URL('../docs/console-layout.js', import.meta.url), 'utf8')
   ]);
-  assert.doesNotMatch(app, /createBandBridge|initBandSession/);
-  assert.match(layout, /id="band-status"[^>]*>Band sessions are temporarily unavailable/);
+  assert.match(app, /createBandBridge/);
+  assert.match(layout, /id="band-status"[^>]*>Not in a band session\./);
   const start = layout.indexOf("    const bandButton = document.createElement('button');");
   const end = layout.indexOf("    old('global-actions').appendChild(bandButton);", start);
   assert.ok(start >= 0 && end > start);
-  const button = {};
+  const button = { disabled: false };
   vm.runInNewContext(layout.slice(start, end), { document: { createElement: () => button } });
-  assert.equal(button.disabled, true);
-  assert.equal(button.textContent, 'Band unavailable');
-  const initialView = layout.match(/window\.showBrowser\((new URLSearchParams\(location\.hash\.slice\(1\)\)\.has\('band'\) \? 'band' : 'style')\)/);
-  assert.ok(initialView);
-  for (const [hash, expected] of [['#band=invite', 'band'], ['#other=1', 'style'], ['', 'style']]) {
-    assert.equal(vm.runInNewContext(initialView[1], { URLSearchParams, location: { hash } }), expected);
-  }
+  assert.equal(button.disabled, false);
+  assert.equal(button.textContent, 'Join room');
+  assert.match(layout, /window\.showBrowser\('style'\)/);
 });
 
 test('leader variation is restored for late members and updated without restarting playback', async () => {
@@ -142,7 +138,7 @@ test('leader arbitrates exclusive roles, routes only assigned performers, and re
     h.get('band-role').value = 'midi';
     h.get('band-role').dispatch('change');
     h.band.sendMidi(144, 60, 100, 'keyboard');
-    h.handlers['band-control']({ type: 'ready' }, { peerId: 'newcomer' });
+    await h.handlers['band-control']({ type: 'ready' }, { peerId: 'newcomer' });
     assert.deepEqual(h.sent.at(-1), {
       name: 'band-play',
       data: { role: 'midi', bytes: [144, 60, 100], device: 'keyboard' },
@@ -184,12 +180,13 @@ test('acknowledges audio only after storage and rejects unrequested paths', asyn
 });
 
 test('leader publishes voice and transport state to late joiners and on changes', async () => {
-  const h = setup('', { getLeaderState: kind => ({ kind, playing: true }) });
+  const h = setup('', { getLeaderState: async kind => ({ kind, playing: true }) });
   try {
     await h.get('btn-band').dispatch('click');
-    h.handlers['band-control']({ type: 'ready' }, { peerId: 'newcomer' });
-    assert.deepEqual(h.sent.filter(message => message.data.type === 'state').map(message => message.data.kind), ['voices', 'transport', 'mixer', 'rig']);
-    h.band.publishState('transport');
+    await h.handlers['band-control']({ type: 'ready' }, { peerId: 'newcomer' });
+    assert.deepEqual(h.sent.filter(message => message.data.type === 'state').map(message => message.data.kind), ['voices', 'transport', 'mixer', 'rig', 'wam']);
+    assert.equal(h.sent.find(message => message.data.kind === 'voices').data.value.kind, 'voices');
+    await h.band.publishState('transport');
     assert.equal(h.sent.at(-1).data.value.playing, true);
     await h.get('band-leave').dispatch('click');
   } finally { await h.restore(); }

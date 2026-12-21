@@ -7,8 +7,8 @@ Jamin is a static, browser-based live music arranger. It combines:
 - Web MIDI, an on-screen keyboard, Bluetooth NeoUke input, and CRKD guitar-controller input
 - A live strum sequencer, dual-guitar/voice engine, and guitar pedalboard/IR cabinet
 - Registrations, imported assets, and browser-local storage
-- Peer-to-peer band sessions and Media over QUIC broadcasts (temporarily unavailable)
-- A separate Media over QUIC audience stage
+- Peer-to-peer band sessions with chat, role assignment, controller sharing, WebRTC voice, and external instrument audio
+- Optional Media over QUIC performance broadcasts and a separate audience stage
 - PPTX presentation control, including an optional second-screen audience view
 - Offline installation through a service worker
 
@@ -128,7 +128,7 @@ Guitar settings select CRKD or NeoUke, initial play mode, strum/hold and noise d
 
 ### QWERTY controller
 
-Select **Keyboard Off** to enable the computer keyboard instead of the guitar. **Keyboard On** disables it. It uses the same voices, modes and arranger-key transposition as the guitar controller. Chord keys stage a chord; Up strums up and Down strums down. Releasing both strum keys releases the sound unless Auto-Hold is on.
+Select **Keyboard Off** to enable the computer keyboard instead of the guitar. **Keyboard On** disables it. It uses the same voices, modes, arranger-key transposition and guitar role in band sessions. Chord keys stage a chord; Up strums up and Down strums down. Releasing both strum keys releases the sound unless Auto-Hold is on.
 
 | Key | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | - | = |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -180,12 +180,6 @@ The **Save reg** and **Recall** controls persist 20 registrations in `localStora
 
 ## Band mode
 
-**Temporarily unavailable.** Creating and joining rooms, including invitation links,
-is disabled because band synchronization does not yet support the current WAM voice
-state, ChordPro sequencer, and Bluetooth guitar controller paths. The QWERTY
-controller remains available for local playing. The workflow below describes the
-existing implementation, not a currently available feature.
-
 ```mermaid
 sequenceDiagram
     actor Leader
@@ -219,6 +213,7 @@ sequenceDiagram
 - Members open a private invitation link and join automatically.
 - Guitar and MIDI roles are held by at most one member each.
 - The leader snapshots the latest recalled registration, style, transport, voice, rig, synth, and mixer state.
+- WAM instruments and effect chains, ChordPro arranger events, and LiberLive guitar events are synchronized with the band leader.
 - Missing SoundFonts (including the General MIDI bank for MIDI styles), selected style loops, and cabinet IRs are transferred into member IndexedDB storage. Large soundfont banks may take time and storage to transfer.
 - Strum patterns are not transferred and must be installed by each browser.
 - Controller events are rendered locally, so playback timing may differ with network and audio latency.
@@ -229,9 +224,7 @@ Use **Enable sound** for browser audio activation and **Enable microphone** for 
 
 ## Live audience broadcast
 
-Broadcasting from Jamin is temporarily unavailable because its controls require an
-active band session. When band mode is available, band leaders can broadcast the
-post-limiter master mix over Media over QUIC:
+Band leaders can broadcast the post-limiter master mix over Media over QUIC:
 
 1. Open the Band browser and enter the relay URL.
 2. Optionally enter publish and subscribe JWT tokens.

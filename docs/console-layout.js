@@ -32,7 +32,7 @@
 				<div class="patch-list" id="voice2-browser" hidden></div>
 				<div id="rig-browser" hidden></div>				
                 <div id="band-browser" hidden>
-                    <p id="band-status" role="status">Band sessions are temporarily unavailable while compatibility is updated. Invitation links cannot be joined.</p>
+                    <p id="band-status" role="status">Not in a band session.</p>
                     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
                         <div>
                             <label for="band-role">Your role</label>
@@ -172,9 +172,7 @@
     }
     const bandButton = document.createElement('button');
     bandButton.id = 'btn-band';
-    bandButton.textContent = 'Band unavailable';
-    bandButton.disabled = true;
-    bandButton.title = 'Band sessions are temporarily unavailable.';
+    bandButton.textContent = 'Join room';
     old('global-actions').appendChild(bandButton);
 	
 	const pptButton = document.createElement('button');
@@ -256,7 +254,7 @@
         head.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); window.showBrowser(head.dataset.browse); } });
     });
     settingsButton.addEventListener('click', () => window.showBrowser('settings'));
-    window.showBrowser(new URLSearchParams(location.hash.slice(1)).has('band') ? 'band' : 'style');
+    window.showBrowser('style');
     mixerRows.forEach(row => {
         row.className = 'channel';
         old('console-mixer').appendChild(row);

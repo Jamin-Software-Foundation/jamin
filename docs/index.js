@@ -18,8 +18,7 @@ import { applyChordSettings } from './settings.js';
 import { initAppBridges } from './app-bridges.js';
 
 applyChordSettings();
-let audioCtx = null, rootDirJson = null, rigBridge = null, midi = null;
-const band = null;
+let audioCtx = null, rootDirJson = null, rigBridge = null, band = null, midi = null;
 const styleGroups = new Map(), styleView = { open: null }, bridgeRef = { strummer: null };
 const getAudio = () => (audioCtx ||= new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }));
 const moqBroadcaster = new MoqBroadcaster();
@@ -79,7 +78,7 @@ const { strummer } = guitar;
 const voiceRouting = createControllerVoiceRouting(strummer.voice, () => midi?.clearActiveNotes(true));
 bridgeRef.strummer = strummer;
 
-createPptSequencerBridge({ getAudio, arranger, pptPresenter, voices, strummer, keyInput, tempoInput, logger });
+createPptSequencerBridge({ getAudio, arranger, pptPresenter, voices, strummer, keyInput, tempoInput, getBand: () => band, logger });
 
 const styleCtrl = createStyleAndTransportController({
   getAudio, getRootDir: () => rootDirJson, styleGroups, styleView, arranger, kstMidiEngine,
@@ -110,10 +109,10 @@ window.playFillX = () => arranger.playFill(Math.max(0, arranger.getState().curre
 
 const bridges = initAppBridges({
   getAudio, getMixer, ensureMixer, getWamRack, moqBroadcaster,
-  voices, arranger, guitar, voiceRouting,
-  mixerState, mixerUpdaters, styleGroups, styleCtrl,
+  voices, arranger, guitar, voiceRouting, pptPresenter,
+  mixerState, mixerUpdaters, stylePreview, styleGroups, styleCtrl,
   strumSeqBrowser, initializeAssets, getRootDir: () => rootDirJson,
-  getBand: () => band,
+  setBand: b => { band = b; }, getBand: () => band,
   keyInput, tempoInput, logger
 });
 rigBridge = bridges.rigBridge;

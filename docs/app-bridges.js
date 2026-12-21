@@ -3,15 +3,16 @@ import { initMidiAndKeyboard } from './midi-keyboard.js';
 import { initNeoUke } from './neouke-ble.js';
 import { initLiberLive } from './liberlive-ble.js';
 import { initRigBridge } from './rig-bridge.js';
+import { createBandBridge } from './band-session-bridge.js';
 import { noteNames } from './mixer-style-bridge.js';
 import { settings, routeProgramChange } from './settings.js';
 import { createSettingsUI } from './settings-ui.js';
 
 export function initAppBridges({
   getAudio, getMixer, ensureMixer, getWamRack, moqBroadcaster,
-  voices, arranger, guitar, voiceRouting,
-  mixerState, mixerUpdaters, styleGroups, styleCtrl,
-  strumSeqBrowser, initializeAssets, getRootDir, getBand,
+  voices, arranger, guitar, voiceRouting, pptPresenter,
+  mixerState, mixerUpdaters, stylePreview, styleGroups, styleCtrl,
+  strumSeqBrowser, initializeAssets, getRootDir, setBand, getBand,
   keyInput, tempoInput, logger
 }) {
   const { strummer, isGuitarEnabled } = guitar;
@@ -41,8 +42,23 @@ export function initAppBridges({
     onRigChange: () => getBand()?.publishState('rig')
   });
 
+  const band = createBandBridge({
+    getAudio, ensureMixer, getWamRack, broadcaster: moqBroadcaster, guitar, midi, rigBridge, voices,
+    arranger, mixerState, mixerUpdaters, stylePreview, voiceRouting, pptPresenter, styleGroups,
+    selectStyle: styleCtrl.selectStyle, renderStyles: styleCtrl.renderStyles, renderTempoLabel: styleCtrl.renderTempoLabel,
+    syncKeyToVoices: styleCtrl.syncKeyToVoices, initializeAssets, getRootDir, ensureRootDir: initializeAssets,
+    getSelectedStyle: () => styleCtrl.getSelectedStyle(), isStyleLoaded: () => styleCtrl.isStyleLoaded(),
+    clearSelectedStyle: () => { styleCtrl.clearSelectedStyle(); },
+    keyInput, tempoInput, noteNames, logger
+  });
+  setBand(band);
+
   guitar.setBleDevice('neouke', initNeoUke({ arranger, getRegs: () => rigBridge.regs, logger, onDisconnect: guitar.bleDisconnected }));
-  guitar.setBleDevice('liberlive', initLiberLive({ arranger, strummer, getAudio, getRegs: () => rigBridge.regs, logger, onDisconnect: guitar.bleDisconnected }));
+  guitar.setBleDevice('liberlive', initLiberLive({
+    arranger, strummer, getAudio, getRegs: () => rigBridge.regs, logger,
+    onBandEvent: event => getBand()?.sendLiberLive(event),
+    onDisconnect: guitar.bleDisconnected
+  }));
   
   strummer.clock.bpm = settings.tempo;
   rigBridge.syncTempo(strummer.clock.bpm);
