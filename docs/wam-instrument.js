@@ -6,7 +6,7 @@ export async function loadWamInstrument({ audioCtx, getRootDir, targetNode, slug
   const available = await listAvailableWams(getRootDir?.());
   const meta = available.find(w => w.slug === slug);
   const entryRelUrl = meta?.entryRelUrl || `assets/USER_WAM/${slug}/index.js`;
-  const { hostGroupId } = await ensureWamHost(audioCtx);
+  const { hostGroupId } = await ensureWamHost(audioCtx, meta?.imported);
   const mod = await loadModule(new URL(entryRelUrl, document.baseURI).href);
   const WamClass = mod.default || mod.WebAudioModule;
   if (!WamClass || typeof WamClass.createInstance !== 'function') throw new Error(`Invalid WAM 2.0 instrument: ${slug}`);
