@@ -4,7 +4,8 @@ import 'fake-indexeddb/auto';
 
 globalThis.self = globalThis;
 const { saveImportedAsset, mergeImportedAssets, readAsset, readAssetForTransfer } = await import('../docs/imported-assets.js');
-const { styleBandAssetPaths, missingBandAssetPaths, missingStyleAssetPaths, listBandAssetFiles } = await import('../docs/band-assets.js');
+const { styleBandAssetPaths, voiceBandAssetPaths, wamBandAssetPaths, missingBandAssetPaths, missingStyleAssetPaths, listBandAssetFiles } = await import('../docs/band-assets.js');
+const { isSafeAssetPath, missingAssetPaths } = await import('../docs/band-asset-sync.js');
 
 test('inventories a style and its referenced drum, bass and chord files, including partial folders', async () => {
   const buffer = new Uint8Array(3400);
@@ -81,4 +82,23 @@ test('MIDI style inventory includes all General MIDI chunks, but audio-only styl
   assert.deepEqual(midi, ['USER_STYLE/Pop/Midi.kst', 'VOICES/General MIDI/part_00', 'VOICES/General MIDI/part_01']);
   const audio = await styleBandAssetPaths(root, root.list.USER_STYLE.list.Pop.list['Audio.kst']);
   assert.ok(audio.every(path => !path.startsWith('VOICES/')));
+});
+
+test('inventories WAM plugins and shared SDK dependencies for voices and FX inserts', async () => {
+  await saveImportedAsset('USER_WAM/piano/index.js', new Uint8Array([1]));
+  await saveImportedAsset('USER_WAM/piano/descriptor.json', new Uint8Array([2]));
+  await saveImportedAsset('USER_WAM/sdk/src/initializeWamHost.js', new Uint8Array([3]));
+  await saveImportedAsset('USER_WAM/sdk-parammgr/dist/index.js', new Uint8Array([4]));
+  const root = await mergeImportedAssets({ type: 'directory', children: [] });
+  const expected = [
+    'USER_WAM/piano/index.js', 'USER_WAM/piano/descriptor.json',
+    'USER_WAM/sdk/src/initializeWamHost.js', 'USER_WAM/sdk-parammgr/dist/index.js'
+  ];
+  assert.deepEqual(new Set(voiceBandAssetPaths(root, [{ wamSlug: 'piano' }])), new Set(expected));
+  assert.deepEqual(new Set(wamBandAssetPaths(root, ['piano'])), new Set(expected));
+  assert.equal(isSafeAssetPath('USER_WAM/piano/index.js'), true);
+  assert.equal(isSafeAssetPath('USER_WAM/../outside.js'), false);
+  assert.deepEqual(missingAssetPaths(['Voice 1 WAM: piano', 'WAM: effect', 'Voice 2: bank.sf2']), [
+    'USER_WAM/piano', 'USER_WAM/effect', 'VOICES/bank.sf2'
+  ]);
 });

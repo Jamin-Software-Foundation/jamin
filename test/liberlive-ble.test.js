@@ -94,6 +94,7 @@ test('initLiberLive maps chords, drives Voice 1/2 strummer, syncs song key, and 
 
   const arranger = createMockArranger({ isPlaying: true, currentVariation: 0 });
   const strummerCalls = [];
+  const bandEvents = [];
   const strummer = {
     autoHold: false,
     transpose: 0,
@@ -105,7 +106,11 @@ test('initLiberLive maps chords, drives Voice 1/2 strummer, syncs song key, and 
   };
 
   let disconnected = 0;
-  const liber = initLiberLive({ arranger, strummer, getRegs: () => null, logger: () => {}, onDisconnect: () => { disconnected++; } });
+  const liber = initLiberLive({
+    arranger, strummer, getRegs: () => null, logger: () => {},
+    onBandEvent: event => bandEvents.push(event),
+    onDisconnect: () => { disconnected++; }
+  });
 
   assert.equal(await liber.connect(), true);
   assert.deepEqual(env.getLastRequestOptions(), { filters: [{ services: ['000000ff-0000-1000-8000-00805f9b34fb'] }] });
@@ -114,10 +119,12 @@ test('initLiberLive maps chords, drives Voice 1/2 strummer, syncs song key, and 
   env.characteristic.emitPacket(makePacket({ 1: 4, 5: 0 }));
   assert.equal(keyInput.value, 'G');
   assert.equal(keyEvents.length, 1);
+  assert.deepEqual(bandEvents.at(-1), { type: 'key', semitone: 7 });
 
   // Byte 4 chord (16 -> Maj 0/0) + Paddle A Down -> arranger + Voice 1/2 downbeat strum
   env.characteristic.emitPacket(makePacket({ 4: 16, 5: 12, 9: 65 }));
   assert.deepEqual(arranger.calls, [['requestVariation'], ['changeChord', 'Maj', 0, 0]]);
+  assert.deepEqual(bandEvents.at(-1), { type: 'chord', chord: ['Maj', 0, 0], direction: 'down' });
   assert.deepEqual(strummerCalls.at(-1), ['setExternalChord', ['Maj', 0, 0], { playVoice1: true, playVoice2: true, isBarDownbeat: true }]);
 
   // Held paddle does not re-trigger until neutral (byte 5 === 0)
@@ -128,6 +135,7 @@ test('initLiberLive maps chords, drives Voice 1/2 strummer, syncs song key, and 
   // Returning paddle to neutral stops Voice 1/2 when autoHold is false
   env.characteristic.emitPacket(makePacket({ 4: 16, 5: 0 }));
   assert.deepEqual(strummerCalls.at(-1), ['stop']);
+  assert.deepEqual(bandEvents.at(-1), { type: 'release' });
 
   // Byte 3 slash chord (32 -> Maj 0/4) + Paddle B Up -> upbeat treble strum
   env.characteristic.emitPacket(makePacket({ 3: 32, 5: 3, 10: 30 }));

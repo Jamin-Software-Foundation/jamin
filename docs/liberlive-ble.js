@@ -43,7 +43,7 @@ function resolveChord(data) {
     || null;
 }
 
-export function initLiberLive({ arranger, strummer, getAudio = () => null, getRegs, logger, onDisconnect = () => {} }) {
+export function initLiberLive({ arranger, strummer, getAudio = () => null, getRegs, logger, onBandEvent = () => {}, onDisconnect = () => {} }) {
   let liberDevice = null;
   let generation = 0;
   let lastSyncedKey = null;
@@ -55,6 +55,7 @@ export function initLiberLive({ arranger, strummer, getAudio = () => null, getRe
 
     const keyInput = document.getElementById('ctrl-key');
     const targetName = NOTE_NAMES.at(semitone);
+    onBandEvent({ type: 'key', semitone });
     if (keyInput && keyInput.value !== targetName) {
       keyInput.value = targetName;
       keyInput.dispatchEvent(new Event('change'));
@@ -103,6 +104,7 @@ export function initLiberLive({ arranger, strummer, getAudio = () => null, getRe
               haveFired = false;
               if (strummer && !strummer.autoHold) {
                 strummer.stop();
+                onBandEvent({ type: 'release' });
               }
             }
             // Song key / capo sync while paddle is neutral (bytes 0..6 = C..B)
@@ -122,6 +124,7 @@ export function initLiberLive({ arranger, strummer, getAudio = () => null, getRe
               if (regs && !regs.isRecalling()) {
                 const regSelect = document.getElementById('reg-select');
                 if (regSelect) regSelect.selectedIndex = slot - 1;
+                onBandEvent({ type: 'keyboard', event: { type: 'registration', value: slot } });
                 regs.recall(slot);
               }
             }
@@ -153,16 +156,22 @@ export function initLiberLive({ arranger, strummer, getAudio = () => null, getRe
           if (paddleMoved && !haveFired && action) {
             haveFired = true;
             if (action === 'startStop') {
+              onBandEvent({ type: 'keyboard', event: { type: 'startEnd' } });
               arranger.toggleStartEnd();
             } else if (action === 'prevVar') {
+              onBandEvent({ type: 'keyboard', event: { type: 'previous' } });
               arranger.prevVar();
             } else if (action === 'nextVar') {
+              onBandEvent({ type: 'keyboard', event: { type: 'next' } });
               arranger.nextVar();
             } else if (action === 'break') {
+              onBandEvent({ type: 'keyboard', event: { type: 'break' } });
               arranger.playBreak();
             } else if (action === 'fill') {
+              onBandEvent({ type: 'keyboard', event: { type: 'fill' } });
               arranger.playFill(Math.max(0, state.currentVariation));
             } else if (action === 'strum' && chord) {
+              onBandEvent({ type: 'chord', chord, direction });
               const ctx = getAudio();
               if (ctx && strummer && strummer.clock.audioCtx !== ctx) strummer.setAudioContext(ctx);
               arranger.requestVariation();

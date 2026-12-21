@@ -43,7 +43,7 @@ export function initAppBridges({
   });
 
   const band = createBandBridge({
-    getAudio, ensureMixer, broadcaster: moqBroadcaster, guitar, midi, rigBridge, voices,
+    getAudio, ensureMixer, getWamRack, broadcaster: moqBroadcaster, guitar, midi, rigBridge, voices,
     arranger, mixerState, mixerUpdaters, stylePreview, voiceRouting, pptPresenter, styleGroups,
     selectStyle: styleCtrl.selectStyle, renderStyles: styleCtrl.renderStyles, renderTempoLabel: styleCtrl.renderTempoLabel,
     syncKeyToVoices: styleCtrl.syncKeyToVoices, initializeAssets, getRootDir, ensureRootDir: initializeAssets,
@@ -52,9 +52,13 @@ export function initAppBridges({
     keyInput, tempoInput, noteNames, logger
   });
   setBand(band);
-  
+
   guitar.setBleDevice('neouke', initNeoUke({ arranger, getRegs: () => rigBridge.regs, logger, onDisconnect: guitar.bleDisconnected }));
-  guitar.setBleDevice('liberlive', initLiberLive({ arranger, strummer, getAudio, getRegs: () => rigBridge.regs, logger, onDisconnect: guitar.bleDisconnected }));
+  guitar.setBleDevice('liberlive', initLiberLive({
+    arranger, strummer, getAudio, getRegs: () => rigBridge.regs, logger,
+    onBandEvent: event => getBand()?.sendLiberLive(event),
+    onDisconnect: guitar.bleDisconnected
+  }));
   
   strummer.clock.bpm = settings.tempo;
   rigBridge.syncTempo(strummer.clock.bpm);

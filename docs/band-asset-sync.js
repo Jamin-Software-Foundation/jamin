@@ -1,6 +1,6 @@
 // band-asset-sync.js
 const MAX_ASSET_BYTES = 256 * 1024 ** 2;
-const ASSET_ROOTS = ['VOICES', 'USER_MODELING', 'USER_STYLE', 'USER_IR'];
+const ASSET_ROOTS = ['VOICES', 'USER_MODELING', 'USER_STYLE', 'USER_IR', 'USER_WAM'];
 
 export function isSafeAssetPath(path) {
   if (typeof path !== 'string' || !path || path.length > 400 || path.includes('\\') || path.startsWith('/')) return false;
@@ -9,7 +9,14 @@ export function isSafeAssetPath(path) {
 }
 
 export function missingAssetPaths(missing) {
-  return (missing || []).map(item => /^Voice \d+: (.+)$/.exec(item)?.[1]).filter(Boolean).map(p => `VOICES/${p}`);
+  return [...new Set((missing || []).flatMap(item => {
+    const soundFont = /^Voice \d+: (.+)$/.exec(item)?.[1];
+    if (soundFont) return [`VOICES/${soundFont}`];
+    const wam = /^Voice \d+ WAM: ([a-z0-9._-]+)$/i.exec(item)?.[1];
+    const insert = /^WAM: ([a-z0-9._-]+)$/i.exec(item)?.[1];
+    const slug = wam || insert;
+    return slug && slug !== '.' && slug !== '..' ? [`USER_WAM/${slug}`] : [];
+  }))];
 }
 
 export function createBandAssetSync({ report, send, getContext, listBandAssets, getBandAssetPaths, findMissingAssets, storeBandAsset, onAssetsReceived, registrations }) {
@@ -34,7 +41,7 @@ export function createBandAssetSync({ report, send, getContext, listBandAssets, 
   }
 
   function sendInventory(kind, peerId) {
-    if (kind !== 'transport' && kind !== 'rig') return;
+    if (kind !== 'transport' && kind !== 'rig' && kind !== 'voices' && kind !== 'wam') return;
     const { room: joined, action } = getContext(), rev = revs[kind] || 0;
     Promise.resolve().then(() => getBandAssetPaths(kind)).then(paths => {
       const { room, leader } = getContext();

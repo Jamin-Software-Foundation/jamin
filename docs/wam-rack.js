@@ -132,7 +132,9 @@ export function createWamRack({ getAudio, getRootDir, ensureMixer, getNodes, cha
       await instance.audioNode.setState(initialState);
     }
 
-    const slot = { id: crypto.randomUUID(), slug, name: meta?.name || slug, instance, bypassed: false, gui: null };
+    const onAutomation = () => emit();
+    instance.audioNode?.addEventListener?.('wam-automation', onAutomation);
+    const slot = { id: crypto.randomUUID(), slug, name: meta?.name || slug, instance, bypassed: false, gui: null, onAutomation };
     slots[channel].push(slot);
     rewireChannel(channel);
     emit();
@@ -144,6 +146,7 @@ export function createWamRack({ getAudio, getRootDir, ensureMixer, getNodes, cha
     if (idx < 0) return;
     const [slot] = slots[channel].splice(idx, 1);
     rewireChannel(channel);
+    slot.instance?.audioNode?.removeEventListener?.('wam-automation', slot.onAutomation);
     if (slot.gui && slot.instance?.destroyGui) slot.instance.destroyGui(slot.gui);
     try { slot.instance?.audioNode?.disconnect(); slot.instance?.audioNode?.destroy?.(); } catch (_) {}
     emit();
@@ -182,8 +185,23 @@ export function createWamRack({ getAudio, getRootDir, ensureMixer, getNodes, cha
 
   async function setState(saved, missing = new Array()) {
     for (const ch of channelNames) {
+      const desired = Array.isArray(saved?.[ch]) ? saved[ch] : new Array();
+      const current = slots[ch];
+      if (current.length === desired.length && current.every((slot, i) => slot.slug === desired[i]?.slug)) {
+        for (const [i, slot] of current.entries()) {
+          const item = desired[i];
+          try {
+            if (item.state && slot.instance?.audioNode?.setState) await slot.instance.audioNode.setState(item.state);
+            if (slot.bypassed !== Boolean(item.bypassed)) setBypass(ch, slot.id, item.bypassed);
+          } catch (err) {
+            logger(`WAM state update failed (${item.slug}): ${err.message}`);
+            missing.push(`WAM: ${item.slug}`);
+          }
+        }
+        continue;
+      }
       while (slots[ch].length) removeInsert(ch, slots[ch][0].id);
-      for (const item of saved?.[ch] || new Array()) {
+      for (const item of desired) {
         try {
           const slot = await addInsert(ch, item.slug, item.state);
           if (item.bypassed) setBypass(ch, slot.id, true);

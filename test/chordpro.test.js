@@ -174,6 +174,7 @@ test('live playback schedules slide changes and arranger commands against the au
     goToSlide: index => calls.push(['slide', index]),
   };
   const states = [];
+  const performanceEvents = [];
   const originalSetInterval = globalThis.setInterval;
   const originalClearInterval = globalThis.clearInterval;
   let tick;
@@ -183,6 +184,7 @@ test('live playback schedules slide changes and arranger commands against the au
     const sequencer = createChordProSequencer({
       getAudio: () => audio, arranger, pptPresenter: presenter,
       onStateChange: state => states.push(state.isPlaying),
+      onPerformanceEvent: event => performanceEvents.push(event),
     });
     sequencer.start();
     assert.equal(sequencer.isPlaying(), true);
@@ -192,6 +194,10 @@ test('live playback schedules slide changes and arranger commands against the au
     assert.deepEqual(calls.filter(call => call[0] === 'slide'), [['slide', 0], ['slide', 1]]);
     assert.deepEqual(calls.filter(call => call[0] === 'variation'), [['variation', 1, 'chordpro']]);
     assert.deepEqual(calls.filter(call => call[0] === 'chord').at(-1), ['chord', 'Maj', 7, 7]);
+    assert.deepEqual(performanceEvents.map(event => [event.slideIndex, event.commands, event.chord?.symbol, event.isBarDownbeat]), [
+      [0, ['IA'], undefined, false], [0, [], 'C', true],
+      [1, ['MB'], undefined, false], [1, [], 'G', true],
+    ]);
     audio.currentTime = 4.03;
     tick();
     assert.equal(sequencer.isPlaying(), false);

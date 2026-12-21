@@ -17,6 +17,7 @@ export function createChordProSequencer({
   tempoInput,
   logger = () => {},
   onStateChange = () => {},
+  onPerformanceEvent = () => {},
 } = {}) {
   let timerId = null;
   let isPlaying = false;
@@ -101,6 +102,12 @@ export function createChordProSequencer({
       arranger.changeChord(evt.chord.ketronType, evt.chord.rootPitch, evt.chord.bassPitch);
       triggerVoicesForChord(evt.chord, isBarDownbeat);
     }
+    onPerformanceEvent({
+      slideIndex: evt.slideIndex,
+      commands: evt.commands,
+      chord: evt.chord,
+      isBarDownbeat: Boolean(evt.chord && Math.abs(evt.beat % timeline.header.beatsPerBar) < 0.05),
+    });
   }
 
   function stop() {

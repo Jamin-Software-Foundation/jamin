@@ -78,7 +78,7 @@ const { strummer } = guitar;
 const voiceRouting = createControllerVoiceRouting(strummer.voice, () => midi?.clearActiveNotes(true));
 bridgeRef.strummer = strummer;
 
-createPptSequencerBridge({ getAudio, arranger, pptPresenter, voices, strummer, keyInput, tempoInput, logger });
+createPptSequencerBridge({ getAudio, arranger, pptPresenter, voices, strummer, keyInput, tempoInput, getBand: () => band, logger });
 
 const styleCtrl = createStyleAndTransportController({
   getAudio, getRootDir: () => rootDirJson, styleGroups, styleView, arranger, kstMidiEngine,

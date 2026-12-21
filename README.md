@@ -178,8 +178,6 @@ The **Storage** browser lists imported files, supports category/search filtering
 
 The **Save reg** and **Recall** controls persist 20 registrations in `localStorage`. A registration includes style/tempo/key state, mixer levels and mutes, SoundFont selections/effects, guitar mode settings, and active strum patterns. Registrations do not include all imported file data.
 
-Save and recall are unavailable while in a band session.
-
 ## Band mode
 
 ```mermaid
@@ -215,6 +213,7 @@ sequenceDiagram
 - Members open a private invitation link and join automatically.
 - Guitar and MIDI roles are held by at most one member each.
 - The leader snapshots the latest recalled registration, style, transport, voice, rig, synth, and mixer state.
+- WAM instruments and effect chains, ChordPro arranger events, and LiberLive guitar events are synchronized with the band leader.
 - Missing SoundFonts (including the General MIDI bank for MIDI styles), selected style loops, and cabinet IRs are transferred into member IndexedDB storage. Large soundfont banks may take time and storage to transfer.
 - Strum patterns are not transferred and must be installed by each browser.
 - Controller events are rendered locally, so playback timing may differ with network and audio latency.

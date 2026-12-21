@@ -21,10 +21,18 @@ function createMockAudioContext() {
   function makeNode(name) {
     const targets = new Set();
     const events = new Array();
+    const listeners = new Map();
     return {
       name,
       targets,
       events,
+      addEventListener(type, fn) {
+        let handlers = listeners.get(type);
+        if (!handlers) listeners.set(type, handlers = new Set());
+        handlers.add(fn);
+      },
+      removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
+      dispatchEvent(event) { for (const fn of listeners.get(event.type) || []) fn(event); },
       connect(dest) { targets.add(dest); return dest; },
       disconnect(dest) { if (dest) targets.delete(dest); else targets.clear(); },
       scheduleEvents(...evts) { events.push(...evts); },
@@ -205,6 +213,10 @@ test('wamRack wires serial chains, bypasses slots, reorders inserts, and round-t
 
   const s1 = await rack.addInsert('voice1', 'chorus');
   const s2 = await rack.addInsert('voice1', 'kb-verb');
+  let changes = 0;
+  rack.onChange(() => { changes++; });
+  s1.instance.audioNode.dispatchEvent({ type: 'wam-automation' });
+  assert.equal(changes, 1);
   assert.equal(ensured, 2);
   assert.deepEqual([...mixer.voice1.targets].map(n => n.name), Array.of('Chorus'));
   assert.deepEqual([...s1.instance.audioNode.targets].map(n => n.name), Array.of('KB Verb'));
@@ -226,6 +238,8 @@ test('wamRack wires serial chains, bypasses slots, reorders inserts, and round-t
   assert.deepEqual(missing, Array.of('WAM: nonexistent-wam'));
   const restored = rack.getSlots('voice1');
   assert.equal(restored.length, 2);
+  assert.equal(restored[0], s2);
+  assert.equal(restored[1], s1);
   assert.equal(restored[0].slug, 'kb-verb');
   assert.equal(restored[0].bypassed, true);
   assert.deepEqual(await restored[1].instance.audioNode.getState(), { depth: 0.85 });

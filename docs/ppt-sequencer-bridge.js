@@ -9,6 +9,7 @@ export function createPptSequencerBridge({
   strummer,
   keyInput,
   tempoInput,
+  getBand = () => null,
   logger = () => {},
 } = {}) {
   const seqPlayBtn = document.getElementById('ppt-seq-play-btn');
@@ -27,6 +28,7 @@ export function createPptSequencerBridge({
     keyInput,
     tempoInput,
     logger,
+    onPerformanceEvent: event => getBand()?.sendChordProEvent(event),
     onStateChange: ({ isPlaying }) => {
       pptPresenter.setSuppressTransportReset(isPlaying);
       if (!isPlaying) playingFromSlide = false;
@@ -53,6 +55,7 @@ export function createPptSequencerBridge({
 
   if (seqPlayBtn) {
     seqPlayBtn.addEventListener('click', () => {
+      if (getBand()?.active() && !getBand().isLeader()) return logger('Only the band leader can start ChordPro playback.');
       if (chordProSeq.isPlaying()) return chordProSeq.stop();
       playingFromSlide = false;
       chordProSeq.start({ fromCurrentSlide: false });
@@ -61,6 +64,7 @@ export function createPptSequencerBridge({
 
   if (seqPlaySlideBtn) {
     seqPlaySlideBtn.addEventListener('click', () => {
+      if (getBand()?.active() && !getBand().isLeader()) return logger('Only the band leader can start ChordPro playback.');
       if (chordProSeq.isPlaying()) return chordProSeq.stop();
       playingFromSlide = true;
       chordProSeq.start({ fromCurrentSlide: true, loopSingleSlide: loopSlide });

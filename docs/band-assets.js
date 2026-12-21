@@ -49,6 +49,25 @@ export async function styleBandAssetPaths(root, entry) {
   return [...new Set(paths)];
 }
 
+export function voiceBandAssetPaths(root, voices) {
+  return wamBandAssetPaths(root, voices.map(voice => voice.wamSlug));
+}
+
+export function wamBandAssetPaths(root, slugs) {
+  const paths = new Set();
+  for (const slug of slugs) {
+    if (typeof slug !== 'string' || !/^[a-z0-9._-]+$/i.test(slug) || slug === '.' || slug === '..') continue;
+    const pluginPath = `USER_WAM/${slug}`;
+    for (const file of listBandAssetFiles(root, pluginPath)) paths.add(file.path.replace(/^assets\//, ''));
+    for (const sharedPath of ['USER_WAM/sdk', 'USER_WAM/sdk-parammgr']) {
+      if (findBandAsset(root, sharedPath)?.type === 'directory') {
+        for (const file of listBandAssetFiles(root, sharedPath)) paths.add(file.path.replace(/^assets\//, ''));
+      }
+    }
+  }
+  return [...paths];
+}
+
 
 export function missingBandAssetPaths(root, paths) {
   return paths.filter(path => {
