@@ -4,6 +4,7 @@ import { readFile, access } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { IDBFactory } from 'fake-indexeddb';
 
 const source = await readFile(new URL('../docs/service-worker.js', import.meta.url), 'utf8');
 const cacheName = source.match(/const CACHE_NAME = '([^']+)'/)[1];
@@ -11,7 +12,7 @@ const manifest = JSON.parse(await readFile(new URL('../docs/manifest.json', impo
 const scope = 'https://example.test/jamin/';
 
 
-function harness({ failPath } = {}) {
+function harness({ failPath, indexedDB } = {}) {
     const listeners = {};
     const stores = new Map();
     const messages = [];
@@ -44,7 +45,7 @@ function harness({ failPath } = {}) {
         }
         return new Response('asset', { status: url.includes(failPath || '\0') ? 404 : 200 });
     };
-    vm.runInNewContext(source, { self, caches, fetch, URL, Headers, encodeURIComponent });
+    vm.runInNewContext(source, { self, caches, fetch, URL, Headers, Response, indexedDB, encodeURIComponent });
     const run = async type => {
         let result;
         listeners[type]({ waitUntil: promise => { result = promise; } });
@@ -95,4 +96,31 @@ test('activation removes only previous Jamin caches', async () => {
     await h.caches.open(cacheName);
     await h.run('activate');
     assert.deepEqual([...h.stores.keys()], ['another-app', cacheName]);
+});
+
+test('virtual WAM requests work before initialization and after database migration', async () => {
+    const indexedDB = new IDBFactory();
+    const h = harness({ indexedDB });
+    const fetchWam = async () => {
+        let response;
+        h.listeners.fetch({
+            request: { method: 'GET', url: scope + 'USER_WAM/example/index.js' },
+            respondWith: promise => { response = promise; }
+        });
+        return response;
+    };
+    assert.equal((await fetchWam()).status, 404);
+    const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('jamin', 2);
+        request.onupgradeneeded = () => {
+            request.result.createObjectStore('files').put(new Blob(['export default 1']), 'USER_WAM/example/index.js');
+            request.result.createObjectStore('staging');
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+    const response = await fetchWam();
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), 'export default 1');
+    db.close();
 });

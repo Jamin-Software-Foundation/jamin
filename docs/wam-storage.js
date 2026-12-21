@@ -1,32 +1,23 @@
 // docs/wam-storage.js
-import { readAsset } from './imported-assets.js';
+import { openDatabase, readAsset } from './imported-assets.js';
 
 const IGNORED_SLUGS = new Set(Array.of('sdk', 'sdk-parammgr'));
 
-function getIdbKeys() {
+async function getIdbKeys() {
+  const db = await openDatabase();
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open('jamin', 1);
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains('files')) { db.close(); return resolve(new Array()); }
-      const keysReq = db.transaction('files', 'readonly').objectStore('files').getAllKeys();
-      keysReq.onsuccess = () => { db.close(); resolve(keysReq.result); };
-      keysReq.onerror = () => { db.close(); reject(keysReq.error); };
-    };
+    const keysReq = db.transaction('files', 'readonly').objectStore('files').getAllKeys();
+    keysReq.onsuccess = () => resolve(keysReq.result);
+    keysReq.onerror = () => reject(keysReq.error);
   });
 }
 
-function getIdbBlob(path) {
+async function getIdbBlob(path) {
+  const db = await openDatabase();
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open('jamin', 1);
-    req.onerror = () => reject(req.error);
-    req.onsuccess = () => {
-      const db = req.result;
-      const getReq = db.transaction('files', 'readonly').objectStore('files').get(path);
-      getReq.onsuccess = () => { const v = getReq.result; db.close(); resolve(v?.blob || v || null); };
-      getReq.onerror = () => { db.close(); reject(getReq.error); };
-    };
+    const getReq = db.transaction('files', 'readonly').objectStore('files').get(path);
+    getReq.onsuccess = () => { const v = getReq.result; resolve(v?.blob || v || null); };
+    getReq.onerror = () => reject(getReq.error);
   });
 }
 
