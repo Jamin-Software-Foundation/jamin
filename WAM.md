@@ -109,6 +109,8 @@ USER_WAM/
 └── sdk-parammgr/         # Optional shared @webaudiomodules/sdk-parammgr (hidden from UI lists)
 ```
 
+For plugins copied directly into `docs/assets/USER_WAM/`, place any shared `sdk` and `sdk-parammgr` dependencies alongside the plugin folders and regenerate `docs/manifest.json`. The host prefers the SDK from the same location as the plugin, then tries the other location.
+
 ### PowerShell Packaging Helpers
 
 - `./create-kb-verb.ps1` — Extracts `KB Verb` into `docs/assets/USER_WAM/kb-verb/`.

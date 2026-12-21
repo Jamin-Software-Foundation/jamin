@@ -35,17 +35,20 @@ if (!root.WamEnv) {
   globalThis.WamEnv = root.WamEnv;
 }`;
 
-export async function ensureWamHost(audioCtx) {
+export async function ensureWamHost(audioCtx, imported = false) {
   if (initializedContexts.has(audioCtx)) return initializedContexts.get(audioCtx);
 
-  try {
-    const sdkUrl = new URL('USER_WAM/sdk/src/initializeWamHost.js', document.baseURI).href;
-    const { default: initializeWamHost } = await import(sdkUrl);
-    const pair = await initializeWamHost(audioCtx);
-    const info = { hostGroupId: pair[0], hostGroupKey: pair[1] };
-    initializedContexts.set(audioCtx, info);
-    return info;
-  } catch (_) {}
+  const sdkRoots = imported ? ['USER_WAM/', 'assets/USER_WAM/'] : ['assets/USER_WAM/', 'USER_WAM/'];
+  for (const root of sdkRoots) {
+    try {
+      const sdkUrl = new URL(`${root}sdk/src/initializeWamHost.js`, document.baseURI).href;
+      const { default: initializeWamHost } = await import(sdkUrl);
+      const pair = await initializeWamHost(audioCtx);
+      const info = { hostGroupId: pair[0], hostGroupKey: pair[1] };
+      initializedContexts.set(audioCtx, info);
+      return info;
+    } catch (_) {}
+  }
 
   const hostGroupId = `jamin-${crypto.randomUUID()}`;
   const hostGroupKey = crypto.randomUUID();
@@ -116,7 +119,7 @@ export function createWamRack({ getAudio, getRootDir, ensureMixer, getNodes, cha
     const entryRelUrl = meta?.entryRelUrl || `assets/USER_WAM/${slug}/index.js`;
 
     const audioCtx = getAudio();
-    const { hostGroupId } = await ensureWamHost(audioCtx);
+    const { hostGroupId } = await ensureWamHost(audioCtx, meta?.imported);
     const entryUrl = new URL(entryRelUrl, document.baseURI).href;
     const mod = await loadModule(entryUrl);
     const WamClass = mod.default || mod.WebAudioModule;

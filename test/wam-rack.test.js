@@ -1,6 +1,11 @@
 // test/wam-rack.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import vm from 'node:vm';
 import 'fake-indexeddb/auto';
 
 globalThis.window ??= globalThis;
@@ -8,7 +13,7 @@ globalThis.self ??= globalThis;
 
 const { saveImportedAssetsBatch, deleteImportedAssetsBatch } = await import('../docs/imported-assets.js');
 const { listAvailableWams } = await import('../docs/wam-storage.js');
-const { createWamRack } = await import('../docs/wam-rack.js');
+const { createWamRack, ensureWamHost } = await import('../docs/wam-rack.js');
 const { loadWamInstrument, createVoiceRouter, unloadWamVoice } = await import('../docs/wam-instrument.js');
 
 function createMockAudioContext() {
@@ -50,6 +55,66 @@ function createFakeWamDataUrl({ name, initialState = { mix: 0.5 } }) {
   `;
   return `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;
 }
+
+test('built-in SDK initializes the worklet WAM environment and group', async t => {
+  const savedDocument = globalThis.document;
+  t.after(() => { if (savedDocument === undefined) delete globalThis.document; else globalThis.document = savedDocument; });
+  globalThis.document = { baseURI: new URL('../docs/', import.meta.url).href };
+  const worklet = vm.createContext({ AudioWorkletProcessor: class {} });
+  const audioCtx = {
+    audioWorklet: {
+      async addModule(url) { vm.runInContext(await (await fetch(url)).text(), worklet); }
+    }
+  };
+  const info = await ensureWamHost(audioCtx);
+  assert.ok(worklet.webAudioModules.getModuleScope('test'));
+  assert.equal(worklet.webAudioModules.getGroup(info.hostGroupId, info.hostGroupKey).groupId, info.hostGroupId);
+  assert.equal(await ensureWamHost(audioCtx), info);
+});
+
+test('WAM loaders select the SDK matching the plugin source and fall back to the other SDK', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'jamin-wam-'));
+  const savedDocument = globalThis.document;
+  const importedPath = 'USER_WAM/source-test/index.js';
+  t.after(async () => {
+    if (savedDocument === undefined) delete globalThis.document; else globalThis.document = savedDocument;
+    await deleteImportedAssetsBatch([importedPath]);
+    await rm(dir, { recursive: true, force: true });
+  });
+  await saveImportedAssetsBatch([{ path: importedPath, data: new TextEncoder().encode('export default {}') }]);
+  const rootDir = { list: { assets: { list: { USER_WAM: { list: {
+    'built-in-test': { type: 'directory', list: { 'index.js': { type: 'file' } } }
+  } } } } } };
+  const fakeWam = createFakeWamDataUrl({ name: 'test' });
+
+  for (const [index, scenario] of [
+    { slug: 'built-in-test', sdks: ['assets/USER_WAM', 'USER_WAM'], expected: 'assets/USER_WAM', instrument: true },
+    { slug: 'source-test', sdks: ['assets/USER_WAM', 'USER_WAM'], expected: 'USER_WAM', instrument: false },
+    { slug: 'built-in-test', sdks: ['USER_WAM'], expected: 'USER_WAM', instrument: false },
+    { slug: 'source-test', sdks: ['assets/USER_WAM'], expected: 'assets/USER_WAM', instrument: true }
+  ].entries()) {
+    const base = join(dir, String(index));
+    for (const sdk of scenario.sdks) {
+      const sdkDir = join(base, sdk, 'sdk/src');
+      await mkdir(sdkDir, { recursive: true });
+      await writeFile(join(sdkDir, 'initializeWamHost.js'),
+        `export default async ctx => { ctx.sdk = ${JSON.stringify(sdk)}; return ['group', 'key']; };`);
+    }
+    globalThis.document = { baseURI: pathToFileURL(`${base}/`).href };
+    const audioCtx = createMockAudioContext();
+    const loadModule = () => import(fakeWam);
+    if (scenario.instrument) {
+      await loadWamInstrument({ audioCtx, getRootDir: () => rootDir, targetNode: audioCtx.makeNode('out'), slug: scenario.slug, loadModule });
+    } else {
+      const mixer = { voice: audioCtx.makeNode('fader') };
+      const insertOut = { voice: audioCtx.makeNode('out') };
+      const rack = createWamRack({ getAudio: () => audioCtx, getRootDir: () => rootDir, ensureMixer() {},
+        getNodes: () => ({ mixer, insertOut }), channelNames: ['voice'], loadModule });
+      await rack.addInsert('voice', scenario.slug);
+    }
+    assert.equal(audioCtx.sdk, scenario.expected);
+  }
+});
 
 test('listAvailableWams discovers built-in and IndexedDB USER_WAM plugins while ignoring sdk folders', async t => {
   const paths = Array.of(
