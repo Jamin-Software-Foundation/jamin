@@ -147,6 +147,40 @@ test('left and right navigate variations without strumming or releasing held not
   assert.equal(events.at(-1).type, 'release');
 });
 
+test('shifted arrows change octave once without strumming or releasing an unshifted strum', () => {
+  for (const shift of ['ShiftLeft', 'ShiftRight']) {
+    const { events, key } = setup();
+    key('keydown', 'ArrowUp');
+    key('keydown', shift);
+    assert.equal(key('keydown', 'ArrowDown'), true);
+    assert.equal(key('keydown', 'ArrowDown', { repeat: true }), true);
+    key('keyup', shift);
+    key('keyup', 'ArrowDown');
+    assert.deepEqual(events.map(event => event.type), ['strum', 'octaveDown']);
+    key('keyup', 'ArrowUp');
+    key('keydown', shift);
+    key('keydown', 'ArrowUp');
+    key('keyup', 'ArrowUp');
+    key('keyup', shift);
+    assert.deepEqual(events.map(event => event.type), ['strum', 'octaveDown', 'release', 'octaveUp']);
+  }
+});
+
+test('octave shortcuts honor remapped arrows and modifiers and ignore editable fields', t => {
+  const previous = { ...settings.keys };
+  t.after(() => { settings.keys = previous; });
+  settings.keys.ShiftLeft = 'F1';
+  settings.keys.ArrowUp = 'F2';
+  const { events, key } = setup();
+  key('keydown', 'F1');
+  assert.equal(key('keydown', 'F2', { target: { isContentEditable: true } }), false);
+  assert.equal(events.length, 0);
+  key('keydown', 'F2');
+  key('keyup', 'F1');
+  key('keyup', 'F2');
+  assert.deepEqual(events, [{ type: 'octaveUp', value: undefined }]);
+});
+
 test('navigation keys select modes and switch banks with no repeated commands', t => {
   mockAudioRuntime(t);
   const { events, key } = setup();
@@ -329,6 +363,22 @@ test('band guitar keyboard events are validated, routed and snapshotted', () => 
   assert.equal(isKeyboardPerformanceEvent({ type: 'chord', value: 31 }), false);
 });
 
+test('band shares octave keyboard events only for the assigned guitar player', async () => {
+  const sent = [], received = [];
+  const perf = createBandPerformance({
+    guitar: { applyKeyboardEvent: event => received.push(event) },
+    getState: () => ({}), send: (...args) => sent.push(args)
+  });
+  for (const type of ['octaveUp', 'octaveDown']) {
+    const event = { type };
+    perf.sendKeyboard('play', event);
+    assert.deepEqual(sent.at(-1)[1], { role: 'guitar', keyboard: event });
+    await perf.handlePerformance(sent.at(-1)[1], 'intruder', true, { player: 'guitar' });
+    await perf.handlePerformance(sent.at(-1)[1], 'player', true, { player: 'guitar' });
+  }
+  assert.deepEqual(received, [{ type: 'octaveUp' }, { type: 'octaveDown' }]);
+});
+
 test('band routes ChordPro events only from the leader and LiberLive events only from the guitar role', async () => {
   const chords = [], liber = [];
   const perf = createBandPerformance({
@@ -454,7 +504,7 @@ test('enabling keyboard cancels a pending NeoUke connection and mode follows its
     onGuitarModeChange: () => modes.push(bridge.isGuitarEnabled())
   });
   let resolve, cancelled = false;
-  bridge.setNeoUke({
+  bridge.setBleDevice('neouke', {
     connect: () => new Promise(done => { resolve = () => done(!cancelled); }),
     disconnect: () => { cancelled = true; }
   });
@@ -469,6 +519,6 @@ test('enabling keyboard cancels a pending NeoUke connection and mode follows its
   const connected = get('btn-guitar').click();
   resolve(); await connected;
   assert.equal(modes.at(-1), true);
-  bridge.neoDisconnected();
+  bridge.bleDisconnected();
   assert.equal(modes.at(-1), false);
 });

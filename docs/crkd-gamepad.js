@@ -88,7 +88,11 @@ export class CRKDGamepadController {
     } else if (this.whammyHeld) {
       this.whammyHeld = false;
       if (!this.whammyActionFired) {
-        this.handlers.onWhammyCommand?.(this.whammyMask);
+        if (this.whammyMask === 10 || this.whammyMask === 20) {
+          this.handlers.onOctave?.(this.whammyMask === 10 ? 1 : -1);
+        } else {
+          this.handlers.onWhammyCommand?.(this.whammyMask);
+        }
       }
       this.whammyMask = 0;
       this.whammyActionFired = false;

@@ -14,7 +14,7 @@ const whammyNames = {
 };
 
 const keyActions = {
-  ArrowUp: 'Strum up', ArrowDown: 'Strum down', ArrowLeft: 'Previous variation',
+  ArrowUp: 'Strum up / Shift: Voice 1 octave up', ArrowDown: 'Strum down / Shift: Voice 1 octave down', ArrowLeft: 'Previous variation',
   ArrowRight: 'Next variation', Insert: 'Switch variation bank', Enter: 'Start / end', Backspace: 'Fill',
   Escape: 'Stop', Delete: 'Strum sequence', Home: 'Boom chick', End: 'Arpeggio yellow',
   PageUp: 'Arpeggio blue', PageDown: 'Arpeggio orange',
@@ -85,7 +85,9 @@ export function mountExtraSettingsTabs({ panels, status, save, heading, field, n
   }
 
   heading(panels.Guitar, 'Whammy + fret commands');
-  const maskChoices = Array.from({ length: 31 }, (_, i) => [String(i + 1), maskName(i + 1)]);
+  const maskChoices = Array.from({ length: 31 }, (_, i) => [
+    String(i + 1), `${maskName(i + 1)}${i + 1 === 10 || i + 1 === 20 ? ' (reserved for octave)' : ''}`
+  ]);
   const maskInputs = {};
   for (const [command, label] of Object.entries(whammyNames)) {
     maskInputs[command] = select(panels.Guitar, label, maskChoices, String(settings.whammy[command]), value => {

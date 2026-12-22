@@ -16,6 +16,7 @@ export class CRKDStrummerEngine {
     this.onFillBreak = options.onFillBreak || (() => {});
     this.onRecallReg = options.onRecallReg || (() => {});
     this.onTranspose = options.onTranspose || (() => {});
+    this.onOctave = options.onOctave || (() => {});
     this.onNoFretStrum = options.onNoFretStrum || (() => {});
 
     this.voice = new DualGuitarVoice(options.voices || null, (voiceKey, isMuted) => {
@@ -46,6 +47,7 @@ export class CRKDStrummerEngine {
       onFillBreak: (frets) => this.onFillBreak(frets),
       onRecallReg: (frets) => this.onRecallReg(frets),
       onTranspose: (d) => this.onTranspose(d),
+      onOctave: (d) => this.onOctave(d),
       onTapTempo: () => { if (this.clock.registerTap()) { this.syncClock(); this.emitState(); } },
       onWhammyCommand: (mask) => {
         const command = Object.keys(settings.whammy).find(key => settings.whammy[key] === mask);

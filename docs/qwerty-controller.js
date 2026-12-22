@@ -21,7 +21,8 @@ export function isKeyboardPerformanceEvent(event) {
     case 'chord': return Number.isInteger(event.value) && (event.value === 0 || (event.value >= 32 && event.value < 32 + chordCodes.length * keyboardModifiers.length));
     case 'strum': return event.value === 'up' || event.value === 'down';
     case 'release': case 'startEnd': case 'stop': case 'next': case 'previous': case 'toggleBank':
-    case 'break': case 'fill': case 'tap': case 'transposeDown': case 'transposeUp': return true;
+    case 'break': case 'fill': case 'tap': case 'transposeDown': case 'transposeUp':
+    case 'octaveDown': case 'octaveUp': return true;
     case 'variation': return Number.isInteger(event.value) && event.value >= 0 && event.value < 8;
     case 'registration': return Number.isInteger(event.value) && event.value >= 1 && event.value <= 20;
     case 'command': return Number.isInteger(event.value) && event.value >= 0 && event.value <= 31;
@@ -117,6 +118,10 @@ export class QwertyController {
     } else if (columnFor(code) !== -1) {
       this.held.add(code);
       this.updateChord();
+    } else if (arrows[code] && shifted && !controlled && !alt) {
+      this.commandKeys.add(event.code);
+      this.pressedCodes.set(event.code, code);
+      this.send(code === 'ArrowUp' ? 'octaveUp' : 'octaveDown');
     } else if (arrows[code]) {
       this.held.add(code);
       this.send('strum', arrows[code]);

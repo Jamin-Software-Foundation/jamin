@@ -58,6 +58,7 @@ export function createCrkdBridge({ getAudio, voices, arranger, mixerState, mixer
       keyInput.value = noteNames.at(nextIdx);
       keyInput.dispatchEvent(new Event('change'));
     },
+    onOctave: step => voices.shiftVoice1Octave(step, () => strummer.voice.muteAllStrings()),
     onNoFretStrum,
     onTrackMute: (track, isMuted) => {
       if (mixerState[track]) {
