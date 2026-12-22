@@ -124,6 +124,15 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null, on
       if (voices.some(v => v.transpose + step < -12 || v.transpose + step > 12)) return false;
       voices.forEach(v => { v.transpose += step; }); showSettings(); onChange(); return true;
     },
+    shiftVoice1Octave(step, beforeChange) {
+      const voice = voices[0];
+      const next = Math.max(-2, Math.min(2, voice.octave + step));
+      if (next === voice.octave) return;
+      beforeChange();
+      voice.octave = next;
+      if (selected === 0) showSettings();
+      // The performance event is shared separately; publishing state would apply the step twice.
+    },
     setTransposeBoth(semitones) {
       const clamped = Math.max(-12, Math.min(12, semitones));
       if (voices.every(v => v.transpose === clamped)) return;

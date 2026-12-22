@@ -70,9 +70,11 @@ Hold any combination of the five neck frets—**Green (G)**, **Red (R)**, **Yell
 | **Recall (`Btn 8`) + Fret Mask `1–20`** | Recall **Registration 1–20** |
 | **Transpose Up / Down (`Btn 15 / 10`)** | Shift Arranger Key `+1` / `-1` semitone |
 | **Whammy (`Btn 6`) + Red + Yellow + Strum Down** | **Tap Tempo** |
+| **Whammy + Red + Blue** / **Whammy + Yellow + Orange** | Raise / lower Voice 1 octave (−2 to +2), on whammy release |
 
 #### Whammy + Fret Commands (Hold Whammy + Frets, then Release Whammy)
 Default mappings (customizable under **Settings → Guitar → Whammy + fret commands**):
+Red + Blue and Yellow + Orange are reserved for octave control, even if assigned to another command.
 * **No Frets**: Silence all voices and clear active chord
 * **Green (`1`)**: Switch to **StrumSeq** (with Auto-Strum)
 * **Red (`2`)**: Switch to **Boom-Chick**

@@ -150,12 +150,13 @@ The ISO key is the extra key immediately left of Z; on keyboards without it, rea
 | Ctrl+1–5 | Toggle drums, bass, chords, guitar, pad |
 | Alt+1–0 | Recall registrations 1–10 |
 | Ctrl+Shift+1–0 | Recall registrations 11–20 |
+| Shift+Up / Down | Raise / lower Voice 1 octave (−2 to +2) |
 | Delete, Home, End, Page Up, Page Down | StrumSeq, Boom-Chick, yellow/blue/orange arpeggio |
 | Backspace | Fill |
 
 Right/Left cycle variations forward/backward within the active 1–4 or 5–8 bank; Insert switches banks. Enter starts/ends; Escape stops immediately and silences guitar notes. Keyboard input is ignored in editable fields and while Meta is held. Losing window focus silences the keyboard; turn it off when typing elsewhere.
 
-Press the modifier before the number key. Modified number keys do not select a bass chord; unmodified keys retain the chord mapping. Ctrl+Alt combinations are not assigned. Browser or operating system shortcuts may intercept some combinations; available shortcuts vary by device.
+Press the modifier before the number or arrow key. Modified number keys do not select a bass chord; unmodified keys retain the chord mapping. Shift+Up/Down does not strum. Ctrl+Alt combinations are not assigned. Browser or operating system shortcuts may intercept some combinations; available shortcuts vary by device.
 
 
 ### Importing assets

@@ -33,6 +33,8 @@ export function createKeyboardBridge({ getAudio, strummer, arranger, canControlT
       case 'tap': if (strummer.clock.registerTap()) { strummer.syncClock(); strummer.emitState(); } break;
       case 'transposeDown': strummer.onTranspose(-1); break;
       case 'transposeUp': strummer.onTranspose(1); break;
+      case 'octaveDown': strummer.onOctave(-1); break;
+      case 'octaveUp': strummer.onOctave(1); break;
     }
   }
 
