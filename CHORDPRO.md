@@ -13,13 +13,20 @@ timeline; it does not play the exported MIDI file.
 2. Choose **Lyrics + Chords** or **Lyrics Only** and use **Save Notes** to save
    the notes and regenerate the slide content. Regeneration replaces the
    content of slides with nonempty notes, so keep a copy of an original
-   presentation if its slide design must be preserved. **Export** downloads
-   the presentation; **2nd Screen** displays the synchronized audience view.
+   presentation if its slide design must be preserved. Changing the global
+   **Arranger key** control immediately transposes the chords rendered on both
+   the presenter slide and the synchronized **2nd Screen** audience view
+   without altering the underlying presenter notes. **Export** downloads the
+   presentation with the currently active transposition rendered onto the
+   slides while keeping the embedded notes in their original key.
 3. **Play Song** starts the sequence from its start marker (or the beginning).
    **Play Slide** starts at the current slide but continues through the rest of
    the song; enable **Loop: On** to repeat the current slide instead. Press
    the active play button again to stop. Slides advance when their first
-   scheduled event is executed, not at a fixed time per lyric line.
+   scheduled event is executed, not at a fixed time per lyric line. Live
+   playback automatically transposes the arranger accompaniment and voices
+   according to the global **Arranger key** setting and displays the transposed
+   chord symbol in the bar/beat status readout.
 4. **Export MIDI** downloads a `.mid` built from the current notes, including
    unsaved edits. Save Notes or export the PPTX separately to persist notes.
 
@@ -77,7 +84,10 @@ than at the stop boundary.
   Time signatures also affect chord defaults and slide padding as they are
   encountered, so put one at the start of the deck and keep it consistent.
   Tempo controls live playback. Key and style code are MIDI metadata, not
-  automatic live style or key selection.
+  automatic live style or key selection. If `{key: ...}` is set, changing the
+  global **Arranger key** control transposes the displayed key header on the
+  slide and uses the target key's signature to choose sharp or flat chord
+  spellings.
 - `{soc}` / `{start_of_chorus}` and `{eoc}` / `{end_of_chorus}` mark chorus
   lines for rendering and MIDI lyric page breaks. `{start_of_instrumental}` and
   `{end_of_instrumental}` mark instrumental lines. `{c: ...}` / `{comment: ...}`
@@ -118,9 +128,12 @@ a rendered audio performance or guide-note MIDI track, and requires a
 compatible player/arranger to interpret the Yamaha messages.
 
 Export uses the first tempo/key in the notes or the current UI tempo/key as
-fallback. Unlike live playback, it always emits accompaniment start after the
-setup bar and includes all compiled chord events, even those before
-`{start_accomp}` or after `{stop_accomp}`. Its stop message is placed one bar
-after the timeline's stop position; events after that position can therefore
-still appear in the file. The end-of-track marker is scheduled at that same
-stop time. Use markers at actual song boundaries and avoid later events.
+fallback. Exported MIDI files always retain the original untransposed concert
+pitches from the presenter notes (ignoring the live **Arranger key** shift) so
+external hardware arrangers can apply their own transposition on demand. Unlike
+live playback, it always emits accompaniment start after the setup bar and
+includes all compiled chord events, even those before `{start_accomp}` or
+after `{stop_accomp}`. Its stop message is placed one bar after the timeline's
+stop position; events after that position can therefore still appear in the
+file. The end-of-track marker is scheduled at that same stop time. Use markers
+at actual song boundaries and avoid later events.

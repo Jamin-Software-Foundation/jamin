@@ -1,7 +1,7 @@
 // docs/chordpro-sequencer.js
 import { compileChordProDeck } from './chordpro-timeline.js';
+import { parseTransposeSemitones, transposeChord } from './chord-transposer.js';
 
-const NOTE_NAMES = Array.of('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B');
 const INTRO_MAP = { IA: 0, IB: 1, IC: 2, ID: 2 };
 const MAIN_MAP = { MA: 0, MB: 1, MC: 2, MD: 3, ME: 4, MF: 5, MG: 6, MH: 7 };
 const FILL_MAP = { FA: 0, FB: 1, FC: 2, FD: 3 };
@@ -37,7 +37,6 @@ export function createChordProSequencer({
     // so keep strummer.transpose at 0 to avoid double-transposing Voice 1 & 2!
     strummer.transpose = 0;
   }
-
 
   function triggerVoicesForChord(chord, isBarDownbeat = true) {
     if (!voices || !strummer) return;
@@ -228,7 +227,10 @@ export function createChordProSequencer({
 
       const bar = Math.floor(currentBeat / timeline.header.beatsPerBar) + 1;
       const activeEvt = timeline.events.at(Math.max(0, nextEventIdx - 1));
-      const chordLabel = activeEvt?.chord?.symbol || '--';
+      const semitones = parseTransposeSemitones(keyInput?.value);
+      const chordLabel = activeEvt?.chord?.symbol
+        ? transposeChord(activeEvt.chord.symbol, semitones)
+        : '--';
       onStateChange({ isPlaying: true, status: `Bar ${bar}:${beatInBar} • ${chordLabel}` });
 
       if (loopEndBeat === null && currentBeat >= timeline.stopBeat) {

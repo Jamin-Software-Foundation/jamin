@@ -8,6 +8,7 @@ import {
   escapeXml,
 } from './ppt-xml-templates.js';
 import { parseChordProSlide } from './chordpro-parser.js';
+import { transposeParsedSlide } from './chord-transposer.js';
 
 function buildChordProSlideXml(parsed, mode = 'lyrics-chords') {
   const showChords = mode === 'lyrics-chords';
@@ -128,7 +129,7 @@ function buildChordProSlideXml(parsed, mode = 'lyrics-chords') {
 </p:sld>`;
 }
 
-export async function renderNotesIntoSlides(buffer, notesArray, mode = 'lyrics-chords') {
+export async function renderNotesIntoSlides(buffer, notesArray, mode = 'lyrics-chords', transpose = 0) {
   const zip = await JSZip.loadAsync(buffer);
 
   for (let i = 0; i < notesArray.length; i++) {
@@ -146,7 +147,7 @@ export async function renderNotesIntoSlides(buffer, notesArray, mode = 'lyrics-c
       continue;
     }
 
-    const parsed = parseChordProSlide(rawNote);
+    const parsed = transposeParsedSlide(parseChordProSlide(rawNote), transpose);
     zip.file(slidePath, buildChordProSlideXml(parsed, mode));
   }
 

@@ -5,6 +5,11 @@ import { parseChordSymbol, toRelativeChord } from '../docs/chordpro-chords.js';
 import { compileChordProDeck } from '../docs/chordpro-timeline.js';
 import { buildChordProMidiBytes } from '../docs/chordpro-midi-export.js';
 import { createChordProSequencer } from '../docs/chordpro-sequencer.js';
+import { JSZip } from '../docs/vendor/pptx-viewer.bundle.js';
+import { createBlankPptx } from '../docs/ppt-deck-builder.js';
+import { renderNotesIntoSlides } from '../docs/ppt-slide-renderer.js';
+import { parseTransposeSemitones, transposeChord, transposeParsedSlide } from '../docs/chord-transposer.js';
+
 
 function readMidi(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -243,6 +248,91 @@ test('looping the current slide repeats its chords without advancing to the next
     ]);
     sequencer.stop();
     assert.equal(state.isPlaying, false);
+  } finally {
+    globalThis.setInterval = originalSetInterval;
+    globalThis.clearInterval = originalClearInterval;
+  }
+});
+
+test('chord transposer shifts roots, slash basses, keys, and enharmonics', () => {
+  assert.equal(parseTransposeSemitones('0'), 0);
+  assert.equal(parseTransposeSemitones('2'), 2);
+  assert.equal(parseTransposeSemitones('-3'), -3);
+  assert.equal(parseTransposeSemitones('Bb'), -2);
+  assert.equal(parseTransposeSemitones('D'), 2);
+
+  assert.equal(transposeChord('C', 2), 'D');
+  assert.equal(transposeChord('G7/B', 2), 'A7/C#');
+  assert.equal(transposeChord('C/E', 3, true), 'Eb/G');
+  assert.equal(transposeChord('Am7', -2), 'Gm7');
+
+  const parsed = parseChordProSlide('{key: C}\n[C]Hello [F/A]world [G7]now');
+  const transposed = transposeParsedSlide(parsed, 3); // Transposes to Eb (flat key)
+  assert.equal(transposed.meta.key, 'Eb');
+  assert.deepEqual(
+    transposed.lines[0].segments.map(s => s.chord),
+    ['Eb', 'Ab/C', 'Bb7']
+  );
+});
+
+test('renderNotesIntoSlides renders transposed chords without mutating source notes', async () => {
+  const blankBuffer = await createBlankPptx({ title: 'Test', slideCount: 1 });
+  const notes = ['{title: Grace}\n{key: G}\n[G]Amazing [C/G]grace [D7]sound'];
+  const renderedBuffer = await renderNotesIntoSlides(blankBuffer, notes, 'lyrics-chords', 2);
+
+  const zip = await JSZip.loadAsync(renderedBuffer);
+  const slideXml = await zip.file('ppt/slides/slide1.xml').async('string');
+
+  assert.ok(slideXml.includes('Key: A'));
+  assert.ok(slideXml.includes('A '));
+  assert.ok(slideXml.includes('D/A'));
+  assert.ok(slideXml.includes('E7'));
+  // Original notes array remains untouched
+  assert.equal(notes[0], '{title: Grace}\n{key: G}\n[G]Amazing [C/G]grace [D7]sound');
+});
+
+test('sequencer reports transposed chord symbols in status while sending concert pitch to arranger', () => {
+  const audio = { currentTime: 0 };
+  const chordsSent = [];
+  const statuses = [];
+  const state = { isPlaying: false, tempo: 120 };
+  const arranger = {
+    getState: () => state,
+    setTempo: tempo => { state.tempo = tempo; },
+    changeChord: (...chord) => chordsSent.push(chord),
+    setVariation: () => {},
+    toggleStartEnd: () => { state.isPlaying = true; },
+    stopImmediate: () => { state.isPlaying = false; },
+  };
+  const presenter = {
+    getSlideNotes: () => ['{tempo: 120}\n[C:4]One [G7:4]Two'],
+    getCurrentSlide: () => 0,
+    goToSlide: () => {},
+  };
+  const keyInput = { value: '2' }; // +2 semitones (C -> D, G7 -> A7)
+
+  const originalSetInterval = globalThis.setInterval;
+  const originalClearInterval = globalThis.clearInterval;
+  let tick;
+  globalThis.setInterval = fn => { tick = fn; return 42; };
+  globalThis.clearInterval = () => {};
+  try {
+    const sequencer = createChordProSequencer({
+      getAudio: () => audio,
+      arranger,
+      pptPresenter: presenter,
+      keyInput,
+      onStateChange: s => statuses.push(s.status),
+    });
+    sequencer.start();
+    assert.equal(statuses.at(-1), 'Bar 1:1 • D');
+    // Arranger still receives concert pitch C (rootPitch 0) because global ctrl-key shifts audio
+    assert.deepEqual(chordsSent.at(-1), ['Maj', 0, 0]);
+
+    audio.currentTime = 2.03;
+    tick();
+    assert.equal(statuses.at(-1), 'Bar 2:1 • A7');
+    assert.deepEqual(chordsSent.at(-1), ['7th', 7, 7]);
   } finally {
     globalThis.setInterval = originalSetInterval;
     globalThis.clearInterval = originalClearInterval;

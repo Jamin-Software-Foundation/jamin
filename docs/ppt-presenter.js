@@ -3,6 +3,7 @@ import { PPTXViewer } from './vendor/pptx-viewer.bundle.js';
 import { createAudienceSync } from './ppt-audience-sync.js';
 import { createPptNotesController } from './ppt-notes-controller.js';
 import { appendBlankSlide } from './ppt-deck-builder.js';
+import { parseTransposeSemitones } from './chord-transposer.js';
 
 export function createPptPresenter({
   logger = () => {},
@@ -22,6 +23,7 @@ export function createPptPresenter({
   const statusEl = document.getElementById('ppt-status');
   const stageEl = document.getElementById('ppt-stage');
   const canvas = document.getElementById('ppt-presenter-canvas');
+  const keyInput = document.getElementById('ctrl-key');
 
   let viewer = null;
   let isLoaded = false;
@@ -43,7 +45,6 @@ export function createPptPresenter({
     return renderQueue;
   }
 
-
   const audience = createAudienceSync({
     audienceBtn: document.getElementById('ppt-audience-btn'),
     logger,
@@ -63,7 +64,8 @@ export function createPptPresenter({
     getDeckName: () => deckName,
     getCurrentSlide: () => currentSlide,
     getFallbackTempo: () => parseInt(document.getElementById('style-tempo')?.textContent || '120', 10) || 120,
-    getFallbackKey: () => document.getElementById('ctrl-key')?.value || 'C',
+    getFallbackKey: () => keyInput?.value || 'C',
+    getTranspose: () => parseTransposeSemitones(keyInput?.value),
     onSaveNotesRequested,
     onRebuildDeck: async updatedBuffer => {
       deckBuffer = updatedBuffer;
@@ -75,6 +77,14 @@ export function createPptPresenter({
       audience.loadDeck(deckBuffer, currentSlide);
     },
   });
+
+  if (keyInput) {
+    keyInput.addEventListener('change', () => {
+      if (isLoaded) {
+        notes.rerenderSlides().catch(err => logger(`Failed to transpose slides: ${err.message}`));
+      }
+    });
+  }
 
   async function resizeCanvas() {
     if (!viewer || !isLoaded || document.getElementById('ppt-browser').hidden) return;
@@ -94,7 +104,7 @@ export function createPptPresenter({
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
 
-	clearCanvasSurface();
+    clearCanvasSurface();
     await renderSlideSafe(currentSlide);
   }
 
@@ -112,7 +122,7 @@ export function createPptPresenter({
     notes.syncSlide(clamped);
 
     if (!document.getElementById('ppt-browser').hidden) {
-	  clearCanvasSurface();
+      clearCanvasSurface();
       await renderSlideSafe(clamped);
     }
     audience.goToSlide(clamped);

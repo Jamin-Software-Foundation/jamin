@@ -15,6 +15,7 @@ export function createPptNotesController({
   getCurrentSlide,
   getFallbackTempo,
   getFallbackKey,
+  getTranspose = () => 0,
   onRebuildDeck,
   onSaveNotesRequested = null,
 } = {}) {
@@ -24,6 +25,14 @@ export function createPptNotesController({
   function confirmDiscard(actionLabel = 'continue') {
     if (!notesDirty) return true;
     return window.confirm(`You have unsaved presenter notes.\n\nDiscard your changes and ${actionLabel}?`);
+  }
+
+  async function rerenderSlides() {
+    const buffer = getDeckBuffer();
+    if (!buffer) return;
+    const mode = displayModeSelect?.value || 'lyrics-chords';
+    const updated = await renderNotesIntoSlides(buffer, slideNotes, mode, getTranspose());
+    await onRebuildDeck(updated);
   }
 
   window.addEventListener('beforeunload', e => {
@@ -42,12 +51,9 @@ export function createPptNotesController({
 
   if (displayModeSelect) {
     displayModeSelect.addEventListener('change', async () => {
-      const buffer = getDeckBuffer();
-      if (!buffer) return;
+      if (!getDeckBuffer()) return;
       try {
-        const mode = displayModeSelect.value || 'lyrics-chords';
-        const updated = await renderNotesIntoSlides(buffer, slideNotes, mode);
-        await onRebuildDeck(updated);
+        await rerenderSlides();
         notesDirty = true;
         if (saveNotesBtn) saveNotesBtn.disabled = false;
       } catch (err) {
@@ -64,7 +70,7 @@ export function createPptNotesController({
       try {
         const mode = displayModeSelect?.value || 'lyrics-chords';
         const withNotes = await writeAllSlideNotes(buffer, slideNotes);
-        const updated = await renderNotesIntoSlides(withNotes, slideNotes, mode);
+        const updated = await renderNotesIntoSlides(withNotes, slideNotes, mode, getTranspose());
         await onRebuildDeck(updated);
         notesDirty = false;
 
@@ -86,13 +92,10 @@ export function createPptNotesController({
       if (!buffer) return;
       try {
         let exportBuffer = buffer;
-        if (notesDirty) {
+        if (notesDirty || getTranspose() !== 0) {
           const mode = displayModeSelect?.value || 'lyrics-chords';
-          exportBuffer = await renderNotesIntoSlides(
-            await writeAllSlideNotes(buffer, slideNotes),
-            slideNotes,
-            mode
-          );
+          const baseBuffer = notesDirty ? await writeAllSlideNotes(buffer, slideNotes) : buffer;
+          exportBuffer = await renderNotesIntoSlides(baseBuffer, slideNotes, mode, getTranspose());
         }
         const blob = new Blob([exportBuffer], {
           type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -134,6 +137,7 @@ export function createPptNotesController({
   }
 
   return {
+    rerenderSlides,
     appendEmptySlide() {
       slideNotes.push('');
       notesDirty = true;
@@ -146,6 +150,9 @@ export function createPptNotesController({
       if (saveNotesBtn) saveNotesBtn.disabled = true;
       if (exportBtn) exportBtn.disabled = false;
       if (exportMidiBtn) exportMidiBtn.disabled = false;
+      if (getTranspose() !== 0) {
+        await rerenderSlides();
+      }
     },
     syncSlide(index) {
       if (notesEditor) notesEditor.value = slideNotes[index] ?? '';
