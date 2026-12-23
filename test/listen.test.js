@@ -16,7 +16,7 @@ test('rebuilt watch bundle exports Moq for the listener', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'jamin-moq-test-'));
   try {
     await symlink(fileURLToPath(new URL('../node_modules', import.meta.url)), join(dir, 'node_modules'), 'dir');
-    await promisify(execFile)(process.execPath, [fileURLToPath(new URL('../scripts/vendor-moq.mjs', import.meta.url))], { cwd: dir });
+    await promisify(execFile)(process.execPath, [fileURLToPath(new URL('./scripts/vendor-moq.mjs', import.meta.url))], { cwd: dir });
     const result = await build({
       stdin: { contents: 'import { Moq } from "./docs/vendor/moq/moq-watch-element.bundle.js"; console.log(Moq.Path);', resolveDir: dir },
       bundle: true, write: false, format: 'esm', logLevel: 'silent'
