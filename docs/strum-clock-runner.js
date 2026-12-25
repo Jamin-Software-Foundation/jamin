@@ -1,5 +1,6 @@
 // strum-clock-runner.js
 import { StrumSeqPattern } from './strumseq-parser.js';
+import { executeHumanizedStep } from './strum-humanizer.js';
 
 const WORKER_CODE = `
   let intervalId = null;
@@ -16,7 +17,7 @@ const WORKER_CODE = `
 
 export class StrumClockRunner {
   constructor(voice, onTick = () => {}) {
-    this.suppressTickUntilSec = 0;	  
+    this.suppressTickUntilSec = 0;
     this.voice = voice;
     this.onTick = onTick;
     this.pattern = new StrumSeqPattern();
@@ -28,7 +29,9 @@ export class StrumClockRunner {
     this.gridStepCounter = 0;
     this.isRunning = false;
     this.getVoicingFn = null;
+    this.getNextVoicingFn = null;
     this.tapTimes = Array.of();
+    this.variation = 0;
 
     const blob = new Blob([WORKER_CODE], { type: 'application/javascript' });
     this.worker = new Worker(URL.createObjectURL(blob));
@@ -36,10 +39,8 @@ export class StrumClockRunner {
   }
 
   setAudioContext(ctx) { this.audioCtx = ctx; }
-
-  nowSec() {
-    return this.audioCtx ? this.audioCtx.currentTime : performance.now() / 1000;
-  }
+  setVariation(varIdx) { this.variation = Math.max(0, Math.min(7, Number(varIdx) || 0)); }
+  nowSec() { return this.audioCtx ? this.audioCtx.currentTime : performance.now() / 1000; }
 
   loadXML(xmlText) {
     if (!this.pattern.parse(xmlText)) return false;
@@ -47,44 +48,31 @@ export class StrumClockRunner {
     return true;
   }
 
-  syncBarStart(timeSec = this.nowSec()) {
-    this.barStartTimeSec = timeSec;
-  }
+  syncBarStart(timeSec = this.nowSec()) { this.barStartTimeSec = timeSec; }
 
   getNearestStep(timeSec = this.nowSec()) {
     const sixteenthSec = 60 / this.bpm / 4;
     if (this.barStartTimeSec === null) this.barStartTimeSec = timeSec;
     const totalSteps = Math.max(0, Math.round((timeSec - this.barStartTimeSec) / sixteenthSec));
-    return {
-      totalSteps,
-      stepNum: (totalSteps % 16) + 1,
-      sixteenthSec
-    };
+    return { totalSteps, stepNum: (totalSteps % 16) + 1, sixteenthSec };
   }
 
-  executeStep(stepNum, voicing) {
-    const { shouldMutePrev, event } = this.pattern.getStepData(stepNum);
-    if (shouldMutePrev) this.voice.muteAllStrings();
-    if (!event || !voicing) return;
-
-    switch (event.articulation) {
-      case 72: this.voice.strumChord(voicing, { direction: 'down', velocity: event.velocity, spreadMs: 36 }); break;
-      case 74: this.voice.strumChord(voicing, { direction: 'down', velocity: event.velocity, spreadMs: 26, subset: 'treble' }); break;
-      case 76: this.voice.strumChord(voicing, { direction: 'up', velocity: event.velocity, spreadMs: 28, subset: 'treble' }); break;
-      case 77:
-      case 79: this.voice.triggerGuitarNoise(event.articulation === 77 ? 'down' : 'up', voicing, this.bpm); break;
-      default:
-        if (event.articulation >= 81 && event.articulation <= 86) {
-          const strIdx = event.articulation - 81;
-          if (voicing.strings.at(strIdx) !== null) {
-            this.voice.pluckString(strIdx, voicing.strings.at(strIdx), event.velocity);
-          }
-        }
-    }
+  executeStep(stepNum, voicing, barIndex = 0) {
+    executeHumanizedStep({
+      voice: this.voice,
+      stepData: this.pattern.getStepData(stepNum),
+      stepNum,
+      voicing,
+      nextVoicing: this.getNextVoicingFn?.() || null,
+      bpm: this.bpm,
+      variation: this.variation,
+      barIndex
+    });
   }
 
-  startClock(getVoicingFn) {
+  startClock(getVoicingFn, getNextVoicingFn = null) {
     this.getVoicingFn = getVoicingFn;
+    this.getNextVoicingFn = getNextVoicingFn;
     const now = this.nowSec();
     const { totalSteps, sixteenthSec } = this.getNearestStep(now);
 
@@ -92,8 +80,7 @@ export class StrumClockRunner {
     this.seqStep = (this.gridStepCounter % 16) + 1;
     const voicing = this.getVoicingFn();
 
-    // Only play if the .strumseq XML actually has a <Note> on this step
-    if (voicing) this.executeStep(this.seqStep, voicing);
+    if (voicing) this.executeStep(this.seqStep, voicing, Math.floor(this.gridStepCounter / 16));
     this.onTick(this.seqStep);
 
     this.gridStepCounter += 1;
@@ -111,9 +98,8 @@ export class StrumClockRunner {
       this.seqStep = (this.gridStepCounter % 16) + 1;
       const voicing = this.getVoicingFn();
 
-      // Only trigger if not suppressed by an immediate chord-change strum <65ms ago
       if (voicing && now >= this.suppressTickUntilSec) {
-        this.executeStep(this.seqStep, voicing);
+        this.executeStep(this.seqStep, voicing, Math.floor(this.gridStepCounter / 16));
       }
       this.onTick(this.seqStep);
 

@@ -9,6 +9,7 @@ import { resolveVoicingForMask, performPatternStep, applyExternalChord, performM
 export class CRKDStrummerEngine {
   constructor(options = {}) {
     this.externalChordDef = null;
+    this.nextExternalChordDef = null;
     this.onStateChange = options.onStateChange || (() => {});
     this.onTrackMute = options.onTrackMute || (() => {});
     this.onChordCommit = options.onChordCommit || (() => {});
@@ -61,10 +62,17 @@ export class CRKDStrummerEngine {
 
   setAudioContext(ctx) { if (ctx) this.clock.setAudioContext(ctx); }
   syncBarStart(tsSec) { this.clock.syncBarStart(tsSec); }
-  setVariationIndex(varIdx) { this.currentVariation = Math.max(0, Math.min(7, Number(varIdx) || 0)); this.arpStep = 0; this.emitState(); }
+
+  setVariationIndex(varIdx) {
+    this.currentVariation = Math.max(0, Math.min(7, Number(varIdx) || 0));
+    this.clock.setVariation(this.currentVariation);
+    this.arpStep = 0;
+    this.emitState();
+  }
 
   stop() {
     this.externalChordDef = null;
+    this.nextExternalChordDef = null;
     this.clock.stopClock();
     this.voice.muteAllStrings();
     this.voice.stopPadChord();
@@ -99,11 +107,17 @@ export class CRKDStrummerEngine {
     return this.getCommittedVoicing();
   }
 
+  getNextActiveVoicing() {
+    if (!this.nextExternalChordDef) return null;
+    return resolveSixStringVoicing(this.nextExternalChordDef, this.transpose);
+  }
+
   triggerExternalPatternStep(isBarDownbeat = true) {
     performPatternStep(this, this.getActiveVoicing(), isBarDownbeat);
   }
 
   setExternalChord(chordDef, options) {
+    this.nextExternalChordDef = options?.nextChordDef || null;
     applyExternalChord(this, chordDef, options);
   }
 
@@ -189,4 +203,3 @@ export class CRKDStrummerEngine {
     });
   }
 }
-

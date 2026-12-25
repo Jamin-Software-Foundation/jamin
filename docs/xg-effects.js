@@ -13,10 +13,10 @@ function getDelaySeconds(v2, bpm) {
 
 export const DEFAULT_PEDALS = [
   { id: "wah",    name: "Auto Wah",   color: "#047857", l1: "Sens",  v1: 85, l2: "Res",    v2: 65, active: false },
-  { id: "drive",  name: "Overdrive",  color: "#b91c1c", l1: "Drive", v1: 75, l2: "Tone",   v2: 70, active: true },
-  { id: "eq",     name: "Guitar EQ",  color: "#b45309", l1: "Bass",  v1: 64, l2: "Treble", v2: 72, active: true },
+  { id: "drive",  name: "Overdrive",  color: "#b91c1c", l1: "Drive", v1: 75, l2: "Tone",   v2: 70, active: false },
+  { id: "eq",     name: "Guitar EQ",  color: "#b45309", l1: "Bass",  v1: 64, l2: "Treble", v2: 72, active: false },
   { id: "chorus", name: "Chorus",     color: "#0369a1", l1: "Depth", v1: 70, l2: "Rate",   v2: 45, active: false },
-  { id: "delay",  name: "Echo Delay", color: "#6d28d9", l1: "Mix",   v1: 65, l2: "1/8D",   v2: 52, active: true }
+  { id: "delay",  name: "Echo Delay", color: "#6d28d9", l1: "Mix",   v1: 65, l2: "1/8D",   v2: 52, active: false }
 ];
 
 function makeTubeCurve(drive) {

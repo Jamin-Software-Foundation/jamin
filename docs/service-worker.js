@@ -1,5 +1,5 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.201';
+const CACHE_NAME = 'jamin-offline-v1.204';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './theme.css', './theme.js', './mobile-layout.js', './trystero-nostr.min.js',
   './setup/', './setup/index.html', './setup/setup.css', './setup/zip-loader.js', './setup/setup.js',
@@ -13,7 +13,7 @@ const SHELL = [
   './kst-midi-parser.js', './kst-midi-synth.js', './kst-midi-engine.js', './mixer-style-bridge.js', './kst-midi-worklet.js', 
   './midi-keyboard.js', './neouke-ble.js', './offline.js', './registrations.js',
   './rig-bridge.js', './sf2-bank-scanner.js', './strum-clock-runner.js',
-  './strumseq-browser.js', './strumseq-parser.js', './voice-ui.js', './voices.js',
+  './strumseq-browser.js', './strumseq-parser.js', './voice-ui.js', './voices.js', './strum-humanizer.js ',
   './webaudio-controls.js', './xg-effects.js', './web-manifest.json', './favicon.png',
   './icon-1024x1024.png', './icon-512x512.png', './icon-297x288.png',
   './spessasynth/fflate.js', './spessasynth/spessasynth_core.js',

@@ -38,7 +38,16 @@ export function createChordProSequencer({
     strummer.transpose = 0;
   }
 
-  function triggerVoicesForChord(chord, isBarDownbeat = true) {
+  function findNextChordAfter(eventIdx) {
+    if (!timeline) return null;
+    for (let i = eventIdx + 1; i < timeline.events.length; i++) {
+      const candidate = timeline.events.at(i);
+      if (candidate?.chord) return candidate.chord;
+    }
+    return null;
+  }
+
+  function triggerVoicesForChord(chord, isBarDownbeat = true, nextChord = null) {
     if (!voices || !strummer) return;
     const vList = voices.getState?.().voices || Array.of();
     const hasVoice1 = Boolean(vList.at(0)?.patch);
@@ -52,11 +61,16 @@ export function createChordProSequencer({
 
     syncStrummerTranspose();
 
+    const nextChordDef = nextChord
+      ? Array.of(nextChord.ketronType, nextChord.rootPitch, nextChord.bassPitch)
+      : null;
+
     // Pass concert pitch (0..11) + strummer.transpose (ctrl-key) so global transpose shifts Voice 1 & 2
     strummer.setExternalChord(Array.of(chord.ketronType, chord.rootPitch, chord.bassPitch), {
       playVoice1: hasVoice1 && Boolean(strummer.playMode),
       playVoice2: hasVoice2,
       isBarDownbeat,
+      nextChordDef,
     });
   }
 
@@ -98,8 +112,9 @@ export function createChordProSequencer({
 
     if (evt.chord) {
       const isBarDownbeat = Math.abs(evt.beat % timeline.header.beatsPerBar) < 0.05;
+      const upcomingChord = findNextChordAfter(nextEventIdx);
       arranger.changeChord(evt.chord.ketronType, evt.chord.rootPitch, evt.chord.bassPitch);
-      triggerVoicesForChord(evt.chord, isBarDownbeat);
+      triggerVoicesForChord(evt.chord, isBarDownbeat, upcomingChord);
     }
     onPerformanceEvent({
       slideIndex: evt.slideIndex,
@@ -157,8 +172,6 @@ export function createChordProSequencer({
       loopEndBeat = nextSlideStart ?? timeline.stopBeat;
     }
 
-    // Pre-apply any [*IA]..[*ID] intro directive and opening chord in concert pitch
-    // so arranger.toggleStartEnd() starts the intro transposed by ctrl-key
     const firstEvt = timeline.events.at(nextEventIdx);
     if (firstEvt) {
       for (const cmd of firstEvt.commands) {
@@ -175,7 +188,6 @@ export function createChordProSequencer({
     isPlaying = true;
     startAudioTime = audio.currentTime + 0.03;
 
-    // Suppress onTransportStartOrStop slide reset BEFORE toggleStartEnd() fires onTransport
     onStateChange({ isPlaying: true, status: '' });
 
     if (!arranger.getState().isPlaying) {

@@ -26,7 +26,7 @@ export function createGuitarRig(getAudio, ensureMixer, onLoadIrPath, onChange = 
           <div style="text-align:center;"><webaudio-knob id="cab-level" min="0" max="2" step="0.05" value="1" width="32" height="32" diameter="32" colors="#e4e4e7;#27272a;#38bdf8"></webaudio-knob><div style="font-size:0.58rem;">OUT</div></div>
           <div style="text-align:center;"><webaudio-knob id="room-reverb" min="0" max="1" step="0.02" value="0.25" width="32" height="32" diameter="32" colors="#e4e4e7;#27272a;#a855f7"></webaudio-knob><div style="font-size:0.58rem;">ROOM</div></div>
         </div>
-        <webaudio-switch id="cab-bypass" type="toggle" value="1" width="24" height="24" colors="#ef4444;#27272a;#f4f4f5"></webaudio-switch>
+        <webaudio-switch id="cab-bypass" type="toggle" value="0" width="24" height="24" colors="#ef4444;#27272a;#f4f4f5"></webaudio-switch>
       </div>
     </div>`;
 
@@ -154,10 +154,10 @@ export function createGuitarRig(getAudio, ensureMixer, onLoadIrPath, onChange = 
         host.querySelector('#rig-ir-select').value = state.cabinet.irPath || '';
       } else if (cabinet) {
         cabinet.clearIR();
-        cabinet.setState({ level: 1, room: 0.25, enabled: true });
+        cabinet.setState({ level: 1, room: 0.25, enabled: false });
         host.querySelector('#cab-level').value = 1;
         host.querySelector('#room-reverb').value = 0.25;
-        host.querySelector('#cab-bypass').value = 1;
+        host.querySelector('#cab-bypass').value = 0;
         host.querySelector('#rig-ir-select').value = '';
       }
       sync();

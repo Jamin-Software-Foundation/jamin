@@ -13,7 +13,10 @@ export function performPatternStep(engine, voicing, isBarDownbeat = true, veloci
 
   if (engine.playMode === 'STRUMSEQ') {
     if (!engine.clock.isRunning) {
-      engine.clock.startClock(() => engine.getActiveVoicing());
+      engine.clock.startClock(
+        () => engine.getActiveVoicing(),
+        () => engine.getNextActiveVoicing?.() || null
+      );
     }
     return;
   }
@@ -157,4 +160,3 @@ export function performManualStrum(engine, direction, velocityOverride = null) {
 
   engine.emitState();
 }
-
