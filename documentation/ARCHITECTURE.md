@@ -356,7 +356,7 @@ Asset synchronization discovers missing styles, SoundFonts, loops, and IRs, stre
 
 ### External audio latency
 
-`band-audio-capture.js` captures a selected input through an AudioWorklet and frames mono PCM. `band-audio-io.js` sends frames over an unreliable, unordered WebRTC data channel and schedules lightweight RTT pings. `band-audio-remotes.js` maintains up to three jitter-buffered remote tracks and exposes RTT and mixer controls.
+`band-audio-capture.js` routes a selected input through a local WAM insert before monitoring and framing mono PCM in an AudioWorklet. The Ext In fader affects monitoring only. `band-audio-io.js` sends frames over an unreliable, unordered WebRTC data channel and schedules lightweight RTT pings. `band-audio-remotes.js` maintains up to three jitter-buffered remote tracks and exposes RTT and mixer controls.
 
 One-way RTT/2 is passed to the arranger clock offset. Independent browsers and audio clocks still make exact global synchronization impossible.
 

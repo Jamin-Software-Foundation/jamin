@@ -13,6 +13,7 @@ Jamin supports both **WAM 2.0 audio effect insert chains** (across `master`, `dr
 - **Built-In + ZIP-Imported Plugins:** Supports both repository-bundled plugins (`docs/assets/USER_WAM/<slug>/`) and user-imported ZIP archives stored in IndexedDB (`USER_WAM/<slug>/`).
 - **Offline Service Worker Hosting:** Intercepts scope-relative `GET` requests under `USER_WAM/` (including `no-store` dynamic module imports) and serves JS modules, `AudioWorklet` processors, WebAssembly binaries, and shared `@webaudiomodules/sdk` helpers directly from IndexedDB.
 - **Registration Persistence:** Saves and recalls active effect chains (`wamInserts`) and Voice 1 / Voice 2 WAM instruments (`wamSlug`, `wamState`) across all 20 local registrations.
+- **Band External Input:** In a band session, select an external instrument input and use **Input effect** to insert, open, bypass, replace, or remove a WAM effect. The processed signal is sent to band members and to the local monitor; the Ext In mixer volume and mute affect only the local monitor. This effect is local to the member and is cleared when leaving the session.
 
 ---
 

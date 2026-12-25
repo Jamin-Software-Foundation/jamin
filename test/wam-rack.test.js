@@ -15,6 +15,7 @@ const { saveImportedAssetsBatch, deleteImportedAssetsBatch } = await import('../
 const { listAvailableWams } = await import('../docs/wam-storage.js');
 const { createWamRack, ensureWamHost } = await import('../docs/wam-rack.js');
 const { loadWamInstrument, createVoiceRouter, unloadWamVoice } = await import('../docs/wam-instrument.js');
+const { ensureWamGuiDialog } = await import('../docs/wam-dialog.js');
 
 function createMockAudioContext() {
   const modules = new Array();
@@ -63,6 +64,38 @@ function createFakeWamDataUrl({ name, initialState = { mix: 0.5 } }) {
   `;
   return `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;
 }
+
+test('shared WAM dialog sends bypass to the rack that owns the open slot', async t => {
+  const savedDocument = globalThis.document;
+  t.after(() => { globalThis.document = savedDocument; });
+  const parts = new Map(), events = new Map();
+  const part = id => {
+    if (!parts.has(id)) parts.set(id, { style: {}, addEventListener(type, fn) { this[type] = fn; }, replaceChildren() {} });
+    return parts.get(id);
+  };
+  const dialog = {
+    style: {}, open: false, querySelector: part,
+    addEventListener(type, fn) { events.set(type, fn); },
+    showModal() { this.open = true; },
+    close() { this.open = false; events.get('close')(); }
+  };
+  let created = false;
+  globalThis.document = {
+    getElementById: () => created ? dialog : null,
+    createElement: () => dialog,
+    body: { appendChild() { created = true; } }
+  };
+  const calls = [];
+  const mainRack = { setBypass: (...args) => calls.push(['main', ...args]) };
+  const inputRack = { setBypass: (...args) => calls.push(['input', ...args]) };
+  const slot = { id: 'fx', name: 'Effect', instance: { createGui: async () => ({}) } };
+  const shared = ensureWamGuiDialog(mainRack);
+  await shared.openSlot('input', slot, inputRack);
+  part('#wam-gui-bypass').change({ target: { checked: true } });
+  assert.deepEqual(calls, [['input', 'input', 'fx', true]]);
+  shared.closeSlot(slot);
+  assert.equal(shared.open, false);
+});
 
 test('built-in SDK initializes the worklet WAM environment and group', async t => {
   const savedDocument = globalThis.document;
@@ -211,8 +244,15 @@ test('wamRack wires serial chains, bypasses slots, reorders inserts, and round-t
     }
   });
 
+  let otherRackChanges = 0;
+  const otherRack = createWamRack({
+    getAudio: () => audioCtx, getRootDir: () => ({ list: {} }), ensureMixer() {},
+    getNodes: () => ({ mixer, insertOut }), channelNames
+  });
+  otherRack.onChange(() => { otherRackChanges++; });
   const s1 = await rack.addInsert('voice1', 'chorus');
   const s2 = await rack.addInsert('voice1', 'kb-verb');
+  assert.equal(otherRackChanges, 0);
   let changes = 0;
   rack.onChange(() => { changes++; });
   s1.instance.audioNode.dispatchEvent({ type: 'wam-automation' });

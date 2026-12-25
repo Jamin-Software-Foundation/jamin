@@ -23,9 +23,9 @@ export function ensureWamGuiDialog(rack) {
   let active = null;
   dialog.querySelector('#wam-gui-close').addEventListener('click', () => { if (dialog.open) dialog.close(); });
   dialog.querySelector('#wam-gui-bypass').addEventListener('change', e => {
-    if (active?.channel) rack.setBypass(active.channel, active.slot.id, e.target.checked);
+    if (active?.channel) active.rack.setBypass(active.channel, active.slot.id, e.target.checked);
   });
-  dialog.addEventListener('close', () => {
+  function clearActive() {
     const mount = dialog.querySelector('#wam-gui-mount');
     if (active?.slot?.gui && active.slot.instance?.destroyGui) {
       try { active.slot.instance.destroyGui(active.slot.gui); } catch (_) {}
@@ -33,9 +33,11 @@ export function ensureWamGuiDialog(rack) {
     }
     mount.replaceChildren();
     active = null;
-  });
+  }
+  dialog.addEventListener('close', () => { if (!dialog.open) clearActive(); });
 
-  dialog.openSlot = async (channel, slot) => {
+  dialog.openSlot = async (channel, slot, slotRack = rack) => {
+    if (active) clearActive();
     if (dialog.open) dialog.close();
     const mount = dialog.querySelector('#wam-gui-mount');
     dialog.querySelector('#wam-gui-title').textContent = `${channel ? channel.toUpperCase() + ' — ' : ''}${slot.name}`;
@@ -43,11 +45,20 @@ export function ensureWamGuiDialog(rack) {
     dialog.querySelector('#wam-gui-bypass').checked = Boolean(slot.bypassed);
     mount.textContent = 'Loading plugin UI...';
     dialog.showModal();
-    active = { channel, slot };
-    const gui = await slot.instance.createGui();
+    active = { channel, slot, rack: slotRack };
+    let gui;
+    try { gui = await slot.instance.createGui(); }
+    catch (err) {
+      if (active?.slot === slot && dialog.open) { clearActive(); dialog.close(); }
+      throw err;
+    }
     if (!dialog.open || active?.slot !== slot) { slot.instance.destroyGui?.(gui); return; }
     slot.gui = gui;
     mount.replaceChildren(gui);
+  };
+
+  dialog.closeSlot = slot => {
+    if (dialog.open && active?.slot === slot) { clearActive(); dialog.close(); }
   };
 
   return dialog;
