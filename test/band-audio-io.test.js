@@ -1,7 +1,13 @@
 // test/band-audio-io.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBandAudioIO } from '../docs/band-audio-io.js';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import 'fake-indexeddb/auto';
+globalThis.self = globalThis;
+const { createBandAudioIO } = await import('../docs/band-audio-io.js');
 
 function createMockDOM() {
   const elements = new Map();
@@ -49,7 +55,7 @@ function createMockDOM() {
         listeners.get(type).push(fn);
       },
       dispatch(type) {
-        for (const fn of listeners.get(type) || []) fn({ target: el });
+        return Promise.all((listeners.get(type) || []).map(fn => fn({ target: el })));
       }
     };
     if (id) elements.set(id, el);
@@ -79,6 +85,7 @@ function createMockDOM() {
   const inputSelect = makeEl('select', 'band-ext-input');
   inputSelect.disabled = true;
   inputSelect.add(new Option('Select device', ''));
+  for (const id of ['band-ext-wam', 'band-ext-wam-load', 'band-ext-wam-ui', 'band-ext-wam-bypass', 'band-ext-wam-remove', 'band-ext-wam-current']) makeEl('div', id);
   makeEl('div', 'band-remote-streams');
   makeEl('div', 'console-mixer');
   return { elements, inputSelect };
@@ -207,4 +214,121 @@ test('band-audio-io enforces 4-member cap (3 remote slots) and locks input when 
   assert.equal(inputSelect.options[0].text, 'Select device');
 
   await io.deactivate();
+});
+
+test('external input effect feeds both transmission and monitoring, supports bypass, and is cleaned up', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'jamin-band-wam-'));
+  const pluginDir = join(dir, 'assets/USER_WAM/test-effect');
+  await mkdir(pluginDir, { recursive: true });
+  await writeFile(join(dir, 'package.json'), '{"type":"module"}');
+  await writeFile(join(pluginDir, 'index.js'), `
+    export default class {
+      static async createInstance(group, audio) {
+        return { audioNode: audio.makeNode('effect') };
+      }
+    }
+  `);
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const { elements, inputSelect } = createMockDOM();
+  document.baseURI = pathToFileURL(`${dir}/`).href;
+  globalThis.window = globalThis;
+  const nodes = [];
+  function makeNode(name) {
+    const node = {
+      name, targets: new Set(), gain: { value: 1, setValueAtTime(value) { this.value = value; } },
+      connect(target) { this.targets.add(target); },
+      disconnect() { this.targets.clear(); },
+      destroy() { this.destroyed = true; }
+    };
+    nodes.push(node);
+    return node;
+  }
+  const { ctx } = createMockAudio();
+  Object.assign(ctx, {
+    makeNode, createGain: () => makeNode('gain'),
+    createMediaStreamSource: () => makeNode('source'),
+    audioWorklet: { addModule: async () => {} }
+  });
+  let stopped = 0;
+  navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() { stopped++; } }] });
+  const previousWorklet = globalThis.AudioWorkletNode;
+  globalThis.AudioWorkletNode = class {
+    constructor() { this.port = {}; nodes.push(this); this.targets = new Set(); }
+    connect(target) { this.targets.add(target); }
+    disconnect() { this.targets.clear(); }
+  };
+  t.after(() => { globalThis.AudioWorkletNode = previousWorklet; });
+  const root = { list: { assets: { list: { USER_WAM: { list: {
+    'test-effect': { type: 'directory', list: { 'index.js': { type: 'file' } } }
+  } } } } } };
+  const sent = [];
+  const io = createBandAudioIO({
+    getAudio: () => ctx, ensureMixer: () => ({ master: {} }), getRootDir: () => root, report() {}
+  });
+  await io.activate({ makeAction: () => ({ onMessage() {}, send: async data => sent.push(data) }) });
+  io.onPeerJoin('peer');
+  inputSelect.value = 'dev-1';
+  await inputSelect.dispatch('change');
+  const select = elements.get('band-ext-wam');
+  assert.equal(select.options[0].value, 'test-effect');
+  select.value = 'test-effect';
+  await elements.get('band-ext-wam-load').dispatch('click');
+  const source = nodes.find(n => n.name === 'source');
+  const effect = nodes.find(n => n.name === 'effect');
+  const input = [...source.targets][0], output = [...effect.targets][0];
+  const worklet = nodes.find(n => n instanceof AudioWorkletNode);
+  assert.deepEqual([...input.targets], [effect]);
+  assert.ok(output.targets.has(worklet));
+  assert.equal(output.targets.size, 2);
+  worklet.port.onmessage({ data: new Float32Array([0.75]).buffer });
+  assert.equal(new Float32Array(sent[0].buffer.slice(1))[0], 0.75);
+  await elements.get('band-ext-wam-bypass').dispatch('click');
+  assert.deepEqual([...input.targets], [output]);
+  await elements.get('band-ext-wam-bypass').dispatch('click');
+  assert.deepEqual([...input.targets], [effect]);
+  await elements.get('band-ext-wam-load').dispatch('click');
+  const replacement = nodes.filter(n => n.name === 'effect')[1];
+  assert.equal(effect.destroyed, true);
+  assert.deepEqual([...input.targets], [replacement]);
+  await elements.get('band-ext-wam-remove').dispatch('click');
+  assert.equal(replacement.destroyed, true);
+  assert.deepEqual([...input.targets], [output]);
+  await elements.get('band-ext-wam-load').dispatch('click');
+  const finalEffect = nodes.filter(n => n.name === 'effect')[2];
+  inputSelect.value = 'dev-2';
+  await inputSelect.dispatch('change');
+  const secondSource = nodes.filter(n => n.name === 'source')[1];
+  const secondWorklet = nodes.filter(n => n instanceof AudioWorkletNode)[1];
+  assert.deepEqual([...secondSource.targets], [input]);
+  assert.deepEqual([...input.targets], [finalEffect]);
+  assert.ok(output.targets.has(secondWorklet));
+  assert.equal(worklet.port.onmessage, null);
+  await io.deactivate();
+  assert.equal(stopped, 2);
+  assert.equal(finalEffect.destroyed, true);
+  assert.equal(output.targets.size, 0);
+  assert.equal(secondWorklet.port.onmessage, null);
+});
+
+test('a late device permission result is stopped after leaving the band', async () => {
+  const { inputSelect } = createMockDOM();
+  const { ctx } = createMockAudio();
+  ctx.audioWorklet = { addModule: async () => {} };
+  let resolveStream, requested;
+  const request = new Promise(resolve => { requested = resolve; });
+  navigator.mediaDevices.getUserMedia = () => {
+    requested();
+    return new Promise(resolve => { resolveStream = resolve; });
+  };
+  const io = createBandAudioIO({ getAudio: () => ctx, ensureMixer: () => ({ master: {} }), report() {} });
+  await io.activate({ makeAction: () => ({ onMessage() {}, send: async () => {} }) });
+  inputSelect.value = 'dev-1';
+  const starting = inputSelect.dispatch('change');
+  await request;
+  await io.deactivate();
+  let stopped = 0;
+  resolveStream({ getTracks: () => [{ stop() { stopped++; } }] });
+  await starting;
+  assert.equal(stopped, 1);
+  assert.equal(inputSelect.disabled, true);
 });

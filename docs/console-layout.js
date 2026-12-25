@@ -43,6 +43,15 @@
 							<select id="band-ext-input" disabled><option value="">Select device</option></select>
                         </div>
                     </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
+                        <label for="band-ext-wam">Input effect</label>
+                        <select id="band-ext-wam" disabled><option value="">No WAM effects found</option></select>
+                        <button type="button" id="band-ext-wam-load" disabled>Insert effect</button>
+                        <button type="button" id="band-ext-wam-ui" disabled>Effect UI</button>
+                        <button type="button" id="band-ext-wam-bypass" disabled aria-pressed="false">Bypass</button>
+                        <button type="button" id="band-ext-wam-remove" disabled>Remove effect</button>
+                        <span id="band-ext-wam-current">No input effect</span>
+                    </div>
                     <p id="band-members"></p>
                     <div id="band-remote-streams" class="band-remote-grid"></div>
                     <div class="band-controls"><button id="band-sound" disabled>Enable sound</button><button id="band-mic" disabled>Enable microphone</button><button id="band-live" disabled hidden>Go live</button><button id="band-live-copy" disabled hidden>Share listener link</button><button id="band-leave" disabled>Leave band</button></div>

@@ -9,7 +9,7 @@ import { bandRoomConfig } from './settings.js';
 
 export { isSafeAssetPath, missingAssetPaths };
 
-export function initBandSession({ getAudio, ensureMixer, broadcaster, guitar, midi, registrations, logger, syncRig = () => {}, setBandMode = () => {}, onLeaderLeave = () => {}, getLeaderState = () => null, applyLeaderState = async () => {}, applyChordProEvent = async () => {}, applyLiberLiveEvent = async () => {}, listBandAssets = async () => [], getBandAssetPaths = async () => [], findMissingAssets = async () => [], storeBandAsset = async () => {}, onAssetsReceived = async () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
+export function initBandSession({ getAudio, ensureMixer, getRootDir, broadcaster, guitar, midi, registrations, logger, syncRig = () => {}, setBandMode = () => {}, onLeaderLeave = () => {}, getLeaderState = () => null, applyLeaderState = async () => {}, applyChordProEvent = async () => {}, applyLiberLiveEvent = async () => {}, listBandAssets = async () => [], getBandAssetPaths = async () => [], findMissingAssets = async () => [], storeBandAsset = async () => {}, onAssetsReceived = async () => {}, joinRoomFn = joinRoom, rolePlugin = roles }) {
   const resolveAudio = getAudio || guitar.getAudio;	
   let room = null, self = null, leader = false, leaderPeer = null, assignments = {};
   let action, performanceAction, chatAction, fileAction, session = 0, ready = false;
@@ -25,7 +25,7 @@ export function initBandSession({ getAudio, ensureMixer, broadcaster, guitar, mi
     onSendChat: text => Boolean(room && (send(chatAction, text), true))
   });
 
-  const bandAudioIO = createBandAudioIO({ getAudio: resolveAudio, ensureMixer, report });
+  const bandAudioIO = createBandAudioIO({ getAudio: resolveAudio, ensureMixer, getRootDir, report });
   const assetSync = createBandAssetSync({ report, send, getContext: getState, listBandAssets, getBandAssetPaths, findMissingAssets, storeBandAsset, onAssetsReceived, registrations });
   const perf = createBandPerformance({ guitar, midi, getState, send, report, applyLeaderState, applyChordProEvent, applyLiberLiveEvent, assetSync,
     onRemoteMidi: (...bytes) => broadcaster?.recordMidiNote?.(...bytes) });

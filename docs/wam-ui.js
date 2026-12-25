@@ -56,7 +56,7 @@ export function mountWamEffectsTab({ panel, getWamRack, getRootDir, logger = () 
       upBtn.disabled = index === 0; downBtn.disabled = index === slots.length - 1;
       upBtn.addEventListener('click', () => rack.moveInsert(channel, slot.id, -1));
       downBtn.addEventListener('click', () => rack.moveInsert(channel, slot.id, 1));
-      uiBtn.addEventListener('click', () => dialog.openSlot(channel, slot).catch(err => { status.textContent = `UI error: ${err.message}`; logger(status.textContent); }));
+      uiBtn.addEventListener('click', () => dialog.openSlot(channel, slot, rack).catch(err => { status.textContent = `UI error: ${err.message}`; logger(status.textContent); }));
       removeBtn.addEventListener('click', () => rack.removeInsert(channel, slot.id));
 
       const bypassLabel = el('label', '', 'display:flex; align-items:center; gap:4px; cursor:pointer;');

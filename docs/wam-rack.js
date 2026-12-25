@@ -2,7 +2,6 @@
 import { listAvailableWams } from './wam-storage.js';
 
 const initializedContexts = new WeakMap();
-const listeners = new Set();
 
 const WORKLET_ENV_BOOTSTRAP = `
 const root = typeof AudioWorkletGlobalScope !== 'undefined' ? AudioWorkletGlobalScope : globalThis;
@@ -88,6 +87,7 @@ export async function ensureWamHost(audioCtx, imported = false) {
 }
 
 export function createWamRack({ getAudio, getRootDir, ensureMixer, getNodes, channelNames, loadModule = url => import(url), logger = () => {} }) {
+  const listeners = new Set();
   const slots = Object.fromEntries(channelNames.map(n => Array.of(n, new Array())));
   const emit = () => listeners.forEach(fn => fn());
 

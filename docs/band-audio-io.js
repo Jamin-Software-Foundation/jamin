@@ -6,7 +6,7 @@ const PACKET_PCM = 1;
 const PACKET_PING = 2;
 const PACKET_PONG = 3;
 
-export function createBandAudioIO({ getAudio, ensureMixer, report }) {
+export function createBandAudioIO({ getAudio, ensureMixer, getRootDir, report }) {
   let pcmAction = null;
   let pingTimer = null;
   let isActive = false;
@@ -15,6 +15,7 @@ export function createBandAudioIO({ getAudio, ensureMixer, report }) {
   const capture = createLocalAudioCapture({
     getAudio,
     ensureMixer,
+    getRootDir,
     report,
 	onAudioFrame(arrayBuffer) {
 	  const targets = remotes.getPeerIds();

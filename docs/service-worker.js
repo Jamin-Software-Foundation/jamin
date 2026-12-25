@@ -1,5 +1,5 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.205';
+const CACHE_NAME = 'jamin-offline-v1.206';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './theme.css', './theme.js', './mobile-layout.js', './trystero-nostr.min.js',
   './setup/', './setup/index.html', './setup/setup.css', './setup/zip-loader.js', './setup/setup.js',
@@ -19,7 +19,7 @@ const SHELL = [
   './spessasynth/fflate.js', './spessasynth/spessasynth_core.js',
   './spessasynth/spessasynth_lib.js', './spessasynth/spessasynth_processor.min.js',
   './spessasynth/stb-vorbis.js', './vendor/encode-ogg/ogg-encode.js', './vendor/encode-flac.bundle.js',
-  './band-audio-io.js', './band-audio-capture.js', './band-audio-remotes.js', 
+  './band-audio-io.js', './band-audio-capture.js', './band-audio-remotes.js', './band-input-wam.js',
   './band-ui.js', './band-asset-sync.js', './band-performance.js', './band-protocol.js',
   './ppt-asset-bridge.js', './ppt-presenter.js', './ppt-notes-zip.js', './ppt-deck-builder.js', './ppt-xml-templates.js', './ppt-xml-constants.js', 
   './ppt-slide-renderer.js', './ppt-audience-sync.js', './ppt-notes-controller.js', './ppt-sequencer-bridge.js',

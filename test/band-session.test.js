@@ -2,9 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { initBandSession } from '../docs/band-session.js';
-
 globalThis.self = globalThis;
+const { initBandSession } = await import('../docs/band-session.js');
 const { missingStyleAssetPaths } = await import('../docs/band-assets.js');
 
 test('application initializes band sessions and retains the standard band entry point', async () => {

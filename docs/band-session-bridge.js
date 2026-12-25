@@ -23,7 +23,7 @@ export function createBandBridge({
   }
 
   return initBandSession({
-    getAudio, ensureMixer, broadcaster,
+    getAudio, ensureMixer, getRootDir, broadcaster,
     guitar: { ...guitar, getAudio },
     midi,
     registrations: rigBridge.regs,

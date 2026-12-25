@@ -1,4 +1,6 @@
 // band-audio-capture.js
+import { createBandInputWam } from './band-input-wam.js';
+
 const WORKLET_CODE = `
 class MonoCaptureProcessor extends AudioWorkletProcessor {
   process(inputs) {
@@ -13,12 +15,14 @@ class MonoCaptureProcessor extends AudioWorkletProcessor {
 registerProcessor('mono-capture-processor', MonoCaptureProcessor);
 `;
 
-export function createLocalAudioCapture({ getAudio, ensureMixer, onAudioFrame, report }) {
+export function createLocalAudioCapture({ getAudio, ensureMixer, getRootDir, onAudioFrame, report }) {
   const inputSelect = document.getElementById('band-ext-input');
   const consoleMixer = document.getElementById('console-mixer');
 
-  let workletLoaded = false, extStream = null, extSource = null, extWorklet = null, extGain = null;
+  const wam = createBandInputWam({ getAudio, getRootDir, report });
+  let workletPromise = null, extStream = null, extSource = null, extWorklet = null, extGain = null;
   let extChannelEl = null, active = false;
+  let generation = 0;
   const extState = { volume: 1, muted: false };
 
   function mountMixerChannel(label) {
@@ -60,8 +64,12 @@ export function createLocalAudioCapture({ getAudio, ensureMixer, onAudioFrame, r
   }
 
   async function stop() {
+    await wam.setAvailable(false);
     if (extWorklet) { extWorklet.port.onmessage = null; try { extWorklet.disconnect(); } catch {} extWorklet = null; }
     if (extSource) { try { extSource.disconnect(); } catch {} extSource = null; }
+    if (extGain) {
+      try { wam.ensureNodes().output.disconnect(); } catch {}
+    }
     if (extGain) { try { extGain.disconnect(); } catch {} extGain = null; }
     if (extStream) { extStream.getTracks().forEach(t => t.stop()); extStream = null; }
     unmountMixerChannel();
@@ -87,37 +95,47 @@ export function createLocalAudioCapture({ getAudio, ensureMixer, onAudioFrame, r
   }
 
   async function start(deviceId) {
+    const token = ++generation;
     await stop();
-    if (!deviceId || !active) return;
+    if (token !== generation || !deviceId || !active) return;
+    let stream;
     try {
       const audio = getAudio();
       await audio.resume();
-      if (!workletLoaded) {
+      if (!workletPromise) {
         const url = URL.createObjectURL(new Blob([WORKLET_CODE], { type: 'application/javascript' }));
-        await audio.audioWorklet.addModule(url);
-        URL.revokeObjectURL(url);
-        workletLoaded = true;
+        workletPromise = audio.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
       }
-      extStream = await navigator.mediaDevices.getUserMedia({
+      try { await workletPromise; } catch (err) { workletPromise = null; throw err; }
+      if (token !== generation || !active) return;
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: { deviceId: { exact: deviceId }, channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
         video: false
       });
+      if (token !== generation || !active) { stream.getTracks().forEach(t => t.stop()); return; }
+      extStream = stream;
       await populateDevices();
+      if (token !== generation || !active) return;
 
       extSource = audio.createMediaStreamSource(extStream);
+      const { input, output } = wam.ensureNodes();
       extGain = audio.createGain();
       extGain.gain.value = extState.muted ? 0 : extState.volume;
-      extSource.connect(extGain);
+      extSource.connect(input);
+      output.connect(extGain);
 	  extGain.connect(ensureMixer ? ensureMixer().master : audio.destination);
 	  
       extWorklet = new AudioWorkletNode(audio, 'mono-capture-processor', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1 });
       extWorklet.port.onmessage = ({ data }) => onAudioFrame(data);
-      extSource.connect(extWorklet);
+      output.connect(extWorklet);
 
       const label = inputSelect.options[inputSelect.selectedIndex]?.text || deviceId;
       mountMixerChannel(label);
+      await wam.setAvailable(true);
+      if (token !== generation || !active) return;
       report(`External instrument active: ${label}`);
     } catch (err) {
+      if (token !== generation || !active) return;
       inputSelect.value = '';
       await stop();
       report(`External audio input failed: ${err.message}`);
@@ -129,7 +147,7 @@ export function createLocalAudioCapture({ getAudio, ensureMixer, onAudioFrame, r
 
   return {
     async enable() { active = true; inputSelect.disabled = false; inputSelect.value = ''; await populateDevices(); },
-    async disable() { active = false; inputSelect.value = ''; inputSelect.disabled = true; await stop(); },
+    async disable() { active = false; generation++; inputSelect.value = ''; inputSelect.disabled = true; await stop(); wam.reset(); },
     async setRoomFull(full) {
       if (!active) return;
       if (full && !inputSelect.value) {
