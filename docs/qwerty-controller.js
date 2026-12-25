@@ -5,9 +5,9 @@ const chordCodes = keyboardChordKeys.map(([code]) => code);
 const arrows = { ArrowUp: 'up', ArrowDown: 'down' };
 const modeKeys = { Delete: 1, Home: 2, End: 4, PageUp: 8, PageDown: 16 };
 const directActions = { ArrowLeft: 'previous', ArrowRight: 'next', Insert: 'toggleBank', Enter: 'startEnd', Escape: 'stop', Backspace: 'fill' };
-const numberCommands = [1, 2, 4, 8, 16, 3, 5, 12, 24, 31];
-const muteCommands = [7, 14, 28, 25, 19];
-const modifiers = ['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight'];
+const numberCommands = Array.of(1, 2, 4, 8, 16, 3, 5, 12, 24, 31);
+const muteCommands = Array.of(7, 14, 28, 25, 19);
+const modifiers = Array.of('ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight');
 const columnFor = code => {
   const chord = chordCodes.indexOf(code);
   if (chord !== -1) return chord % 12;
@@ -19,7 +19,9 @@ export function isKeyboardPerformanceEvent(event) {
   if (!event || typeof event !== 'object') return false;
   switch (event.type) {
     case 'chord': return Number.isInteger(event.value) && (event.value === 0 || (event.value >= 32 && event.value < 32 + chordCodes.length * keyboardModifiers.length));
-    case 'strum': return event.value === 'up' || event.value === 'down';
+    case 'strum':
+      return (event.value === 'up' || event.value === 'down') &&
+        (event.velocity === undefined || (Number.isInteger(event.velocity) && event.velocity >= 1 && event.velocity <= 127));
     case 'release': case 'startEnd': case 'stop': case 'next': case 'previous': case 'toggleBank':
     case 'break': case 'fill': case 'tap': case 'transposeDown': case 'transposeUp':
     case 'octaveDown': case 'octaveUp': return true;
@@ -59,7 +61,7 @@ export class QwertyController {
     }
   }
 
-  send(type, value) { this.handlers.onEvent({ type, value }); }
+  send(type, value, extra = {}) { this.handlers.onEvent({ type, value, ...extra }); }
 
   updateChord() {
     const codes = [...this.held];
@@ -124,7 +126,8 @@ export class QwertyController {
       this.send(code === 'ArrowUp' ? 'octaveUp' : 'octaveDown');
     } else if (arrows[code]) {
       this.held.add(code);
-      this.send('strum', arrows[code]);
+      const analogVel = this.handlers.getAnalogVelocity?.(event.code);
+      this.send('strum', arrows[code], Number.isInteger(analogVel) ? { velocity: analogVel } : {});
     } else if (Object.hasOwn(modeKeys, code)) {
       this.held.add(code);
       this.send('command', modeKeys[code]);

@@ -14,6 +14,7 @@ export const defaultBandAppId = 'jamin-software-foundation/jamin-band-v1';
 
 const defaults = {
   tempo: 120, autoFill: true, guitarDevice: 'crkd', midiDevice: 'all', soundFont: '',
+  keyboardVelocityMode: 'auto',
   importFormat: 'ogg', importOggQuality: 4,
   guitarMode: 'STRUMSEQ', autoStrum: true, autoHold: false, guitarNoise: 'MUTED_SYNC',
   cc: defaultCC, startCC: 23, programs: Array.from({ length: 16 }, (_, i) => i),
@@ -47,10 +48,11 @@ export function loadSettings(storage) {
   if (!saved || typeof saved !== 'object') return result;
   if (validNumber(saved.tempo, 20, 300)) result.tempo = saved.tempo;
   if (typeof saved.autoFill === 'boolean') result.autoFill = saved.autoFill;
+  if (['auto', 'fixed', 'webhid'].includes(saved.keyboardVelocityMode)) result.keyboardVelocityMode = saved.keyboardVelocityMode;
   if (['wav', 'flac', 'ogg'].includes(saved.importFormat)) result.importFormat = saved.importFormat;
   if (validNumber(saved.importOggQuality, -1, 10)) result.importOggQuality = saved.importOggQuality;
   if (['crkd', 'neouke', 'liberlive'].includes(saved.guitarDevice)) result.guitarDevice = saved.guitarDevice;
-  
+
   if (typeof saved.midiDevice === 'string') result.midiDevice = saved.midiDevice;
   if (typeof saved.soundFont === 'string') result.soundFont = saved.soundFont;
   if (['STRUMSEQ', 'BOOM_CHICK', 'ARP_YELLOW', 'ARP_BLUE', 'ARP_ORANGE'].includes(saved.guitarMode)) result.guitarMode = saved.guitarMode;
@@ -133,3 +135,4 @@ export function routeProgramChange(program, arranger) {
 export function applyChordSettings() {
   for (const [mask, chord] of Object.entries(settings.chords)) guitarChords[mask] = [...chord];
 }
+

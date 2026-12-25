@@ -1,9 +1,35 @@
 // docs/keyboard-bridge.js
 import { QwertyController, isKeyboardPerformanceEvent } from './qwerty-controller.js';
+import { computeDynamicVelocity } from './velocity-engine.js';
+import { getGlobalWebHidKeyboard } from './webhid-keyboard.js';
+import { settings } from './settings.js';
 
 export function createKeyboardBridge({ getAudio, strummer, arranger, canControlTransport, onKeyboard, onToggle }) {
   const keyboardBtn = document.getElementById('btn-qwerty');
   let enabled = false;
+
+  function resolveStrumVelocity(event) {
+    const state = arranger?.getState?.() || {};
+    const audio = getAudio?.();
+    const bpm = state.bpm || strummer.clock.bpm || 120;
+    const barDurationSec = (60 / bpm) * (state.beatsPerBar || 4);
+    const barStart = state.barStartTime ?? strummer.clock.barStartTimeSec ?? 0;
+    const barPhase = audio && barDurationSec > 0
+      ? Math.max(0, (audio.currentTime - barStart) / barDurationSec)
+      : 0;
+
+    return computeDynamicVelocity({
+      mode: settings.keyboardVelocityMode,
+      analogVelocity: event.velocity ?? null,
+      direction: event.value,
+      isArrangerPlaying: Boolean(state.isPlaying),
+      section: state.currentSection || ['ARRA', 'ARRB', 'ARRC', 'ARRD', 'ARRA', 'ARRB', 'ARRC', 'ARRD'][state.currentVariation ?? 0] || 'ARRA',
+      barPhase,
+      styleName: state.styleName || '',
+      gmProgram: strummer.voice?.voices?.getVoice1Program?.() ?? 24,
+      bank: strummer.voice?.voices?.getVoice1Bank?.() ?? 0
+    });
+  }
 
   function applyKeyboardEvent(event) {
     if (!isKeyboardPerformanceEvent(event)) return;
@@ -11,7 +37,12 @@ export function createKeyboardBridge({ getAudio, strummer, arranger, canControlT
     if (ctx && strummer.clock.audioCtx !== ctx) strummer.setAudioContext(ctx);
     switch (event.type) {
       case 'chord': strummer.handleFretChange(event.value); break;
-      case 'strum': strummer.handleStrum(event.value); break;
+      case 'strum': {
+        const velocity = resolveStrumVelocity(event);
+        const outbound = event.velocity === velocity ? event : { ...event, velocity };
+        strummer.handleStrum(event.value, velocity);
+        return outbound;
+      }
       case 'release': strummer.handleStrumRelease(); break;
       case 'command': strummer.executeWhammyCommand(event.value); break;
       case 'startEnd': strummer.onLogoPress(0); break;
@@ -36,10 +67,15 @@ export function createKeyboardBridge({ getAudio, strummer, arranger, canControlT
       case 'octaveDown': strummer.onOctave(-1); break;
       case 'octaveUp': strummer.onOctave(1); break;
     }
+    return event;
   }
 
   const controller = new QwertyController({
-    onEvent: event => { applyKeyboardEvent(event); onKeyboard(event); }
+    getAnalogVelocity: code => getGlobalWebHidKeyboard().getPendingVelocity(code),
+    onEvent: event => {
+      const processed = applyKeyboardEvent(event) || event;
+      onKeyboard(processed);
+    }
   }, document, globalThis.window);
 
   function setEnabled(next) {
@@ -61,3 +97,4 @@ export function createKeyboardBridge({ getAudio, strummer, arranger, canControlT
     applyKeyboardEvent
   };
 }
+

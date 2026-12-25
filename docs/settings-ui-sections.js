@@ -1,6 +1,7 @@
 // docs/settings-ui-sections.js
 import { settings, applyChordSettings, keyboardCodes, validKeyboardCode, defaultBandAppId, bandTextError } from './settings.js';
 import { keyboardChordKeys, keyboardBassThirdKeys, keyboardBassFifthKeys } from './guitar-voicing.js';
+import { connectGlobalWebHidKeyboard, disconnectGlobalWebHidKeyboard, getGlobalWebHidKeyboard } from './webhid-keyboard.js';
 
 const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const colors = ['Green', 'Red', 'Yellow', 'Blue', 'Orange'];
@@ -56,9 +57,9 @@ export function keyboardKeyLabel(code) {
 
 export function mountExtraSettingsTabs({ panels, status, save, heading, field, number, select, bandConfig, onGuitarDeviceChange, onGuitarDefaultsChange }) {
   select(panels.Guitar, 'Guitar device', [['crkd', 'CRKD Guitar'], ['neouke', 'Sonicake NeoUke'], ['liberlive', 'LiberLive C1']], settings.guitarDevice, value => {
-	onGuitarDeviceChange(); settings.guitarDevice = value;
+    onGuitarDeviceChange(); settings.guitarDevice = value;
   });
-  
+
   select(panels.Guitar, 'Default play mode', [['STRUMSEQ', 'Strum sequence'], ['BOOM_CHICK', 'Boom chick'], ['ARP_YELLOW', 'Arpeggio yellow'], ['ARP_BLUE', 'Arpeggio blue'], ['ARP_ORANGE', 'Arpeggio orange']], settings.guitarMode, value => {
     settings.guitarMode = value; onGuitarDefaultsChange();
   });
@@ -96,6 +97,45 @@ export function mountExtraSettingsTabs({ panels, status, save, heading, field, n
       settings.whammy[command] = Number(value);
     });
   }
+
+  heading(panels.Keyboard, 'Dynamic velocity curve');
+  const velocitySelect = select(
+    panels.Keyboard,
+    'Velocity mode',
+    [
+      ['auto', 'Auto (Style & Voice)'],
+      ['fixed', 'Fixed (100)'],
+      ['webhid', 'HE Keyboard (WebHID)']
+    ],
+    settings.keyboardVelocityMode,
+    value => { settings.keyboardVelocityMode = value; }
+  );
+
+  const hidBtn = document.createElement('button');
+  hidBtn.style.width = "min(100%, 260px)";
+  hidBtn.type = 'button';
+  const updateHidButton = () => {
+    hidBtn.textContent = getGlobalWebHidKeyboard().isConnected()
+      ? 'Disconnect HE Keyboard'
+      : 'Connect HE Keyboard (WebHID)';
+  };
+  updateHidButton();
+  hidBtn.addEventListener('click', async () => {
+    const adapter = getGlobalWebHidKeyboard();
+    if (adapter.isConnected()) {
+      await disconnectGlobalWebHidKeyboard(msg => { status.textContent = msg; });
+      updateHidButton();
+      return;
+    }
+    const connected = await connectGlobalWebHidKeyboard(msg => { status.textContent = msg; });
+    updateHidButton();
+    if (connected) {
+      settings.keyboardVelocityMode = 'webhid';
+      velocitySelect.value = 'webhid';
+      save();
+    }
+  });
+  field(panels.Keyboard, 'Hall effect hardware', hidBtn);
 
   heading(panels.Keyboard, 'Performance keys');
   const help = document.createElement('p');
@@ -135,3 +175,4 @@ export function mountExtraSettingsTabs({ panels, status, save, heading, field, n
   text('TURN credential', 'turnCredential', 'Optional', 'password');
   bandConfig.hidden = false; panels.Band.appendChild(bandConfig);
 }
+

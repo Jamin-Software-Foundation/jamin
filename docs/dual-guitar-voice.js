@@ -1,4 +1,4 @@
-// dual-guitar-voice.js
+// docs/dual-guitar-voice.js
 
 export function createControllerVoiceRouting(voice, clearMidiNotes) {
   let guitar = false, midi = false, band = false, split = false, padEnabled = true;
@@ -127,7 +127,7 @@ export class DualGuitarVoice {
   }
 
   // --- Voice 2: Soft Pad / String Legato Block Chords ---
-  playPadChord(voicing, forceRetrigger = false) {
+  playPadChord(voicing, forceRetrigger = false, velocityOverride = null) {
     if (!this.voices || !voicing || !this.padEnabled) return;
     if (this.mutes.pad) {
       this.stopPadChord();
@@ -141,8 +141,9 @@ export class DualGuitarVoice {
       return;
     }
 
+    const vel = Number.isInteger(velocityOverride) ? velocityOverride : this.padVelocity;
     this.stopPadChord();
-    notes.forEach(midiNote => this.voices.noteOnVoice(1, midiNote, this.padVelocity));
+    notes.forEach(midiNote => this.voices.noteOnVoice(1, midiNote, vel));
     this.activePadNotes = notes;
     this.currentPadKey = chordKey;
   }
@@ -160,7 +161,6 @@ export class DualGuitarVoice {
     let indices = Array.of(0, 1, 2, 3, 4, 5).filter(i => voicing.strings.at(i) !== null);
 
     if (subset === 'treble' && indices.length > 4) indices = indices.slice(-4);
-	
     if (subset === 'top3' && indices.length > 3) indices = indices.slice(-3);
     else if (subset === 'treble' && indices.length > 4) indices = indices.slice(-4);
 
@@ -168,7 +168,6 @@ export class DualGuitarVoice {
       indices.reverse();
       if (subset !== 'top3' && indices.length > 4) indices = indices.slice(0, 4);
     }
-
 
     const stepMs = spreadMs / Math.max(1, indices.length - 1);
     indices.forEach((strIdx, order) => {
@@ -186,17 +185,20 @@ export class DualGuitarVoice {
     });
   }
 
-  triggerGuitarNoise(direction, fallbackVoicing, bpm) {
+  triggerGuitarNoise(direction, fallbackVoicing, bpm, velocityOverride = null) {
     if (this.noiseMode === 'MUTED_SYNC') {
       const sixteenthMs = (60 / bpm / 4) * 1000;
       const dampMs = Math.max(28, Math.min(65, sixteenthMs * 0.45));
+      const baseNoiseVel = Number.isInteger(velocityOverride)
+        ? Math.max(25, Math.round(velocityOverride * 0.65))
+        : (direction === 'down' ? 68 : 54);
       this.strumChord(fallbackVoicing, {
-        direction, velocity: direction === 'down' ? 68 : 54,
+        direction, velocity: baseNoiseVel,
         spreadMs: 18, subset: 'all', staccatoMs: dampMs
       });
     } else {
       const fxNote = direction === 'down' ? this.noiseMidiNotes.down : this.noiseMidiNotes.up;
-      this.pluckString(0, fxNote, 88, 180);
+      this.pluckString(0, fxNote, Number.isInteger(velocityOverride) ? velocityOverride : 88, 180);
     }
   }
 }
