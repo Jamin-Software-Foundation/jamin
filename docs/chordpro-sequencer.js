@@ -237,7 +237,7 @@ export function createChordProSequencer({
         }
       }
 
-      const bar = Math.floor(currentBeat / timeline.header.beatsPerBar) + 1;
+      const bar = Math.floor(wholeBeat / timeline.header.beatsPerBar) + 1;
       const activeEvt = timeline.events.at(Math.max(0, nextEventIdx - 1));
       const semitones = parseTransposeSemitones(keyInput?.value);
       const chordLabel = activeEvt?.chord?.symbol

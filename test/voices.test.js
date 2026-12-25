@@ -5,6 +5,10 @@ import { readFile } from 'node:fs/promises';
 const source = (await readFile(new URL('../docs/voices.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\r?\n/gm, '')
   .replace('export function createVoices', 'function createVoices');
+const routerSource = (await readFile(new URL('../docs/wam-instrument.js', import.meta.url), 'utf8'))
+  .replace(/^import .*;\r?\n/gm, '')
+  .replaceAll('export ', '');
+const voiceHelpers = new Function(`${routerSource}\nreturn { loadWamInstrument, releaseVoiceNotes, unloadWamVoice, createVoiceRouter };`)();
 
 function setup() {
   const elements = new Map(), pending = [], synths = [], effects = [];
@@ -36,9 +40,13 @@ function setup() {
   const createScanner = (voices, select) => { selectPatch = select; return scanner; };
   const createVoices = new Function(
     'WorkletSynthesizer', 'createSf2Scanner', 'VOICE_FIELDS', 'initVoiceSettingsUI',
-    'renderVoiceSettings', 'applyVoiceEffects', 'document', `${source}\nreturn createVoices;`
+    'renderVoiceSettings', 'applyVoiceEffects', 'loadWamInstrument', 'releaseVoiceNotes',
+    'unloadWamVoice', 'createVoiceRouter', 'document',
+    `${source}\nreturn createVoices;`
   )(Synth, createScanner, { 'effect-type': 'effect', 'eq-low-gain': 'lowGain' }, () => {}, () => {},
-    (voice, isVoice1) => effects.push({ effect: voice.effect, lowGain: voice.lowGain, isVoice1 }), document);
+    (voice, isVoice1) => effects.push({ effect: voice.effect, lowGain: voice.lowGain, isVoice1 }),
+    voiceHelpers.loadWamInstrument, voiceHelpers.releaseVoiceNotes, voiceHelpers.unloadWamVoice,
+    voiceHelpers.createVoiceRouter, document);
   const audio = { audioWorklet: { addModule: async () => {} } };
   let changes = 0;
   const voices = createVoices(() => audio, () => ({ voice1: {}, voice2: {} }), () => {}, null, () => changes++);
@@ -50,10 +58,10 @@ test('selecting a patch initializes both voices and waits for synth readiness', 
   const loads = [h.select(0, h.item, h.patch), h.select(1, h.item, h.patch)];
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.synths.length, 2);
-  assert.deepEqual(h.voices.getState().voices.map(v => v.patch), [null, null]);
+  assert.deepEqual((await h.voices.getState()).voices.map(v => v.patch), [null, null]);
   h.pending.forEach(resolve => resolve());
   await Promise.all(loads);
-  assert.deepEqual(h.voices.getState().voices.map(v => v.patch?.name), ['Piano', 'Piano']);
+  assert.deepEqual((await h.voices.getState()).voices.map(v => v.patch?.name), ['Piano', 'Piano']);
 });
 
 test('voice effect edits publish and leader snapshots apply to the selected voice', async () => {
@@ -65,9 +73,9 @@ test('voice effect edits publish and leader snapshots apply to the selected voic
   eq.value = '4';
   eq.handlers.input();
   assert.equal(h.changes(), 2);
-  assert.equal(h.voices.getState().voices[0].effect, '293');
-  assert.equal(h.voices.getState().voices[0].lowGain, '4');
-  const state = h.voices.getState();
+  const state = await h.voices.getState();
+  assert.equal(state.voices[0].effect, '293');
+  assert.equal(state.voices[0].lowGain, '4');
   state.voices[1].effect = 'symphonic';
   state.voices[1].lowGain = '-3';
   await h.voices.setState(state);
@@ -99,5 +107,5 @@ test('registration restoration waits until the requested SoundFonts are loaded',
   assert.equal(h.pending.length, 2);
   h.pending.forEach(resolve => resolve());
   assert.deepEqual(await loading, []);
-  assert.deepEqual(h.voices.getState().voices.map(v => v.soundFont), ['piano.sf2', 'piano.sf2']);
+  assert.deepEqual((await h.voices.getState()).voices.map(v => v.soundFont), ['piano.sf2', 'piano.sf2']);
 });

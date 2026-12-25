@@ -114,7 +114,7 @@ export class WebHidKeyboardAdapter {
 
   parseInputReport(event) {
     const view = event.data;
-    if (!view || view.byteLength < 3) return;
+    if (!view) return;
     const now = performance.now();
     const seen = new Set();
 

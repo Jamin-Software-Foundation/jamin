@@ -12,6 +12,7 @@ test('clearing an impulse response restores the dry cabinet path', () => {
     createConvolver: () => ({ connect() {}, buffer: null })
   };
   const cabinet = createIRCabinet(ctx, {});
+  cabinet.setBypass(true);
   cabinet.setAudioBuffer({}, 'assets/USER_IR/test.wav');
   assert.equal(cabinet.getState().irPath, 'assets/USER_IR/test.wav');
   assert.equal(nodes[1].gain.value, 1);
