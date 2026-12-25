@@ -1,6 +1,6 @@
 // docs/chord-transposer.js
 const SHARP_SCALE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const FLAT_SCALE  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'A', 'Bb', 'B'];
+const FLAT_SCALE  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 const FLAT_KEYS   = new Set(['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Dm', 'Gm', 'Cm', 'Fm', 'Bbm', 'Ebm']);
 
 const NOTE_TO_INDEX = {
@@ -45,7 +45,9 @@ export function transposeChord(chord, semitones = 0, preferFlats = false) {
 
 export function transposeParsedSlide(parsed, semitones = 0) {
   if (!semitones) return parsed;
-  const targetKey = parsed.meta.key ? transposeChord(parsed.meta.key, semitones) : '';
+  const flatTargetKey = parsed.meta.key ? transposeChord(parsed.meta.key, semitones, true) : '';
+  const sharpTargetKey = parsed.meta.key ? transposeChord(parsed.meta.key, semitones) : '';
+  const targetKey = FLAT_KEYS.has(flatTargetKey) ? flatTargetKey : sharpTargetKey;
   const preferFlats = FLAT_KEYS.has(targetKey);
 
   return {

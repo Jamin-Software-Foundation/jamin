@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './node-browser-globals.js';
 import { parseChordProSlide } from '../docs/chordpro-parser.js';
 import { parseChordSymbol, toRelativeChord } from '../docs/chordpro-chords.js';
 import { compileChordProDeck } from '../docs/chordpro-timeline.js';

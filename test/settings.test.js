@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './node-browser-globals.js';
 import { loadSettings, settings, routeProgramChange, applyChordSettings } from '../docs/settings.js';
 import { guitarChords } from '../docs/guitar-voicing.js';
 import { QwertyController } from '../docs/qwerty-controller.js';
