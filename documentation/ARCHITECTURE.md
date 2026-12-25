@@ -1,6 +1,6 @@
 # Architecture
 
-Jamin is a static browser application with no application server, bundler, or compile step. Its runtime is composed by `index.js`; `index.html` supplies the DOM and import map, `console-layout.js` restructures the original controls into the performance console, and ES modules communicate through callbacks and shared browser APIs.
+Jamin is a static browser application served from `docs/`, with no application server or build step at runtime. `index.html` supplies the DOM and import map, `console-layout.js` restructures the original controls into the performance console, and `index.js` composes ES modules through callbacks and browser APIs. Third-party bundles are prepared separately and checked in.
 
 ## Runtime topology
 
@@ -35,6 +35,7 @@ flowchart TD
 
     subgraph Performance["Performance engine"]
         KST["kshp-loader.js"]
+        KSTMidi["kst-midi-engine.js"]
         Arranger["arranger-player.js"]
         Voices["voices.js"]
         Scanner["sf2-bank-scanner.js"]
@@ -47,6 +48,8 @@ flowchart TD
         KST --> Imported
         Imported --> KST
         KST --> Arranger
+        KST --> KSTMidi
+        KSTMidi --> Mixer
         Voices --> Scanner
         Voices --> VoiceUI
         Voices --> Synth
@@ -58,6 +61,8 @@ flowchart TD
         MIDI["midi-keyboard.js"]
         CRKD["crkd-bridge.js"]
         Neo["neouke-ble.js"]
+        Liber["liberlive-ble.js"]
+        QWERTY["qwerty-controller.js / keyboard-bridge.js"]
         Engine["crkd-strummer-engine.js"]
         Dual["dual-guitar-voice.js"]
         Clock["strum-clock-runner.js"]
@@ -70,6 +75,8 @@ flowchart TD
         MIDI --> Arranger
         MIDI --> Voices
         CRKD --> Engine
+        QWERTY --> Engine
+        Liber --> Engine
         Engine --> Dual
         Engine --> Arranger
         Engine --> Clock
@@ -111,20 +118,22 @@ flowchart TD
 
 | Area | Modules | Responsibility |
 | --- | --- | --- |
-| Page and composition | `index.html`, `console-layout.js`, `index.js` | Static DOM, console layout, mixer state, feature wiring, and application lifecycle |
+| Page and composition | `index.html`, `console-layout.js`, `index.js`, `app-bridges.js`, `mixer-style-bridge.js`, `mobile-layout.js` | Static DOM, responsive console, mixer and style controllers, feature wiring, and application lifecycle |
 | Asset persistence | `imported-assets.js`, `asset-manager.js`, `manifest.json`, `assets/` | Manifest merging, ZIP staging/commit, WAV conversion, IndexedDB inventory, and cleanup/export |
-| Styles and arranger | `kshp-loader.js`, `arranger-player.js` | KST parsing, loop discovery/decoding, bar scheduling, variations, fills, breaks, and endings |
-| SoundFonts | `voices.js`, `voice-ui.js`, `sf2-bank-scanner.js`, `spessasynth/`, `spessaWorklet.js` | SoundFont discovery/loading, patch UI, synth effects, and Web Audio worklet synthesis |
-| Guitar input | `crkd-bridge.js`, `crkd-gamepad.js`, `crkd-strummer-engine.js`, `guitar-voicing.js`, `dual-guitar-voice.js` | Gamepad polling, controller mapping, voicing, strumming, and dual-voice note routing |
-| Strum sequences | `strumseq-parser.js`, `strum-clock-runner.js`, `strumseq-browser.js` | XML pattern parsing, tempo/bar scheduling, and pattern selection |
-| Other input | `midi-keyboard.js`, `neouke-ble.js` | Web MIDI/virtual keys and Bluetooth NeoUke input |
+| Styles and arranger | `kshp-loader.js`, `arranger-player.js`, `arranger-audio.js`, `kst-midi-parser.js`, `kst-midi-engine.js`, `kst-midi-synth.js`, `kst-midi-worklet.js` | Audio and MIDI KST loading, loop and MIDI scheduling, chord adaptation, and section transitions |
+| Style editing | `style-editor.js`, `style-editor-builder.js`, `style-editor-actions.js` | Preview and save changes to style loops and MIDI channels |
+| Voices and plugins | `voices.js`, `voice-ui.js`, `sf2-bank-scanner.js`, `spessasynth/`, `wam-instrument.js`, `wam-rack.js`, `wam-storage.js`, `wam-ui.js` | Two SoundFont or WAM voices, patch selection, effects, and mixer insert chains |
+| Guitar and QWERTY | `crkd-bridge.js`, `crkd-gamepad.js`, `crkd-strummer-engine.js`, `keyboard-bridge.js`, `qwerty-controller.js`, `guitar-voicing.js`, `dual-guitar-voice.js` | Controller events, chord voicings, strumming, transport, and dual-voice routing |
+| Strum sequences | `strumseq-parser.js`, `strum-clock-runner.js`, `strumseq-browser.js`, `strummer-playback.js` | XML pattern parsing, tempo/bar scheduling, pattern selection, and manual playback |
+| Other input | `midi-keyboard.js`, `neouke-ble.js`, `liberlive-ble.js`, `webhid-keyboard.js`, `velocity-engine.js` | MIDI, virtual keys, Bluetooth guitars, and optional Hall-effect keyboard velocity |
 | Guitar rig | `rig-bridge.js`, `guitar-rig-ui.js`, `xg-effects.js`, `ir-cabinet.js`, `registrations.js` | Pedals, impulse cabinets, SoundFont attachment, and local registration persistence |
 | Band | `band-session.js`, `band-ui.js`, `band-protocol.js`, `band-performance.js`, `band-mixer.js`, `band-assets.js`, `band-asset-sync.js` | Room lifecycle, roles, snapshots, chat, control/state replication, mixer state, and missing asset discovery |
 | Band audio | `band-audio-io.js`, `band-audio-capture.js`, `band-audio-remotes.js` | External instrument capture, PCM transport, remote slots, jitter playback, and RTT timing |
 | MoQ broadcast | `moq-broadcaster.js`, `vendor/moq/`, `listen/` | Post-limiter Opus publishing, companion metadata, audience subscription, and canvas rendering |
-| Presentations | `ppt-presenter.js`, `audience.js`, `audience.html`, `vendor/pptx-viewer.bundle.js` | PPTX rendering and synchronized second-screen navigation |
-| Offline | `offline.js`, `service-worker.js`, `manifest.json` | Secure-context registration and app-shell/bundled-asset caching |
-| Utilities | `generate-manifest.html`, `sf2-splitter.html`, `convert-wav-to-flac.ps1`, `create-moq-bundles.ps1` | Asset generation and vendored bundle preparation |
+| Presentations and songs | `ppt-*.js`, `chordpro-*.js`, `chord-transposer.js`, `audience.js`, `audience.html`, `vendor/pptx-viewer.bundle.js` | PPTX rendering, second-screen navigation, ChordPro sequencing and MIDI export |
+| Settings | `settings.js`, `settings-ui.js`, `settings-ui-sections.js` | Local controller, MIDI, import, and band configuration |
+| Offline | `offline.js`, `service-worker.js`, `setup/`, `manifest.json` | Secure-context registration, optional asset preloading, and app-shell/bundled-asset caching |
+| Utilities | `generate-manifest.html`, `sf2-splitter.html`, `power-shell/` | Asset generation and vendored bundle preparation |
 | Tests | `test/*.test.js`, `package.json` | Node test runner coverage with fake IndexedDB and module stubs |
 
 The browser loads vendored SpessaSynth modules and `fflate` through the import map in `index.html`. `package.json` does not drive application startup.
@@ -135,13 +144,14 @@ The browser loads vendored SpessaSynth modules and `fflate` through the import m
 
 - `ArrangerPlayer`
 - Two-voice synth controller
-- CRKD bridge and strummer
-- MIDI/NeoUke adapters
+- CRKD/QWERTY bridge and strummer
+- MIDI, NeoUke and LiberLive adapters
 - Guitar rig and registration manager
 - Band session
-- PPT presenter
+- PPT presenter and ChordPro sequencer
 - Asset manager
 - MoQ broadcaster
+- KST MIDI engine, style editor, settings and WAM rack
 
 It owns the mixer gain nodes and master limiter. Feature modules receive `getAudio`, `ensureMixer`, state callbacks, and logger functions instead of creating independent application contexts.
 
@@ -177,7 +187,7 @@ sequenceDiagram
     participant IDB as IndexedDB jamin
     participant Scanner as Style/voice/IR/strum scanners
 
-    User->>Page: Press OFF/ON
+    User->>Page: Open app
     Page->>App: initializeAssets()
     App->>Net: fetch manifest.json
     Net-->>App: built-in asset tree
@@ -189,7 +199,7 @@ sequenceDiagram
     App-->>User: Assets ready
 ```
 
-The manifest describes the bundled `assets/` tree. `mergeImportedAssets()` adds or replaces entries in that in-memory tree. Built-in entries are read by fetch; imported entries are read from IndexedDB.
+On the window `load` event, `initializeAssets()` fetches the manifest, merges imports, renders styles, scans SoundFonts and updates the other asset browsers. SoundFont scanning can take time; choosing a style and patches is a separate user action. The manifest describes the bundled `assets/` tree. `mergeImportedAssets()` adds or replaces entries in that in-memory tree. Built-in entries are read by fetch; imported entries are read from IndexedDB.
 
 Import processing is staged:
 
@@ -210,6 +220,7 @@ sequenceDiagram
     participant Loader as kshp-loader.js
     participant Assets as imported-assets.js
     participant Arranger as arranger-player.js
+    participant MIDI as kst-midi-engine.js
     participant Strum as strum-clock-runner.js
     participant Mixer as Web Audio mixer
 
@@ -220,6 +231,7 @@ sequenceDiagram
     Loader->>Assets: Read referenced audio loops
     Assets-->>Loader: FLAC/OGG/decoded data
     Loader-->>App: Tempo and loop buffers
+    App->>MIDI: Parse embedded MIDI and initialize synth if present
     App->>Arranger: setStyleData()
     User->>Arranger: Start
     alt .strumseq clock is active
@@ -232,7 +244,9 @@ sequenceDiagram
     Arranger->>Mixer: Quantized loop transition
 ```
 
-`kshp-loader.js` extracts style metadata and live-drum, real-bass, and real-chord folder references. `arranger-player.js` schedules one source per track and fades loop transitions. Tempo shift changes playback rate; key changes select the matching bass/chord loop names.
+`kshp-loader.js` extracts style metadata and live-drum, real-bass, and real-chord folder references. `arranger-player.js` and `arranger-audio.js` schedule audio loops and fades; tempo shift changes playback rate and key changes select matching bass/chord loop names. `kst-midi-engine.js` schedules embedded MIDI sections through a separate worklet synth, adapting notes to the current chord. MIDI drums, bass and chords have separate mixer outputs. In hybrid styles, audio takes priority for each stem and section; MIDI fills gaps. MIDI styles require the configured KST SoundFont (General MIDI by default).
+
+`style-editor.js` previews edits and saves modified styles and, when needed, new drum folders in IndexedDB. Preview is unavailable during a band session.
 
 The arranger and strummer share bar timing. Starting the arranger with an active `.strumseq` clock snaps into the next bar downbeat. Controller and MIDI chord changes feed the same accompaniment state.
 
@@ -244,6 +258,8 @@ flowchart LR
     MIDI -->|"note messages"| Voices["voices.js"]
     MIDI -->|"detected chord"| Arranger["arranger-player.js"]
     CRKD["CRKD Gamepad API"] --> Bridge["crkd-bridge.js"]
+    QWERTY["Computer keyboard"] --> KeyboardBridge["qwerty-controller.js / keyboard-bridge.js"]
+    KeyboardBridge --> Engine
     Bridge --> Profile["crkd-gamepad.js"]
     Profile --> Engine["crkd-strummer-engine.js"]
     Engine -->|"chord / transport / variation"| Arranger
@@ -262,9 +278,12 @@ flowchart LR
     Neo["NeoUke BLE"] --> NeoAdapter["neouke-ble.js"]
     NeoAdapter --> Arranger
     NeoAdapter --> Voices
+    Liber["LiberLive BLE"] --> Engine
 ```
 
-The synth is backed by vendored SpessaSynth modules and an AudioWorklet. `voices.js` owns two selectable voices and routes them to separate mixer channels. Voice 1 can additionally pass through the pedalboard and impulse cabinet owned by `rig-bridge.js` and `guitar-rig-ui.js`.
+For QWERTY, chord keys stage a voicing and Up/Down commits it through the strummer; committed chords also update the arranger. The same engine drives Voice 1's guitar notes and Voice 2's pad. Keyboard velocity can be fixed, simulated, or obtained from a compatible WebHID device. See [QWERTY controller](QWERTY.md).
+
+`voices.js` owns two selectable SoundFont or WAM voices and routes them to separate mixer channels. SoundFonts use vendored SpessaSynth and an AudioWorklet. Voice 1 can additionally pass through the pedalboard and impulse cabinet; the WAM rack supplies per-channel insert chains before the master limiter. When local MIDI and guitar/keyboard input are both active, MIDI is routed to Voice 2 and the controller pad is disabled; band routing is managed separately.
 
 Registrations are JSON data in `localStorage`; they include style selection and performance state but are independent of asset file contents.
 
@@ -368,6 +387,8 @@ sequenceDiagram
 
 The presenter can save a PPTX in the same asset folder as the current KST under `USER_STYLE/`. On style selection it finds the matching presentation and loads it automatically. The `audience.html` entry is a separate viewer with fullscreen support.
 
+Presenter notes can contain ChordPro. The parser and timeline feed `chordpro-sequencer.js`; `ppt-sequencer-bridge.js` connects song/slide playback to the arranger, voices and band state. The presenter can also export the song as MIDI. See [ChordPro presenter and sequencer](CHORDPRO.md).
+
 ## Live audience broadcast
 
 ```mermaid
@@ -402,6 +423,8 @@ WebRTC voice and Trystero chat do not pass through the post-limiter capture tap 
 | Imported ZIP files | IndexedDB `jamin/files` | Per origin and browser profile |
 | Staging/import transactions | IndexedDB `jamin/staging` | Per origin; cleaned after commit or by Storage |
 | Registrations | `localStorage` | Per origin and browser profile |
+| Settings | `localStorage` | Per origin and browser profile |
+| Saved presentations, edited styles and imported WAM files | IndexedDB `jamin/files` | Per origin and browser profile |
 | MoQ relay URL/tokens | `localStorage` | Per origin and browser profile |
 | Offline app shell/assets | Cache Storage `jamin-offline-*` | Per origin and browser profile |
 | Room state/control | In-memory + Trystero/WebRTC | Ephemeral peers |
@@ -419,23 +442,25 @@ flowchart TD
     Install --> Manifest["Read manifest.json"]
     Manifest --> Shell["Cache app shell"]
     Manifest --> Assets["Cache every manifest file"]
+    Previous["Previous cache or setup preload"] -->|"Reuse unchanged assets"| Assets
     Shell --> Ready["Activate and report ready"]
     Assets --> Ready
     Page["Same-origin GET"] --> CacheFirst{"Cache hit?"}
     CacheFirst -->|Yes| Cached["Return cached response"]
     CacheFirst -->|No| Network["Fetch network"]
-    Update["Updated worker installed"] --> Wait["Wait for all Jamin tabs to close"]
-    Wait --> Cleanup["Remove old jamin-offline-* caches"]
+    Update["Updated worker installed"] --> Activate["Skip waiting and claim clients"]
+    Activate --> Cleanup["Remove old jamin-offline-* caches"]
+    Activate --> Reload["Reload previously controlled pages"]
 ```
 
-The cache and IndexedDB stores are independent. `CACHE_NAME` must change when app-shell or bundled assets change, and `manifest.json` must match deployed files.
+The optional `setup/` page can preload an asset ZIP into cache. During installation the worker reuses unchanged assets from a previous or preloaded cache when fingerprints match and fetches the rest. The cache and IndexedDB stores are independent. `CACHE_NAME` must change when app-shell or bundled assets change, and `manifest.json` must match deployed files.
 
 ## Testing
 
 Run:
 
 ```sh
-npm install
+npm ci
 npm test
 ```
 

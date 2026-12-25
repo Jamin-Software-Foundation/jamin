@@ -16,7 +16,7 @@ The app has no server runtime or build step. The repository is served as static 
 
 <img width="1660" height="1102" alt="image" src="https://github.com/user-attachments/assets/3ad60885-5a9f-4fe5-9fc7-c3dd39b0a4cd" />
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for module dependencies, persistence boundaries, and detailed Mermaid workflows.
+See [ARCHITECTURE.md](documentation/ARCHITECTURE.md) for module dependencies, persistence boundaries, and detailed Mermaid workflows.
 
 ## How it works
 
@@ -50,19 +50,15 @@ flowchart LR
 
 ## Quick start
 
-Serve the repository over localhost or HTTPS:
+Open the [live app](https://jamin-software-foundation.github.io/jamin/), or serve the app locally from the repository root:
 
 ```sh
-python3 -m http.server 8000
+python3 -m http.server 8000 --directory docs
 ```
 
-Open `http://localhost:8000/`.
+For local use, open `http://localhost:8000/`.
 
-1. Press **OFF/ON** to load `manifest.json` and the browser's imported assets.
-2. Select a style in the Style browser.
-3. Select patches for Voice 1 and Voice 2.
-4. Choose the guitar device in **Settings → Guitar**, then enable Guitar, MIDI, or Keyboard.
-5. Press **START** to begin the arranger.
+Assets are scanned automatically. Select a style and patches for Voice 1 and Voice 2, enable **Keyboard Off**, and press **Start/End** to begin the arranger. See [QUICK_START.md](documentation/QUICK_START.md) for a step-by-step QWERTY walkthrough.
 
 Hardware input requires a compatible browser and, for some devices, HTTPS or localhost and explicit permission.
 
@@ -216,7 +212,7 @@ A `.pptx` can be saved automatically alongside a selected style as `STYLE_NAME.p
 
 If no frets are held, a CRKD strum-down/up event advances or reverses the loaded presentation when the PPT view or audience window is active.
 
-Presenter notes can contain extended ChordPro for synchronized arranger playback, slide lyrics and MIDI export. See [ChordPro presenter and sequencer](CHORDPRO.md).
+Presenter notes can contain extended ChordPro for synchronized arranger playback, slide lyrics and MIDI export. See [ChordPro presenter and sequencer](documentation/CHORDPRO.md).
 
 ## Offline use
 
@@ -226,7 +222,7 @@ Jamin supports PWA-style offline caching on HTTPS or localhost:
 - Installation fetches `manifest.json` and caches the app shell plus every listed asset.
 - Cached same-origin GET requests are served cache-first.
 - Activation removes older `jamin-offline-*` caches.
-- Updates wait until all Jamin tabs are closed.
+- Updates skip waiting, claim open clients, and reload previously controlled pages.
 - Imported assets remain in separate IndexedDB storage and do not have to be cached by the service worker.
 
 Clear site data to remove both offline app data and imported assets.
