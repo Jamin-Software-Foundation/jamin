@@ -1,18 +1,18 @@
-// band-performance.js
+// docs/band-performance.js
 import { isKeyboardPerformanceEvent } from './qwerty-controller.js';
-const STATE_KINDS = ['voices', 'transport', 'mixer', 'rig', 'wam'];
+const STATE_KINDS = Array.of('voices', 'transport', 'mixer', 'rig', 'wam');
 
 export function createBandPerformance({ guitar, midi, getState, send, report, applyLeaderState, applyChordProEvent = () => {}, applyLiberLiveEvent = () => {}, assetSync, onRemoteMidi = () => {} }) {
-  let latestGuitar = [], latestKeyboardChord = 0, latestKeyboardStrum = null, stateQueues = {}, stateRevisions = {};
+  let latestGuitar = Array.of(), latestKeyboardChord = 0, latestKeyboardStrum = null, latestKeyboardVelocity = null, stateQueues = {}, stateRevisions = {};
   let performanceQueue = Promise.resolve();
   const heldMidi = new Map();
 
   return {
     resetQueues() {
-      stateQueues = Object.fromEntries(STATE_KINDS.map(k => [k, Promise.resolve()]));
-      stateRevisions = Object.fromEntries(STATE_KINDS.map(k => [k, 0]));
+      stateQueues = Object.fromEntries(STATE_KINDS.map(k => Array.of(k, Promise.resolve())));
+      stateRevisions = Object.fromEntries(STATE_KINDS.map(k => Array.of(k, 0)));
     },
-    resetNotes() { latestGuitar = []; latestKeyboardChord = 0; latestKeyboardStrum = null; heldMidi.clear(); },
+    resetNotes() { latestGuitar = Array.of(); latestKeyboardChord = 0; latestKeyboardStrum = null; latestKeyboardVelocity = null; heldMidi.clear(); },
     async sendSnapshotTo(peerId, role, action, perfAction, getLeaderState) {
       const { leader } = getState();
       if (leader) {
@@ -25,9 +25,13 @@ export function createBandPerformance({ guitar, midi, getState, send, report, ap
       if (role === 'guitar' && latestGuitar.length) send(perfAction, { role: 'guitar', buttons: latestGuitar }, { target: peerId });
       if (role === 'guitar' && latestKeyboardChord) {
         send(perfAction, { role: 'guitar', keyboard: { type: 'chord', value: latestKeyboardChord } }, { target: peerId });
-        if (latestKeyboardStrum) send(perfAction, { role: 'guitar', keyboard: { type: 'strum', value: latestKeyboardStrum } }, { target: peerId });
+        if (latestKeyboardStrum) {
+          const strumEvent = { type: 'strum', value: latestKeyboardStrum };
+          if (Number.isInteger(latestKeyboardVelocity)) strumEvent.velocity = latestKeyboardVelocity;
+          send(perfAction, { role: 'guitar', keyboard: strumEvent }, { target: peerId });
+        }
       }
-      if (role === 'midi') for (const [n, v] of heldMidi) send(perfAction, { role: 'midi', bytes: [v.status, n, v.velocity], device: v.device }, { target: peerId });
+      if (role === 'midi') for (const [n, v] of heldMidi) send(perfAction, { role: 'midi', bytes: Array.of(v.status, n, v.velocity), device: v.device }, { target: peerId });
     },
     handleState(joined, token, peerId, data) {
       if (!STATE_KINDS.includes(data.kind)) return;
@@ -69,13 +73,19 @@ export function createBandPerformance({ guitar, midi, getState, send, report, ap
         onRemoteMidi(...data.bytes);
       }
     },
-    sendGuitar(perfAction, buttons) { latestGuitar = buttons; latestKeyboardChord = 0; latestKeyboardStrum = null; send(perfAction, { role: 'guitar', buttons }); },
+    sendGuitar(perfAction, buttons) { latestGuitar = buttons; latestKeyboardChord = 0; latestKeyboardStrum = null; latestKeyboardVelocity = null; send(perfAction, { role: 'guitar', buttons }); },
     sendKeyboard(perfAction, event) {
       if (!isKeyboardPerformanceEvent(event)) return;
-      latestGuitar = [];
+      latestGuitar = Array.of();
       if (event.type === 'chord') latestKeyboardChord = event.value;
-      if (event.type === 'strum') latestKeyboardStrum = event.value;
-      if (event.type === 'release' || event.type === 'stop' || (event.type === 'command' && (event.value === 0 || event.value === 31))) latestKeyboardStrum = null;
+      if (event.type === 'strum') {
+        latestKeyboardStrum = event.value;
+        latestKeyboardVelocity = Number.isInteger(event.velocity) ? event.velocity : null;
+      }
+      if (event.type === 'release' || event.type === 'stop' || (event.type === 'command' && (event.value === 0 || event.value === 31))) {
+        latestKeyboardStrum = null;
+        latestKeyboardVelocity = null;
+      }
       send(perfAction, { role: 'guitar', keyboard: event });
     },
     sendLiberLive(perfAction, event) {
@@ -87,15 +97,15 @@ export function createBandPerformance({ guitar, midi, getState, send, report, ap
     sendMidi(perfAction, status, note, velocity, device) {
       if ((status & 0xf0) === 0x90 && velocity > 0) heldMidi.set(note, { status, velocity, device });
       else if ((status & 0xf0) === 0x80 || ((status & 0xf0) === 0x90 && velocity === 0)) heldMidi.delete(note);
-      send(perfAction, { role: 'midi', bytes: [status, note ?? 0, velocity ?? 0], device });
+      send(perfAction, { role: 'midi', bytes: Array.of(status, note ?? 0, velocity ?? 0), device });
     }
   };
 }
 
-const CHORDPRO_COMMANDS = new Set([
+const CHORDPRO_COMMANDS = new Set(Array.of(
   'IA', 'IB', 'IC', 'ID', 'MA', 'MB', 'MC', 'MD', 'ME', 'MF', 'MG', 'MH',
   'FA', 'FB', 'FC', 'FD', 'BR', 'EA', 'EB', 'EC', 'ED'
-]);
+));
 
 function validateChordProEvent(event) {
   return Boolean(event && typeof event === 'object' &&

@@ -1,5 +1,5 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.200';
+const CACHE_NAME = 'jamin-offline-v1.201';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './theme.css', './theme.js', './mobile-layout.js', './trystero-nostr.min.js',
   './setup/', './setup/index.html', './setup/setup.css', './setup/zip-loader.js', './setup/setup.js',
@@ -24,7 +24,7 @@ const SHELL = [
   './ppt-asset-bridge.js', './ppt-presenter.js', './ppt-notes-zip.js', './ppt-deck-builder.js', './ppt-xml-templates.js', './ppt-xml-constants.js', 
   './ppt-slide-renderer.js', './ppt-audience-sync.js', './ppt-notes-controller.js', './ppt-sequencer-bridge.js',
   './chordpro-parser.js', './chordpro-chords.js', './chordpro-sequencer.js', './chord-transposer.js',
-  './wam-storage.js', './wam-rack.js', './wam-ui.js', './wam-instrument.js', 'wam-dialog.js',
+  './wam-storage.js', './wam-rack.js', './wam-ui.js', './wam-instrument.js', './wam-dialog.js',
   './manifest.json', './velocity-engine.js', './webhid-keyboard.js', './strummer-playback.js',
   './audience.html', './audience.js', './vendor/pptx-viewer.bundle.js', './asset-manager.js', './style-editor.js', './style-editor-builder.js', './style-editor-actions.js' 
 ];

@@ -1,4 +1,3 @@
-
 ### QWERTY controller
 
 Select **Keyboard Off** to enable the computer keyboard instead of the guitar. **Keyboard On** disables it. It uses the same voices, modes, arranger-key transposition and guitar role in band sessions. Chord keys stage a chord; Up strums up and Down strums down. Releasing both strum keys releases the sound unless Auto-Hold is on.
@@ -30,4 +29,12 @@ The ISO key is the extra key immediately left of Z; on keyboards without it, rea
 Right/Left cycle variations forward/backward within the active 1–4 or 5–8 bank; Insert switches banks. Enter starts/ends; Escape stops immediately and silences guitar notes. Keyboard input is ignored in editable fields and while Meta is held. Losing window focus silences the keyboard; turn it off when typing elsewhere.
 
 Press the modifier before the number or arrow key. Modified number keys do not select a bass chord; unmodified keys retain the chord mapping. Shift+Up/Down does not strum. Ctrl+Alt combinations are not assigned. Browser or operating system shortcuts may intercept some combinations; available shortcuts vary by device.
+
+#### Dynamic Velocity & Hall Effect (WebHID) Support
+
+Because standard mechanical and membrane computer keyboards only send binary on/off key events, Jamin shapes strum dynamics according to the **Velocity mode** selected in **Settings → Keyboard**:
+
+* **Auto (Style & Voice)** *(default)*: Simulates musical dynamics (`1–127`) from the active `.KST` section energy (`ARRA`–`ARRD`, `FILA`–`FILD` crescendos, breaks, intros, and endings), the current 16th-note bar-phase groove (straight, backbeat, swing, or Latin inferred from the style name), and the selected Voice 1 SoundFont instrument category.
+* **Fixed (100)**: Outputs a consistent strum velocity (`100` down / `92` up) regardless of style section or beat position.
+* **HE Keyboard (WebHID)**: Connects directly to compatible magnetic Hall effect keyboards (such as Wooting, MADLIONS HE, or QMK/Redragon HE boards) over Chromium's WebHID API (`Chrome` / `Edge` on `HTTPS` or `localhost`). Click **Connect HE Keyboard (WebHID)** in **Settings → Keyboard** to measure real physical key travel speed (`Δdepth / Δtime`) on strum presses for true touch-sensitive velocity. Computed strum velocities are synchronized automatically with peers in Band Mode.
 

@@ -10,7 +10,7 @@ Select your hardware device in **Settings → Guitar → Guitar device**, then p
 
 ---
 
-## 1. CRKD Guitar (`crkd-gamepad.js` & `crkd-strummer-engine.js`)
+## 1. CRKD Guitar (`crkd-gamepad.js`, `crkd-strummer-engine.js` & `strummer-playback.js`)
 
 Connect a CRKD Les Paul-style controller in PC / standard gamepad mode (or iOS gamepad layout, detected automatically).
 
@@ -53,6 +53,7 @@ Hold any combination of the five neck frets—**Green (G)**, **Red (R)**, **Yell
   * **BOOM-CHICK**: Down alternates bass strings; Up strums treble strings.
   * **ARP_YELLOW / BLUE / ORANGE**: Down plucks the chord bass root; Up advances through the 8 variation-linked arpeggio patterns.
   * **No Frets Held**: Plays muted fretboard noise (or advances/reverses PPTX slides when the presenter is active).
+  * **Strum Velocity**: Hardware guitar controllers use fixed expressive strum velocities (`105` down / `92` up in manual StrumSeq, `102` / `88` in Boom-Chick, and `100` / `86` in Arpeggio modes), while the QWERTY controller supports dynamic velocity curves (`Auto`, `Fixed`, or `HE Keyboard` via WebHID) configurable under **Settings → Keyboard**.
 * **Release Strum Bar**: Mutes Voice 1 strings and Voice 2 pad chords immediately unless **Auto-Hold** is enabled.
 
 ### Arranger, Mixer & Rig Control
@@ -164,3 +165,4 @@ Touch a chord pad on the neck and flick **Paddle A** or **Paddle B** to trigger 
 | **Paddle B Up / Down** (no chord held) | Trigger **Break** / **Fill** |
 | **Tempo Pad (`byte 1 >= 16`) + Pad `1–7`** (stopped) | Recall **Registration 1–7** |
 | **Hardware Key / Capo Change** (paddle neutral) | Syncs Jamin's **Arranger Key** (`C` through `B`) automatically |
+
