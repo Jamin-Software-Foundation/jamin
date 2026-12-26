@@ -88,6 +88,8 @@
 					  <button id="ppt-seq-play-slide-btn" type="button" disabled>Play Slide</button>
 					  <button id="ppt-seq-loop-btn" type="button" aria-pressed="false" title="Loop current slide during Play Slide">Loop: Off</button>
 					  <button id="ppt-export-midi-btn" type="button" disabled>Export MIDI</button>
+					  <button id="ppt-export-chord-pdf-btn" type="button" disabled>Chord PDF</button>
+					  <button id="ppt-export-lead-pdf-btn" type="button" disabled>Lead PDF</button>
 					  <button id="ppt-prev-btn" type="button" disabled>Prev</button>
 					  <span id="ppt-status" style="font-size:0.85rem; white-space:nowrap;">No presentation loaded</span>
 					  <button id="ppt-next-btn" type="button" disabled>Next</button>

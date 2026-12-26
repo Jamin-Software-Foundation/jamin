@@ -59,6 +59,8 @@ export function createPptPresenter({
     displayModeSelect: document.getElementById('ppt-display-mode'),
     exportBtn: document.getElementById('ppt-export-btn'),
     exportMidiBtn: document.getElementById('ppt-export-midi-btn'),
+    exportChordPdfBtn: document.getElementById('ppt-export-chord-pdf-btn'),
+    exportLeadPdfBtn: document.getElementById('ppt-export-lead-pdf-btn'),
     logger,
     getDeckBuffer: () => deckBuffer,
     getDeckName: () => deckName,
