@@ -90,29 +90,45 @@ test('PDF sheet combines all slides and carries timing defaults across time chan
   assert.deepEqual(segments.map(segment => [segment.chord, segment.annotations]), [
     ['C', []], ['G', ['MB']],
   ]);
+  assert.deepEqual(sheet.measures.map(measure => measure.chords.map(({ beat, symbol, durationBeats }) =>
+    [beat, symbol, durationBeats])), [
+    [[0, 'C', 1], [1, 'G', 0.5], [3, 'Am', 3]],
+    [[0, 'F', 6]],
+    [[0, 'Dm', 6]],
+  ]);
 });
 
 test('PDF exports include all slide text, distinguish timing, and paginate long songs', () => {
   const originalDocument = globalThis.document;
   const drawn = [];
+  const positions = [];
   const context = {
     fillRect() {},
-    fillText(text) { drawn.push(text); },
+    fillText(text, x, y) { drawn.push(text); positions.push({ text, x, y }); },
     measureText(text) { return { width: Array.from(text).length * 14 }; },
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    stroke() {},
   };
   const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI////////////////////////////////////////////////////2wBDAVVaWnhpeOuCguv/////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIgAf//Z';
   globalThis.document = {
     createElement() { return { getContext: () => context, toDataURL: () => jpeg }; },
   };
   try {
-    const notes = ['{time: 3/4}\n[*IA][C:1]First', '[G]Second'];
+    const notes = ['{time: 3/4}\n[*IA][C:1]First [G:0.5]More', '[Am]Second'];
     const chordPdf = new Uint8Array(buildChordProPdf(notes));
     assert.equal(new TextDecoder().decode(chordPdf.slice(0, 5)), '%PDF-');
-    assert.ok(drawn.includes('[*IA] C') && drawn.includes('First') && drawn.includes('Second'));
-    assert.ok(!drawn.includes('[*IA] C (1 beat)'));
+    assert.ok(drawn.includes('C') && drawn.some(text => text.trim() === 'First') && drawn.includes('Second'));
+    assert.ok(!drawn.some(text => text.includes('[*')));
     drawn.length = 0;
     buildChordProPdf(notes, { timed: true });
-    assert.ok(drawn.includes('[*IA] C (1 beat)') && drawn.includes('G (3 beats)'));
+    assert.ok(drawn.includes('𝄞'));
+    assert.ok(drawn.includes('C · 1 beat') && drawn.includes('G · 0.5 beats'));
+    assert.ok(!drawn.some(text => text.includes('[*')));
+    const firstBeat = positions.find(item => item.text === 'C · 1 beat');
+    const secondBeat = positions.find(item => item.text === 'G · 0.5 beats');
+    assert.ok(secondBeat.x > firstBeat.x, 'chord labels should follow their beat positions on the staff');
     const longPdf = new Uint8Array(buildChordProPdf([
       Array.from({ length: 100 }, (_, i) => `[C:1]Line ${i}`).join('\n'),
     ]));
