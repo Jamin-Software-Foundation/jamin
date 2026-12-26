@@ -1,6 +1,34 @@
 import { jsPDF } from './vendor/jspdf.bundle.js';
 import { parseChordProSlide } from './chordpro-parser.js';
+import { parseChordSymbol } from './chordpro-chords.js';
 import { compileChordProDeck } from './chordpro-timeline.js';
+
+function buildMeasures(timeline) {
+  const changes = timeline.meterChanges;
+  const end = timeline.totalBeats;
+  if (!Number.isFinite(end)) throw new Error('Invalid song duration.');
+  const measures = [];
+  let beat = 0;
+  let changeIndex = 0;
+  do {
+    while (changeIndex + 1 < changes.length && changes[changeIndex + 1].beat <= beat) changeIndex++;
+    const meter = changes[changeIndex];
+    if (!Number.isFinite(meter.beatsPerBar)) throw new Error('Invalid time signature.');
+    const nextBar = (Math.floor(beat / meter.beatsPerBar + 1e-9) + 1) * meter.beatsPerBar;
+    const nextChange = changes[changeIndex + 1]?.beat ?? Infinity;
+    const next = end === 0 ? meter.beatsPerBar : Math.min(nextBar, nextChange, end);
+    if (next <= beat) throw new Error('Invalid song timing.');
+    measures.push({
+      startBeat: beat,
+      beats: next - beat,
+      beatOffset: beat % meter.beatsPerBar,
+      time: `${meter.beatsPerBar}/${meter.beatUnit}`,
+      chords: [], lyrics: [], sections: [],
+    });
+    beat = next;
+  } while (beat < end);
+  return measures;
+}
 
 export function buildChordProSheet(slideNotes, fallbackTitle = 'Song') {
   const meta = { title: '', artist: '', key: '', tempo: null, time: '' };
@@ -32,20 +60,13 @@ export function buildChordProSheet(slideNotes, fallbackTitle = 'Song') {
   meta.title ||= fallbackTitle;
 
   const timeline = compileChordProDeck(slideNotes);
-  const measureLength = timeline.header.beatsPerBar;
-  const measures = Array.from(
-    { length: Math.max(1, Math.ceil(timeline.totalBeats / measureLength)) },
-    () => ({ chords: [], lyrics: [], sections: [] }),
-  );
-  const measureForBeat = beat => measures[Math.min(
-    Math.floor(beat / measureLength),
-    measures.length - 1,
-  )];
+  const measures = buildMeasures(timeline);
+  const measureForBeat = beat => measures.findLast(measure => measure.startBeat <= beat) ?? measures[0];
 
   for (const { parsed, slideIndex } of parsedSlides) {
     const slideEvents = timeline.events.filter(event => event.slideIndex === slideIndex && event.chord);
     let eventIndex = 0;
-    let currentBeat = timeline.slideStartBeats[slideIndex] ?? 0;
+    let currentBeat = timeline.slideCursorBeats[slideIndex];
 
     for (const line of parsed.lines) {
       if (line.type === 'section') {
@@ -56,31 +77,28 @@ export function buildChordProSheet(slideNotes, fallbackTitle = 'Song') {
 
       for (const segment of line.segments) {
         let chordEvent = null;
-        if (segment.chord) {
-          const matchingIndex = slideEvents.findIndex((event, index) =>
-            index >= eventIndex && event.chord.symbol === segment.chord);
-          if (matchingIndex !== -1) {
-            chordEvent = slideEvents[matchingIndex];
-            eventIndex = matchingIndex + 1;
-            currentBeat = chordEvent.beat;
-            measureForBeat(currentBeat).chords.push({
-              beat: currentBeat % measureLength,
-              symbol: segment.chord,
-              durationBeats: chordEvent.durationBeats,
-            });
-          }
+        if (segment.chord && parseChordSymbol(segment.chord)) {
+          chordEvent = slideEvents[eventIndex++];
+          const measure = measureForBeat(chordEvent.beat);
+          measure.chords.push({
+            beat: chordEvent.beat - measure.startBeat,
+            symbol: segment.chord,
+            durationBeats: chordEvent.durationBeats,
+          });
+          currentBeat = chordEvent.beat + chordEvent.durationBeats;
         }
 
         const lyric = segment.lyric?.trim();
         if (lyric) {
           const beat = chordEvent?.beat ?? slideEvents[eventIndex]?.beat ?? currentBeat;
-          measureForBeat(beat).lyrics.push({ beat: beat % measureLength, text: lyric });
+          const measure = measureForBeat(beat);
+          measure.lyrics.push({ beat: beat - measure.startBeat, text: lyric });
         }
       }
     }
   }
 
-  return { meta, lines, measures, beatsPerBar: measureLength };
+  return { meta, lines, measures };
 }
 
 export function buildChordProPdf(slideNotes, { timed = false, title = 'Song' } = {}) {
@@ -198,90 +216,131 @@ export function buildChordProPdf(slideNotes, { timed = false, title = 'Song' } =
       flush();
     }
   } else {
-    const staffHeight = 56;
-    const staffStartX = margin + 64;
-    const staffEndX = width - margin;
-    const beatWidth = (staffEndX - staffStartX) / sheet.beatsPerBar;
-    const sectionHeight = measure => measure.sections.length * 24;
+    const startX = margin + 12;
+    const endX = width - margin - 12;
     const chordFont = 'bold 23px sans-serif';
+    let measureIndex = 0;
+    let displayedMeter = sheet.meta.time;
+    drawWrapped('Chord durations in beats', '20px sans-serif', 30);
 
-    for (const measure of sheet.measures) {
+    while (measureIndex < sheet.measures.length) {
+      const measures = [sheet.measures[measureIndex++]];
+      if (measureIndex < sheet.measures.length &&
+          !sheet.measures[measureIndex].sections.length &&
+          sheet.measures[measureIndex].time === measures[0].time) {
+        measures.push(sheet.measures[measureIndex++]);
+      }
+      for (const section of measures[0].sections) {
+        ensureSpace(38);
+        drawWrapped(section, 'bold 26px sans-serif', 34);
+      }
+      if (measures[0].time !== displayedMeter) {
+        drawWrapped(`Time: ${measures[0].time}`, '22px sans-serif', 30);
+        displayedMeter = measures[0].time;
+      }
+      const totalBeats = measures.reduce((sum, measure) => sum + measure.beats, 0);
+      const beatWidth = (endX - startX) / totalBeats;
+      const rowStartBeat = measures[0].startBeat;
+      const xAt = (measure, beat) => startX + (measure.startBeat - rowStartBeat + beat) * beatWidth;
       ctx.font = chordFont;
-      const labels = measure.chords.map(chord => {
-        const text = `${chord.symbol} · ${chord.durationBeats} ${chord.durationBeats === 1 ? 'beat' : 'beats'}`;
-        const center = staffStartX + chord.beat * beatWidth;
+      const labels = measures.flatMap(measure => measure.chords.map(chord => {
+        const text = `${chord.symbol} (${chord.durationBeats})`;
+        const anchor = xAt(measure, chord.beat);
         const labelWidth = ctx.measureText(text).width;
-        return { chord, text, center, labelWidth, lane: 0 };
-      }).sort((a, b) => a.center - b.center);
+        if (labelWidth > endX - startX) throw new Error(`Chord label is too long to print: ${chord.symbol}`);
+        const x = Math.min(anchor, endX - labelWidth);
+        return { text, anchor, x, labelWidth, lane: 0 };
+      })).sort((a, b) => a.anchor - b.anchor);
       const laneEnds = [];
       for (const label of labels) {
-        const left = label.center - label.labelWidth / 2;
-        let lane = laneEnds.findIndex(end => end + 10 <= left);
+        let lane = laneEnds.findIndex(end => end + 10 <= label.x);
         if (lane === -1) lane = laneEnds.length;
         label.lane = lane;
-        laneEnds[lane] = label.center + label.labelWidth / 2;
+        laneEnds[lane] = label.x + label.labelWidth;
       }
 
       ctx.font = '24px sans-serif';
-      const lyricItems = measure.lyrics
-        .filter(item => item.text)
-        .map(item => ({
-          ...item,
-          x: staffStartX + item.beat * beatWidth,
-          width: ctx.measureText(item.text).width,
-          lane: 0,
-        }))
-        .sort((a, b) => a.x - b.x);
+      const lyricItems = measures.flatMap(measure => measure.lyrics.map(item => ({
+        ...item, x: xAt(measure, item.beat),
+      })));
       const lyricLaneEnds = [];
+      const fragments = [];
+      let lastLyricLane = 0;
       for (const item of lyricItems) {
-        let lane = lyricLaneEnds.findIndex(end => end + 8 <= item.x);
-        if (lane === -1) lane = lyricLaneEnds.length;
-        item.lane = lane;
-        lyricLaneEnds[lane] = item.x + item.width;
+        let remaining = Array.from(item.text);
+        let x = item.x;
+        let minLane = lastLyricLane;
+        while (remaining.length) {
+          if (endX - x < 36) x = startX;
+          let count = 0;
+          while (count < remaining.length &&
+            ctx.measureText(remaining.slice(0, count + 1).join('')).width <= endX - x) count++;
+          if (!count) throw new Error('Lyric text is too wide to print.');
+          if (count < remaining.length) {
+            const lastSpace = remaining.slice(0, count).lastIndexOf(' ');
+            if (lastSpace > 0) count = lastSpace + 1;
+          }
+          const text = remaining.splice(0, count).join('');
+          const textWidth = ctx.measureText(text).width;
+          let lane = minLane;
+          while (lyricLaneEnds[lane] !== undefined && lyricLaneEnds[lane] + 8 > x) lane++;
+          lyricLaneEnds[lane] = x + textWidth;
+          fragments.push({ text, x, lane });
+          lastLyricLane = lane;
+          minLane = lane + 1;
+          x = startX;
+        }
       }
-      const lyricHeight = Math.max(24, lyricLaneEnds.length * 28);
-      const labelTop = sectionHeight(measure) + 16;
-      const staffTopOffset = sectionHeight(measure) + 48 + laneEnds.length * 26;
-      const lyricTopOffset = staffTopOffset + staffHeight + 18;
-      const systemHeight = lyricTopOffset + lyricHeight + 20;
-      ensureSpace(systemHeight);
+
+      const chartHeight = Math.max(1, laneEnds.length) * 28 + 35;
+      ensureSpace(chartHeight + 28);
       const systemTop = y;
-      const staffTop = systemTop + staffTopOffset;
-
-      ctx.font = 'bold 23px sans-serif';
-      measure.sections.forEach((section, index) => {
-        ctx.fillText(section, margin, systemTop + index * 24);
-      });
-
       ctx.font = chordFont;
       for (const label of labels) {
-        ctx.textAlign = 'center';
-        ctx.fillText(label.text, label.center, systemTop + labelTop + label.lane * 26);
+        ctx.fillText(label.text, label.x, systemTop + label.lane * 28);
       }
-      ctx.textAlign = 'left';
-
-      ctx.font = '72px serif';
-      ctx.fillText('𝄞', margin + 3, staffTop - 19);
+      const lineY = systemTop + Math.max(1, laneEnds.length) * 28 + 4;
       ctx.beginPath();
       ctx.strokeStyle = '#111';
       ctx.lineWidth = 2;
-      for (let line = 0; line < 5; line++) {
-        const lineY = staffTop + line * (staffHeight / 4);
-        ctx.moveTo(staffStartX, lineY);
-        ctx.lineTo(staffEndX, lineY);
+      ctx.moveTo(startX, lineY);
+      ctx.lineTo(endX, lineY);
+      for (const measure of measures) {
+        const barX = xAt(measure, 0);
+        ctx.moveTo(barX, lineY - 8);
+        ctx.lineTo(barX, lineY + 8);
+        const firstBeat = Math.ceil(measure.beatOffset - 1e-9) - measure.beatOffset;
+        for (let beat = firstBeat; beat < measure.beats - 1e-9; beat++) {
+          const x = xAt(measure, beat);
+          ctx.moveTo(x, lineY - 3);
+          ctx.lineTo(x, lineY + 3);
+        }
       }
-      for (const x of [staffStartX, staffEndX]) {
-        ctx.moveTo(x, staffTop);
-        ctx.lineTo(x, staffTop + staffHeight);
+      ctx.moveTo(endX, lineY - 8);
+      ctx.lineTo(endX, lineY + 8);
+      for (const label of labels) {
+        ctx.moveTo(label.anchor, lineY - 5);
+        ctx.lineTo(label.anchor, lineY + 5);
       }
       ctx.stroke();
 
-      ctx.font = '24px sans-serif';
-      for (const item of lyricItems) {
-        const maxWidth = Math.max(1, staffEndX - item.x);
-        ctx.fillText(item.text, item.x, systemTop + lyricTopOffset + item.lane * 28, maxWidth);
+      ctx.font = '18px sans-serif';
+      for (const measure of measures) {
+        const firstBeat = Math.ceil(measure.beatOffset - 1e-9) - measure.beatOffset;
+        for (let beat = firstBeat; beat < measure.beats - 1e-9; beat++) {
+          ctx.fillText(String(Math.round(measure.beatOffset + beat) + 1), xAt(measure, beat), lineY + 9);
+        }
       }
-      y = systemTop + systemHeight;
+      y = systemTop + chartHeight;
+      for (let lane = 0; lane < lyricLaneEnds.length; lane++) {
+        ensureSpace(28);
+        ctx.font = '24px sans-serif';
+        for (const fragment of fragments.filter(item => item.lane === lane)) {
+          ctx.fillText(fragment.text, fragment.x, y);
+        }
+        y += 28;
+      }
+      y += 20;
     }
   }
   // Flush the final canvas without adding a blank page to the PDF.

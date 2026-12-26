@@ -30,10 +30,11 @@ timeline; it does not play the exported MIDI file.
 4. **Export MIDI** downloads a `.mid` built from the current notes, including
    unsaved edits. Save Notes or export the PPTX separately to persist notes.
    **Chord PDF** downloads chords above lyrics from all slides. **Lead PDF**
-   lays timed chord symbols over a treble-clef staff, with lyrics below; it has
-   no melody notes. Both omit arranger control annotations, use the original,
-   untransposed notes, and include unsaved edits. The PDFs are image-based,
-   not selectable text.
+   shows up to two measures per line on a beat-proportional timeline, with
+   bar lines, beat numbers, chord durations in parentheses, and lyrics below.
+   It contains no melody notation. Both omit arranger control annotations, use
+   the original, untransposed notes, and include unsaved edits. The PDFs are
+   image-based, not selectable text.
 
 ## Example
 
