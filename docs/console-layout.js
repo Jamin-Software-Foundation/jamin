@@ -8,7 +8,7 @@
     consoleElement.innerHTML = `
         <div class="topline"><span id="app-version">JAMIN</span><span>A WEB AUDIO LIVE MUSIC ARRANGER</span><button type="button" class="theme-toggle" id="btn-theme"></button></div>
         <div class="console-grid">
-            <section class="panel-head browse-head" id="head-global" data-browse="band" tabindex="0" role="button"><small>System / Band chat</small><strong>GLOBAL</strong><select id="reg-select" aria-label="Registration"></select></section>
+            <section class="panel-head browse-head" id="head-global" data-browse="band" tabindex="0" role="button"><small>System / Band Session</small><strong>GLOBAL</strong><select id="reg-select" aria-label="Registration"></select></section>
             <section class="panel-head browse-head" data-browse="style" tabindex="0" role="button"><small>Style / <span id="style-category">No category</span></small><strong id="style-name">SELECT A STYLE</strong><span id="style-tempo"></span></section>
             <section class="panel-head teal browse-head" data-browse="voice1" tabindex="0" role="button"><small>SoundFont / Voice 1</small><strong id="voice1-name">NO VOICE SELECTED</strong></section>
             <section class="panel-head browse-head" data-browse="voice2" tabindex="0" role="button"><small>SoundFont / Voice 2</small><strong id="voice2-name">NO VOICE SELECTED</strong></section>
@@ -32,7 +32,7 @@
 				<div class="patch-list" id="voice2-browser" hidden></div>
 				<div id="rig-browser" hidden></div>				
                 <div id="band-browser" hidden>
-                    <p id="band-status" role="status">Not in a band session.</p>
+                    <p id="band-status" role="status" hidden>Not in a band session.</p>
                     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
                         <div>
                             <label for="band-role">Your role</label>
@@ -81,6 +81,9 @@
 					  <button id="ppt-new-btn" type="button">New Deck</button>
 					  <button id="ppt-audience-btn" type="button">2nd Screen</button>
 					  <button id="ppt-export-btn" type="button" disabled>Export</button>
+					  <button id="ppt-export-midi-btn" type="button" disabled>Export MIDI</button>
+					  <button id="ppt-export-chord-pdf-btn" type="button" disabled>Chord PDF</button>
+					  <button id="ppt-export-lead-pdf-btn" type="button" disabled>Lead PDF</button>					  
 					  <button id="ppt-delete-btn" type="button" disabled>Delete</button>
 					</div>
 					<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
@@ -88,12 +91,9 @@
 					  <button id="ppt-video-btn" type="button" disabled>Create Video</button>
 					  <button id="ppt-seq-play-slide-btn" type="button" disabled>Play Slide</button>
 					  <button id="ppt-seq-loop-btn" type="button" aria-pressed="false" title="Loop current slide during Play Slide">Loop: Off</button>
-					  <button id="ppt-export-midi-btn" type="button" disabled>Export MIDI</button>
-					  <button id="ppt-export-chord-pdf-btn" type="button" disabled>Chord PDF</button>
-					  <button id="ppt-export-lead-pdf-btn" type="button" disabled>Lead PDF</button>
 					  <button id="ppt-prev-btn" type="button" disabled>Prev</button>
+					  <button id="ppt-next-btn" type="button" disabled>Next</button>					  
 					  <span id="ppt-status" style="font-size:0.85rem; white-space:nowrap;">No presentation loaded</span>
-					  <button id="ppt-next-btn" type="button" disabled>Next</button>
 					  <button id="ppt-save-notes-btn" type="button" disabled>Save Notes</button>
 					  <select id="ppt-display-mode" aria-label="Slide lyrics mode" style="width:auto;">
 						<option value="lyrics-chords">Lyrics + Chords</option>
@@ -241,7 +241,7 @@
     };
 
 	const browserViews = { style: 'style-browser', voice1: 'voice1-split', voice2: 'voice2-browser', rig: 'rig-browser', band: 'band-browser', ppt: 'ppt-browser', storage: 'storage-browser', styleEdit: 'style-editor-browser', settings: 'settings-browser' };
-	const browserTitles = { style: 'Styles', voice1: 'Voice 1', voice2: 'Voice 2', rig: 'Guitar Pedalboard & IR Cabinet', band: 'Band chat', ppt: 'PPT Presenter', storage: 'IndexedDB Asset Storage', styleEdit: 'Style Editor', settings: 'Settings' };
+	const browserTitles = { style: 'Styles', voice1: 'Voice 1', voice2: 'Voice 2', rig: 'Guitar Pedalboard & IR Cabinet', band: 'Band Session', ppt: 'PPT Presenter', storage: 'IndexedDB Asset Storage', styleEdit: 'Style Editor', settings: 'Settings' };
 	window.currentBrowserView = 'style';
 	window.showBrowser = view => {
 		window.currentBrowserView = view;
