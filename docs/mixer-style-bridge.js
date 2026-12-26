@@ -9,6 +9,7 @@ export const noteNames = Array.of('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#
 export function createMixerController({ getAudio, getRootDir, moqBroadcaster, bridgeRef, getBand }) {
   let mixer = null;
   let insertOut = null;
+  let outputLimiter = null;
   const channelNames = Array.of('drums', 'bass', 'chords', 'voice1', 'voice2', 'master');
   const mixerState = Object.fromEntries(channelNames.map(n => Array.of(n, { volume: 1, muted: false })));
   const getChannelGain = (n) => (mixerState[n].muted ? 0 : mixerState[n].volume * (n === 'voice1' || n === 'voice2' ? 2.8 : 1));
@@ -28,6 +29,7 @@ export function createMixerController({ getAudio, getRootDir, moqBroadcaster, br
     limiter.threshold.value = -3; limiter.knee.value = 6; limiter.ratio.value = 12;
     limiter.attack.value = 0.003; limiter.release.value = 0.15;
     insertOut.master.connect(limiter); limiter.connect(audioCtx.destination);
+    outputLimiter = limiter;
     moqBroadcaster.attach(audioCtx, limiter);
     for (const n of Array.of('drums', 'bass', 'chords', 'voice1', 'voice2')) insertOut[n].connect(mixer.master);
     return mixer;
@@ -66,7 +68,18 @@ export function createMixerController({ getAudio, getRootDir, moqBroadcaster, br
     mute.addEventListener('click', () => { mixerState[n].muted = !mixerState[n].muted; update(); getBand()?.publishState('mixer'); });
   }
 
-  return { getMixer: () => mixer, ensureMixer, mixerState, mixerUpdaters, getWamRack: () => wamRack };
+  function createRecordingDestination() {
+    const audioCtx = getAudio();
+    ensureMixer();
+    const destination = audioCtx.createMediaStreamDestination();
+    outputLimiter.connect(destination);
+    return {
+      stream: destination.stream,
+      disconnect: () => outputLimiter.disconnect(destination),
+    };
+  }
+
+  return { getMixer: () => mixer, ensureMixer, createRecordingDestination, mixerState, mixerUpdaters, getWamRack: () => wamRack };
 }
 
 export function createStyleAndTransportController({

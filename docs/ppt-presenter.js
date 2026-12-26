@@ -18,6 +18,7 @@ export function createPptPresenter({
   const prevBtn = document.getElementById('ppt-prev-btn');
   const nextBtn = document.getElementById('ppt-next-btn');
   const seqPlayBtn = document.getElementById('ppt-seq-play-btn');
+  const videoBtn = document.getElementById('ppt-video-btn');
   const seqPlaySlideBtn = document.getElementById('ppt-seq-play-slide-btn');
   const deleteBtn = document.getElementById('ppt-delete-btn');
   const statusEl = document.getElementById('ppt-status');
@@ -32,12 +33,13 @@ export function createPptPresenter({
   let currentSlide = 0;
   let totalSlides = 0;
   let suppressTransportReset = false;
+  let videoCaptureActive = false;
 
   let renderQueue = Promise.resolve();
 
   function renderSlideSafe(index) {
     renderQueue = renderQueue.then(async () => {
-      if (!viewer || !isLoaded || document.getElementById('ppt-browser').hidden) return;
+      if (!viewer || !isLoaded || (document.getElementById('ppt-browser').hidden && !videoCaptureActive)) return;
       const ctx = canvas.getContext('2d');
       if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
       await viewer.renderSlide(index);
@@ -89,7 +91,7 @@ export function createPptPresenter({
   }
 
   async function resizeCanvas() {
-    if (!viewer || !isLoaded || document.getElementById('ppt-browser').hidden) return;
+    if (!viewer || !isLoaded || (document.getElementById('ppt-browser').hidden && !videoCaptureActive)) return;
     if (stageEl.clientWidth === 0 || stageEl.clientHeight === 0) return;
 
     const dpr = window.devicePixelRatio || 1;
@@ -123,7 +125,7 @@ export function createPptPresenter({
     nextBtn.title = isLastSlide ? 'Add a new blank slide' : 'Next slide';
     notes.syncSlide(clamped);
 
-    if (!document.getElementById('ppt-browser').hidden) {
+    if (!document.getElementById('ppt-browser').hidden || videoCaptureActive) {
       clearCanvasSurface();
       await renderSlideSafe(clamped);
     }
@@ -133,6 +135,7 @@ export function createPptPresenter({
   async function loadArrayBuffer(buffer, name = 'presentation.pptx') {
     try {
       isLoaded = false;
+      if (videoBtn) videoBtn.disabled = true;
       deckBuffer = buffer;
       deckName = name;
       viewer = new PPTXViewer({ canvas });
@@ -147,6 +150,7 @@ export function createPptPresenter({
       if (newBtn) newBtn.disabled = true;
       if (seqPlayBtn) seqPlayBtn.disabled = false;
       if (seqPlaySlideBtn) seqPlaySlideBtn.disabled = false;
+      if (videoBtn) videoBtn.disabled = false;
 
       await notes.loadFromBuffer(deckBuffer, totalSlides);
       await resizeCanvas();
@@ -186,6 +190,7 @@ export function createPptPresenter({
     if (newBtn) newBtn.disabled = false;
     if (seqPlayBtn) seqPlayBtn.disabled = true;
     if (seqPlaySlideBtn) seqPlaySlideBtn.disabled = true;
+    if (videoBtn) videoBtn.disabled = true;
     notes.clear();
     statusEl.textContent = 'No presentation loaded';
 
@@ -258,6 +263,9 @@ export function createPptPresenter({
     isActive: () => window.currentBrowserView === 'ppt' || audience.isOpen(),
     getSlideNotes: notes.getSlideNotes,
     getCurrentSlideNote: notes.getCurrentSlideNote,
+    getDeckName: () => deckName,
+    isLoaded: () => isLoaded,
+    setVideoCaptureActive: active => { videoCaptureActive = Boolean(active); },
     hasUnsavedNotes: notes.hasUnsavedNotes,
     nextSlide: () => queueMicrotask(() => goToSlide(currentSlide + 1)),
     prevSlide: () => queueMicrotask(() => goToSlide(currentSlide - 1)),

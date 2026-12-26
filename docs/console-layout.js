@@ -85,6 +85,7 @@
 					</div>
 					<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
 					  <button id="ppt-seq-play-btn" type="button">Play Song</button>
+					  <button id="ppt-video-btn" type="button" disabled>Create Video</button>
 					  <button id="ppt-seq-play-slide-btn" type="button" disabled>Play Slide</button>
 					  <button id="ppt-seq-loop-btn" type="button" aria-pressed="false" title="Loop current slide during Play Slide">Loop: Off</button>
 					  <button id="ppt-export-midi-btn" type="button" disabled>Export MIDI</button>
