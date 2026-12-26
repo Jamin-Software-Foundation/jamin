@@ -22,7 +22,7 @@ let audioCtx = null, rootDirJson = null, rigBridge = null, band = null, midi = n
 const styleGroups = new Map(), styleView = { open: null }, bridgeRef = { strummer: null };
 const getAudio = () => (audioCtx ||= new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }));
 const moqBroadcaster = new MoqBroadcaster();
-const { getMixer, ensureMixer, mixerState, mixerUpdaters, getWamRack } = createMixerController({
+const { getMixer, ensureMixer, createRecordingDestination, mixerState, mixerUpdaters, getWamRack } = createMixerController({
   getAudio, getRootDir: () => rootDirJson, moqBroadcaster, bridgeRef, getBand: () => band
 });
 
@@ -78,7 +78,10 @@ const { strummer } = guitar;
 const voiceRouting = createControllerVoiceRouting(strummer.voice, () => midi?.clearActiveNotes(true));
 bridgeRef.strummer = strummer;
 
-createPptSequencerBridge({ getAudio, arranger, pptPresenter, voices, strummer, keyInput, tempoInput, getBand: () => band, logger });
+createPptSequencerBridge({
+  getAudio, arranger, pptPresenter, voices, strummer, keyInput, tempoInput,
+  createRecordingDestination, getBand: () => band, logger
+});
 
 const styleCtrl = createStyleAndTransportController({
   getAudio, getRootDir: () => rootDirJson, styleGroups, styleView, arranger, kstMidiEngine,

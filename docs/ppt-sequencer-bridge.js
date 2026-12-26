@@ -1,5 +1,6 @@
 // docs/ppt-sequencer-bridge.js
 import { createChordProSequencer } from './chordpro-sequencer.js';
+import { createPptVideoRecorder } from './ppt-video-export.js';
 
 export function createPptSequencerBridge({
   getAudio,
@@ -9,15 +10,18 @@ export function createPptSequencerBridge({
   strummer,
   keyInput,
   tempoInput,
+  createRecordingDestination,
   getBand = () => null,
   logger = () => {},
 } = {}) {
   const seqPlayBtn = document.getElementById('ppt-seq-play-btn');
+  const videoBtn = document.getElementById('ppt-video-btn');
   const seqPlaySlideBtn = document.getElementById('ppt-seq-play-slide-btn');
   const seqLoopBtn = document.getElementById('ppt-seq-loop-btn');
 
   let playingFromSlide = false;
   let loopSlide = false;
+  let videoRecorder = null;
 
   const chordProSeq = createChordProSequencer({
     getAudio,
@@ -41,8 +45,36 @@ export function createPptSequencerBridge({
         seqPlaySlideBtn.textContent = isPlaying && playingFromSlide ? 'Stop Slide' : 'Play Slide';
         seqPlaySlideBtn.classList.toggle('active', isPlaying && playingFromSlide);
       }
+      if (!isPlaying) videoRecorder?.onPlaybackStopped();
     },
   });
+
+  if (videoBtn) {
+    videoRecorder = createPptVideoRecorder({
+      button: videoBtn,
+      canvas: document.getElementById('ppt-presenter-canvas'),
+      getAudio,
+      createRecordingDestination,
+      getDeckName: () => pptPresenter.getDeckName(),
+      canRecord: () => pptPresenter.isLoaded(),
+      goToFirstSlide: () => pptPresenter.goToSlide(0),
+      onRecordingStateChange: active => pptPresenter.setVideoCaptureActive(active),
+      beforeStart: () => {
+        if (getBand()?.active() && !getBand().isLeader()) {
+          throw new Error('Only the band leader can create a PPT song video.');
+        }
+        if (chordProSeq.isPlaying()) chordProSeq.stop();
+        if (arranger.getState().isPlaying) arranger.stopImmediate();
+      },
+      startSong: () => {
+        playingFromSlide = false;
+        chordProSeq.start({ fromCurrentSlide: false });
+        return chordProSeq.isPlaying();
+      },
+      stopSong: () => chordProSeq.stop(),
+      logger,
+    });
+  }
 
   if (seqLoopBtn) {
     seqLoopBtn.addEventListener('click', () => {
