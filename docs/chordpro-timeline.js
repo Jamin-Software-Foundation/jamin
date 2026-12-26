@@ -22,6 +22,8 @@ export function compileChordProDeck(slideNotes = []) {
 
   const events = [];
   const slideStartBeats = new Array(slideNotes.length).fill(null);
+  const slideCursorBeats = [];
+  const meterChanges = [{ beat: 0, beatsPerBar: 4, beatUnit: 4 }];
   let cursorBeat = 0;
   let hasExplicitStart = false;
   let startBeat = 0;
@@ -30,6 +32,7 @@ export function compileChordProDeck(slideNotes = []) {
   for (let slideIndex = 0; slideIndex < slideNotes.length; slideIndex++) {
     const raw = slideNotes[slideIndex] ?? '';
     let slideRecorded = false;
+    slideCursorBeats.push(cursorBeat);
 
     const ensureSlideStart = () => {
       if (!slideRecorded) {
@@ -57,6 +60,7 @@ export function compileChordProDeck(slideNotes = []) {
           if (num > 0 && den > 0) {
             header.beatsPerBar = num;
             header.beatUnit = den;
+            meterChanges.push({ beat: cursorBeat, beatsPerBar: num, beatUnit: den });
           }
         } else if (name === 'start_accomp' && !hasExplicitStart) {
           hasExplicitStart = true;
@@ -124,6 +128,8 @@ export function compileChordProDeck(slideNotes = []) {
     header,
     events,
     slideStartBeats,
+    slideCursorBeats,
+    meterChanges,
     startBeat,
     stopBeat: stopBeat ?? cursorBeat,
     totalBeats: cursorBeat,

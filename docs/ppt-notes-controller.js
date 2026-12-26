@@ -2,6 +2,7 @@
 import { readAllSlideNotes, writeAllSlideNotes } from './ppt-notes-zip.js';
 import { renderNotesIntoSlides } from './ppt-slide-renderer.js';
 import { buildChordProMidiBytes } from './chordpro-midi-export.js';
+import { buildChordProPdf } from './chordpro-pdf-export.js';
 
 export function createPptNotesController({
   notesEditor,
@@ -9,6 +10,8 @@ export function createPptNotesController({
   displayModeSelect,
   exportBtn,
   exportMidiBtn,
+  exportChordPdfBtn,
+  exportLeadPdfBtn,
   logger = () => {},
   getDeckBuffer,
   getDeckName,
@@ -136,6 +139,24 @@ export function createPptNotesController({
     });
   }
 
+  for (const [button, timed] of [[exportChordPdfBtn, false], [exportLeadPdfBtn, true]]) {
+    button?.addEventListener('click', () => {
+      try {
+        const baseName = getDeckName().replace(/\.pptx$/i, '');
+        const bytes = buildChordProPdf(slideNotes, { timed, title: baseName });
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${baseName}-${timed ? 'lead' : 'chords'}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+        logger(`Exported PDF: ${a.download}`);
+      } catch (err) {
+        logger(`PDF export failed: ${err.message}`);
+      }
+    });
+  }
+
   return {
     rerenderSlides,
     appendEmptySlide() {
@@ -150,6 +171,8 @@ export function createPptNotesController({
       if (saveNotesBtn) saveNotesBtn.disabled = true;
       if (exportBtn) exportBtn.disabled = false;
       if (exportMidiBtn) exportMidiBtn.disabled = false;
+      if (exportChordPdfBtn) exportChordPdfBtn.disabled = false;
+      if (exportLeadPdfBtn) exportLeadPdfBtn.disabled = false;
       if (getTranspose() !== 0) {
         await rerenderSlides();
       }
@@ -163,6 +186,8 @@ export function createPptNotesController({
       if (saveNotesBtn) saveNotesBtn.disabled = true;
       if (exportBtn) exportBtn.disabled = true;
       if (exportMidiBtn) exportMidiBtn.disabled = true;
+      if (exportChordPdfBtn) exportChordPdfBtn.disabled = true;
+      if (exportLeadPdfBtn) exportLeadPdfBtn.disabled = true;
       if (notesEditor) {
         notesEditor.value = '';
         notesEditor.disabled = true;

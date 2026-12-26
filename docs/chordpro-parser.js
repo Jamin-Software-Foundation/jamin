@@ -3,7 +3,7 @@
 const DIRECTIVE_RE = /^\{([^}:]+)(?::\s*(.*?))?\s*\}$/;
 const BRACKET_TOKEN_RE = /\[([^\]]+)\]/g;
 
-export function parseChordProSlide(rawText) {
+export function parseChordProSlide(rawText, { includeDurations = false, beatsPerBar = 4 } = {}) {
   const meta = {
     title: '',
     artist: '',
@@ -31,7 +31,11 @@ export function parseChordProSlide(rawText) {
       else if (name === 'artist') meta.artist = value;
       else if (name === 'key') meta.key = value;
       else if (name === 'tempo') meta.tempo = Number(value) || null;
-      else if (name === 'time') meta.time = value;
+      else if (name === 'time') {
+        meta.time = value;
+        const [numerator, denominator] = value.split('/').map(Number);
+        if (numerator > 0 && denominator > 0) beatsPerBar = numerator;
+      }
       else if (name === 'stylecode') meta.stylecode = Number(value) || null;
       else if (name === 'soc' || name === 'start_of_chorus') inChorus = true;
       else if (name === 'eoc' || name === 'end_of_chorus') inChorus = false;
@@ -51,6 +55,7 @@ export function parseChordProSlide(rawText) {
     const segments = [];
     let lastIndex = 0;
     let pendingChord = null;
+    let pendingDuration = null;
     let pendingAnnotations = [];
 
     BRACKET_TOKEN_RE.lastIndex = 0;
@@ -60,27 +65,44 @@ export function parseChordProSlide(rawText) {
       if (textBefore.length > 0) {
         segments.push({
           chord: pendingChord,
+          ...(includeDurations ? { durationBeats: pendingDuration } : {}),
           annotations: pendingAnnotations,
           lyric: textBefore,
         });
         pendingChord = null;
+        pendingDuration = null;
         pendingAnnotations = [];
       }
 
       const token = match[1].trim();
       if (token.startsWith('*')) {
+        if (includeDurations && pendingChord !== null) {
+          segments.push({
+            chord: pendingChord,
+            durationBeats: pendingDuration,
+            annotations: pendingAnnotations,
+            lyric: inInstrumental ? ' — ' : ' ',
+          });
+          pendingChord = null;
+          pendingDuration = null;
+          pendingAnnotations = [];
+        }
         pendingAnnotations.push(token.slice(1));
       } else {
-        const [chordName] = token.split(':');
+        const [chordName, rawBeats] = token.split(':');
         if (pendingChord !== null) {
           segments.push({
             chord: pendingChord,
+            ...(includeDurations ? { durationBeats: pendingDuration } : {}),
             annotations: pendingAnnotations,
             lyric: inInstrumental ? ' — ' : ' ',
           });
           pendingAnnotations = [];
         }
         pendingChord = chordName.trim();
+        pendingDuration = rawBeats === undefined
+          ? beatsPerBar
+          : Math.max(0.25, Number(rawBeats) || beatsPerBar);
       }
       lastIndex = BRACKET_TOKEN_RE.lastIndex;
     }
@@ -89,6 +111,7 @@ export function parseChordProSlide(rawText) {
     if (trailingText.length > 0 || pendingChord !== null || pendingAnnotations.length > 0) {
       segments.push({
         chord: pendingChord,
+        ...(includeDurations ? { durationBeats: pendingDuration } : {}),
         annotations: pendingAnnotations,
         lyric: trailingText || (inInstrumental ? ' —' : ''),
       });

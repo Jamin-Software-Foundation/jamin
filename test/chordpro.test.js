@@ -10,6 +10,7 @@ import { JSZip } from '../docs/vendor/pptx-viewer.bundle.js';
 import { createBlankPptx } from '../docs/ppt-deck-builder.js';
 import { renderNotesIntoSlides } from '../docs/ppt-slide-renderer.js';
 import { parseTransposeSemitones, transposeChord, transposeParsedSlide } from '../docs/chord-transposer.js';
+import { buildChordProPdf, buildChordProSheet } from '../docs/chordpro-pdf-export.js';
 
 
 function readMidi(bytes) {
@@ -66,6 +67,111 @@ test('slide parser preserves lyrics, chords, annotations and display sections', 
   assert.equal(parsed.lines[1].inChorus, true);
   assert.equal(parsed.lines[2].inInstrumental, true);
   assert.deepEqual(parsed.lines[2].segments.map(segment => segment.chord), ['Cm', 'F7']);
+});
+
+test('PDF sheet combines all slides and carries timing defaults across time changes', () => {
+  const sheet = buildChordProSheet([
+    '{title: Song}\n{artist: Player}\n{time: 3/4}\n[C:1]Hello [G:0.5]world',
+    '',
+    '{comment: Chorus}\n[Am]Again\n{time: 6/8}\n[F:0]More',
+    '[Dm]End',
+  ], 'Deck name');
+  assert.deepEqual(sheet.meta, { title: 'Song', artist: 'Player', key: '', tempo: null, time: '3/4' });
+  assert.deepEqual(sheet.lines.filter(line => line.segments?.length).flatMap(line =>
+    line.segments.filter(segment => segment.chord).map(segment =>
+      [segment.chord, segment.durationBeats, segment.lyric])), [
+    ['C', 1, 'Hello '], ['G', 0.5, 'world'], ['Am', 3, 'Again'],
+    ['F', 6, 'More'], ['Dm', 6, 'End'],
+  ]);
+  assert.ok(sheet.lines.some(line => line.type === 'section' && line.text === 'Chorus'));
+  assert.equal(buildChordProSheet(['Words only'], 'Deck name').meta.title, 'Deck name');
+  assert.throws(() => buildChordProSheet(['', '{title: Empty}\n# comment']), /No ChordPro content/);
+  const segments = buildChordProSheet(['[C:1][*MB][G:1]Words']).lines[0].segments;
+  assert.deepEqual(segments.map(segment => [segment.chord, segment.annotations]), [
+    ['C', []], ['G', ['MB']],
+  ]);
+  assert.deepEqual(sheet.measures.map(measure => measure.chords.map(({ beat, symbol, durationBeats }) =>
+    [beat, symbol, durationBeats])), [
+    [[0, 'C', 1], [1, 'G', 0.5]],
+    [[0, 'Am', 3]],
+    [[0, 'F', 6]],
+    [[0, 'Dm', 6]],
+  ]);
+  assert.deepEqual(sheet.measures.map(({ startBeat, beats, time }) => [startBeat, beats, time]), [
+    [0, 3, '3/4'], [3, 3, '3/4'], [6, 6, '6/8'], [12, 6, '6/8'],
+  ]);
+  const repeated = buildChordProSheet(['[C:2]Repeated', '[C:2]Repeated']);
+  assert.deepEqual(repeated.measures.map(measure => measure.chords.map(chord => chord.symbol)), [['C'], ['C']]);
+  const partial = buildChordProSheet(['{time:4/4}\n[C:1.5]A\n{time:3/4}\n[G:1]B']);
+  assert.deepEqual(partial.measures.map(({ startBeat, beats, beatOffset, time }) =>
+    [startBeat, beats, beatOffset, time]), [[0, 1.5, 0, '4/4'], [1.5, 1.5, 1.5, '3/4']]);
+});
+
+test('PDF exports include all slide text, distinguish timing, and paginate long songs', () => {
+  const originalDocument = globalThis.document;
+  const drawn = [];
+  const positions = [];
+  let pageIndex = 0;
+  const context = {
+    fillRect() {},
+    fillText(text, x, y) { drawn.push(text); positions.push({ text, x, y, page: pageIndex }); },
+    measureText(text) { return { width: Array.from(text).length * 14 }; },
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    stroke() {},
+  };
+  const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI////////////////////////////////////////////////////2wBDAVVaWnhpeOuCguv/////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIgAf//Z';
+  globalThis.document = {
+    createElement() { pageIndex++; return { getContext: () => context, toDataURL: () => jpeg }; },
+  };
+  try {
+    const notes = ['{time: 4/4}\n[*IA][C:1]First [G:0.5]More [Am:2.5]Even more', '[F]Second'];
+    const chordPdf = new Uint8Array(buildChordProPdf(notes));
+    assert.equal(new TextDecoder().decode(chordPdf.slice(0, 5)), '%PDF-');
+    assert.ok(drawn.includes('C') && drawn.some(text => text.trim() === 'First') && drawn.includes('Second'));
+    assert.ok(!drawn.some(text => text.includes('[*')));
+    drawn.length = 0;
+    buildChordProPdf(notes, { timed: true });
+    assert.ok(!drawn.includes('𝄞'));
+    assert.ok(drawn.includes('C (1)') && drawn.includes('G (0.5)') && drawn.includes('F (4)'));
+    assert.ok(!drawn.some(text => text.includes('[*')));
+    const firstBeat = positions.find(item => item.text === 'C (1)');
+    const secondBeat = positions.find(item => item.text === 'G (0.5)');
+    const thirdBeat = positions.find(item => item.text === 'Am (2.5)');
+    const nextBar = positions.find(item => item.text === 'F (4)');
+    assert.equal(firstBeat.y, nextBar.y, 'multiple measures should share a line');
+    assert.equal((thirdBeat.x - firstBeat.x) / (secondBeat.x - firstBeat.x), 1.5);
+    assert.equal((nextBar.x - firstBeat.x) / (secondBeat.x - firstBeat.x), 4);
+    drawn.length = 0;
+    positions.length = 0;
+    const lyric = 'A long line of lyrics '.repeat(24).trim();
+    buildChordProPdf([`[C:3.75]one [G:0.25]${lyric}`], { timed: true });
+    const rebuilt = positions.filter(item => lyric.includes(item.text) && item.text !== 'one')
+      .map(item => item.text).join('');
+    assert.equal(rebuilt, lyric, 'wrapping must not lose or compress lyric text');
+    assert.ok(positions.filter(item => item.text && lyric.includes(item.text)).length > 1);
+    drawn.length = 0;
+    buildChordProPdf(['{time: 3/4}\n[C]First\n{time: 6/8}\n[F]Second'], { timed: true });
+    assert.ok(drawn.includes('Time: 6/8'));
+    drawn.length = 0;
+    const longPdf = new Uint8Array(buildChordProPdf([
+      Array.from({ length: 100 }, (_, i) => `[C:1]Line ${i}`).join('\n'),
+    ]));
+    const pages = new TextDecoder('latin1').decode(longPdf).match(/\/Type \/Page\b/g);
+    assert.ok(pages.length > 1);
+    assert.ok(drawn.includes('Line 99'));
+    drawn.length = 0;
+    positions.length = 0;
+    const lengthyLead = new Uint8Array(buildChordProPdf([
+      Array.from({ length: 100 }, (_, i) => `[C:1]Line ${i}`).join('\n'),
+    ], { timed: true }));
+    assert.ok(new TextDecoder('latin1').decode(lengthyLead).match(/\/Type \/Page\b/g).length > 1);
+    assert.ok(drawn.includes('Line 99'));
+    assert.ok(positions.find(item => item.text === 'Line 99').page > positions.find(item => item.text === 'Line 0').page);
+  } finally {
+    globalThis.document = originalDocument;
+  }
 });
 
 test('chord symbols map accidentals, quality and slash bass to arranger pitches', () => {
