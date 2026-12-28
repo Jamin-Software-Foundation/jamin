@@ -127,6 +127,8 @@ Guitar settings select CRKD, LiberLive or NeoUke, initial play mode, strum/hold 
 
 ### Importing assets
 
+Use **Import** to select a MIDI-only `.KST` file directly. It appears in the **Default** style category; audio styles and their loop dependencies must be imported together in a ZIP.
+
 Use **Import** to select a ZIP containing:
 
 - `USER_STYLE/` - `.KST` styles
