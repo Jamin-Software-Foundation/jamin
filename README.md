@@ -77,6 +77,9 @@ On a phone, use **Browse**, **Setup**, **Sound**, **Mixer**, and **Play** to swi
 
 Select a style and open **Style Edit** to replace drum parts with matching parts from other
 tempo-compatible LiveDrum folders, or choose tempo-compatible RealBass and RealChord variations.
+For MIDI-only selections, the **Style tempo** slider changes the saved default BPM. Selecting
+any audio drum, bass, or chord loop locks the slider; remove all audio selections to change it
+again. Available audio folders are filtered to the selected tempo.
 **Save** overwrites the style in browser storage after confirmation; **Save As** creates and
 selects a named copy. When drum parts change, the editor stores a new LiveDrum folder in
 IndexedDB using the original folder name plus a short edit suffix, and points the KST to it;

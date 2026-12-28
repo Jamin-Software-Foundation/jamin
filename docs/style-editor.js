@@ -21,15 +21,17 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPrev
 
   function baseDrumOptions(tempo, current) {
     const names = modelingFolders(getRootDir(), 'LiveDrum').map(f => f.name).filter(n => parseFolderTempo(n) === tempo).sort((a, b) => a.localeCompare(b));
-    if (current && !names.includes(current)) names.unshift(current);
-    return `<option value="">(None — MIDI Drums)</option>` + names.map(n => `<option value="${esc(n)}"${n === current ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    const incompatible = current && !names.includes(current) ? `<option value="${esc(current)}" selected disabled>${esc(current)} (incompatible tempo or unavailable)</option>` : '';
+    return `<option value="">(None — MIDI Drums)</option>` + incompatible + names.map(n => `<option value="${esc(n)}"${n === current ? ' selected' : ''}>${esc(n)}</option>`).join('');
   }
 
   function folderOptions(type, tempo, current, allowSame) {
     const names = modelingFolders(getRootDir(), type).map(f => f.name).filter(n => parseFolderTempo(n) === tempo).sort((a, b) => a.localeCompare(b));
-    if (current && current !== SAME_AS_A && current !== MIDI_STEM && !names.includes(current)) names.unshift(current);
     const options = [`<option value="${MIDI_STEM}"${current === MIDI_STEM || !current ? ' selected' : ''}>(None — MIDI ${type === 'RealBass' ? 'Bass' : 'Chords'})</option>`];
     if (allowSame) options.push(`<option value="${SAME_AS_A}"${current === SAME_AS_A ? ' selected' : ''}>(same as ARRA)</option>`);
+    if (current && current !== SAME_AS_A && current !== MIDI_STEM && !names.includes(current)) {
+      options.push(`<option value="${esc(current)}" selected disabled>${esc(current)} (incompatible tempo or unavailable)</option>`);
+    }
     for (const name of names) options.push(`<option value="${esc(name)}"${name === current ? ' selected' : ''}>${esc(name)}</option>`);
     return options.join('');
   }
@@ -75,7 +77,10 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPrev
     const chordCur = folders.chord.map((n, i) => (!n ? MIDI_STEM : (i && n === folders.chord[0] ? SAME_AS_A : n)));
 
     container.innerHTML = `<div style="display:flex; flex-direction:column; gap:8px; height:100%; min-height:0; overflow:auto;">
-      <div><strong>${esc(info.name.replace(/\.kst$/i, ''))}</strong> <span style="opacity:0.75;">${tempo} BPM — mix Audio loops & MIDI stems</span></div>
+      <div><strong>${esc(info.name.replace(/\.kst$/i, ''))}</strong> <span style="opacity:0.75;">mix Audio loops & MIDI stems</span></div>
+      <label for="se-tempo">Style tempo: <span id="se-tempo-value">${tempo}</span> BPM</label>
+      <input id="se-tempo" type="range" min="${Math.min(20, tempo)}" max="${Math.max(300, tempo)}" step="1" value="${tempo}">
+      <small id="se-tempo-lock">Tempo is locked while audio loops are selected.</small>
       ${midiChannelGrid(parsedMidi)}
       <fieldset><legend>LiveDrum base & parts</legend>
         ${selectRow('Base', 'se-base-drum', baseDrumOptions(tempo, folders.drum))}
@@ -88,12 +93,34 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPrev
       <div style="display:flex; gap:8px; flex-wrap:wrap;"><button id="se-preview" type="button">Preview</button><button id="se-stop-preview" type="button">Stop Preview</button><button id="se-save" type="button">Save</button><button id="se-save-as" type="button">Save As…</button></div>
     </div>`;
 
+    const tempoInput = container.querySelector('#se-tempo');
+    const updateLock = () => {
+      const { baseDrum, bass, chord } = collect();
+      const locked = Boolean(baseDrum || [...bass, ...chord].some(name => name && name !== MIDI_STEM));
+      tempoInput.disabled = locked;
+      container.querySelector('#se-tempo-lock').hidden = !locked;
+    };
+    tempoInput.addEventListener('input', () => {
+      const bpm = Number(tempoInput.value);
+      container.querySelector('#se-tempo-value').textContent = bpm;
+      container.querySelector('#se-base-drum').innerHTML = baseDrumOptions(bpm, '');
+      for (const [type, prefix] of [['RealBass', 'bass'], ['RealChord', 'chord']]) {
+        VARIATIONS.forEach((_, i) => {
+          const select = container.querySelector(`#se-${prefix}-${i}`);
+          select.innerHTML = folderOptions(type, bpm, select.value, i > 0);
+        });
+      }
+    });
     container.querySelectorAll('.se-midi-ch').forEach(cb => cb.addEventListener('change', () => {
       onChannelMuteChange?.(collect().mutedChannels);
     }));
     container.querySelector('#se-base-drum').addEventListener('change', e => {
-      container.querySelector('#se-drum-parts').innerHTML = DRUM_PARTS.map(p => selectRow(p, `se-drum-${p}`, drumOptions(p, tempo, e.target.value))).join('');
+      container.querySelector('#se-drum-parts').innerHTML = DRUM_PARTS.map(p => selectRow(p, `se-drum-${p}`, drumOptions(p, Number(tempoInput.value), e.target.value))).join('');
+      updateLock();
     });
+    for (const prefix of ['bass', 'chord']) VARIATIONS.forEach((_, i) =>
+      container.querySelector(`#se-${prefix}-${i}`).addEventListener('change', updateLock));
+    updateLock();
     container.querySelector('#se-preview').addEventListener('click', () => runAction(() => onPreview(session, collect()), 'Style preview failed'));
     container.querySelector('#se-stop-preview').addEventListener('click', () => onStopPreview());
     container.querySelector('#se-save').addEventListener('click', () => runAction(() => runStyleSave({ root: getRootDir(), session, selections: collect(), asNew: false, getSelectedStyle, onSave, logger }), 'Style save failed'));
@@ -106,7 +133,7 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPrev
     if (baseDrum) for (const part of DRUM_PARTS) if (val(`se-drum-${part}`)) drums[part] = val(`se-drum-${part}`);
     const resolve = list => list.map(n => (n === SAME_AS_A ? list[0] : n));
     const mutedChannels = [...container.querySelectorAll('.se-midi-ch')].filter(cb => !cb.checked).map(cb => Number(cb.dataset.ch));
-    return { baseDrum, drums, bass: resolve(VARIATIONS.map((_, i) => val(`se-bass-${i}`))), chord: resolve(VARIATIONS.map((_, i) => val(`se-chord-${i}`))), mutedChannels };
+    return { tempo: Number(val('se-tempo')), baseDrum, drums, bass: resolve(VARIATIONS.map((_, i) => val(`se-bass-${i}`))), chord: resolve(VARIATIONS.map((_, i) => val(`se-chord-${i}`))), mutedChannels };
   }
 
   async function runAction(fn, errLabel) {

@@ -1,7 +1,6 @@
 // style-editor-actions.js
 import { saveImportedAssetsBatch } from './imported-assets.js';
-import { setStyleAudioFolders } from './kshp-loader.js';
-import { buildDrumAssets, ensureEditableKstBuffer, buildPreviewStyle } from './style-editor-builder.js';
+import { buildDrumAssets, prepareStyleBuffer, writeStyleFolders, buildPreviewStyle } from './style-editor-builder.js';
 
 export function createStylePreview({ getRootDir, getSelectedStyle, getSavedStyle, isBandActive, getAudio, load, player, logger }) {
   let token = 0, active = false;
@@ -59,11 +58,11 @@ export async function runStyleSave({ root, session, selections, asNew, getSelect
       !window.confirm(`${exists ? 'Overwrite' : 'Save'} "${targetPath}"${isImported || asNew ? '' : ' (built-in style; saved copy takes precedence)'}?`)) return;
 
   if (getSelectedStyle()?.handle !== handle) throw new Error('The active style changed. Reopen the editor.');
-  const { baseDrum, drums, bass, chord, mutedChannels } = selections;
-  const workingBuf = await ensureEditableKstBuffer(root, session.buffer, mutedChannels);
-  const drum = await buildDrumAssets(root, baseDrum, session.tempo, drums);
+  const { baseDrum, drums, bass, chord } = selections;
+  const workingBuf = await prepareStyleBuffer(root, session, selections);
+  const drum = await buildDrumAssets(root, baseDrum, selections.tempo ?? session.tempo, drums);
   const finalDrum = baseDrum ? (drum.assets.length ? drum.folder : baseDrum) : '';
-  const bytes = setStyleAudioFolders(workingBuf, { drum: finalDrum, bass, chord });
+  const bytes = writeStyleFolders(workingBuf, { drum: finalDrum, bass, chord });
   await saveImportedAssetsBatch([...drum.assets, { path: targetPath, data: bytes }]);
   await onSave({ path: targetPath, bytes });
   logger(`Style saved as ${targetPath}`);
