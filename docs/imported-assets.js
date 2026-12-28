@@ -135,7 +135,6 @@ export async function importAssets(file, audioContext, progress = () => {}) {
     let stream;
     const seen = new Set();
     try {
-        await validateZip(file);
         const BATCH_LIMIT = 25;
         let pendingBatch = [];
 
@@ -151,52 +150,71 @@ export async function importAssets(file, audioContext, progress = () => {}) {
             await transactionDone(tx);
         };
 
-        const unzip = new fflate.Unzip(entry => {
-            if (entry.name.endsWith('/')) return;
-            const path = importPath(entry.name);
-            if (!path) return;
-			
-			const isWam = path.startsWith('USER_WAM/');
-			const target = (importFormat === 'wav' || isWam) ? path : path.replace(/\.wav$/i, `.${importFormat}`);
-			
-            const identity = target.startsWith('USER_MODELING/') ? target.replace(audioExtension, '') : target;
-            if (seen.has(identity.toLowerCase())) throw new Error(`Duplicate ZIP entry: ${target}`);
-            seen.add(identity.toLowerCase());
-            active++;
-            const chunks = [];
-            entry.ondata = (error, chunk, final) => {
-                if (error) {
-                    writes = writes.then(() => { throw error; });
-                    active--;
-                    return;
-                }
-                chunks.push(chunk);
-                if (!final) return;
-                active--;
-                writes = writes.then(async () => {
-                    const blob = new Blob(chunks);
-					const value = (!isWam && /\.wav$/i.test(path) && importFormat !== 'wav')
-						? await encodeWav(new Uint8Array(await blob.arrayBuffer()), audioContext, importFormat, importOggQuality)
-						: blob;
-                    pendingBatch.push([target, value]);
-                    count++;
-                    progress(`Importing ${count}: ${target}`);
-                    if (pendingBatch.length >= BATCH_LIMIT) {
-                        await flushBatch();
+        if (/\.kst$/i.test(file.name)) {
+            if (file.name.includes('/') || file.name.includes('\\')) {
+                throw new Error(`Invalid KST filename: ${file.name}`);
+            }
+            const buffer = await file.arrayBuffer();
+            if (buffer.byteLength < 14 || new DataView(buffer).getUint32(0) !== 0x4d546864) {
+                throw new Error('The KST file does not contain a valid MIDI header.');
+            }
+            const { getStyleAudioFolders } = await import('./kshp-loader.js');
+            if (!getStyleAudioFolders(buffer).isMidiOnly) {
+                throw new Error('Audio styles must be imported as a ZIP with their dependencies.');
+            }
+            const target = `USER_STYLE/Default/${file.name}`;
+            pendingBatch.push([target, new Blob([buffer])]);
+            count = 1;
+            progress(`Importing ${count}: ${target}`);
+        } else {
+            await validateZip(file);
+            const unzip = new fflate.Unzip(entry => {
+                if (entry.name.endsWith('/')) return;
+                const path = importPath(entry.name);
+                if (!path) return;
+
+                const isWam = path.startsWith('USER_WAM/');
+                const target = (importFormat === 'wav' || isWam) ? path : path.replace(/\.wav$/i, `.${importFormat}`);
+
+                const identity = target.startsWith('USER_MODELING/') ? target.replace(audioExtension, '') : target;
+                if (seen.has(identity.toLowerCase())) throw new Error(`Duplicate ZIP entry: ${target}`);
+                seen.add(identity.toLowerCase());
+                active++;
+                const chunks = [];
+                entry.ondata = (error, chunk, final) => {
+                    if (error) {
+                        writes = writes.then(() => { throw error; });
+                        active--;
+                        return;
                     }
-                });
-            };
-            entry.start();
-        });
-        unzip.register(fflate.UnzipInflate);
-        stream = file.stream().getReader();
-        while (true) {
-            const { value, done } = await stream.read();
-            unzip.push(value || new Uint8Array(), done);
-            await writes;
-            if (done) break;
+                    chunks.push(chunk);
+                    if (!final) return;
+                    active--;
+                    writes = writes.then(async () => {
+                        const blob = new Blob(chunks);
+                        const value = (!isWam && /\.wav$/i.test(path) && importFormat !== 'wav')
+                            ? await encodeWav(new Uint8Array(await blob.arrayBuffer()), audioContext, importFormat, importOggQuality)
+                            : blob;
+                        pendingBatch.push([target, value]);
+                        count++;
+                        progress(`Importing ${count}: ${target}`);
+                        if (pendingBatch.length >= BATCH_LIMIT) {
+                            await flushBatch();
+                        }
+                    });
+                };
+                entry.start();
+            });
+            unzip.register(fflate.UnzipInflate);
+            stream = file.stream().getReader();
+            while (true) {
+                const { value, done } = await stream.read();
+                unzip.push(value || new Uint8Array(), done);
+                await writes;
+                if (done) break;
+            }
+            if (active) throw new Error('The ZIP file is incomplete.');
         }
-        if (active) throw new Error('The ZIP file is incomplete.');
         await flushBatch();
         if (!count) throw new Error('ZIP contains no files in VOICES, USER_MODELING or USER_STYLE.');
 

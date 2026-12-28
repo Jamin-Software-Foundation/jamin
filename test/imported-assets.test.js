@@ -5,11 +5,36 @@ import { settings } from '../docs/settings.js';
 
 globalThis.self = globalThis;
 const { importAssets, mergeImportedAssets, readAsset, readAudioAsset, readAssetForTransfer, saveImportedAsset } = await import('../docs/imported-assets.js');
+const { scanStyleFolderDeep } = await import('../docs/kshp-loader.js');
 const { resolveIrEntry } = await import('../docs/rig-bridge.js');
 
 const zip = entries => new File([fflate.zipSync(entries)], 'assets.zip');
 const tree = () => ({ name: 'assets', type: 'directory', children: [] });
 const bytes = value => new TextEncoder().encode(value);
+
+test('imports standalone MIDI KSTs into Default and replaces matching names', async () => {
+    const midi = new Uint8Array([
+        0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 1, 0xe0,
+        0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, 4, 0, 0xff, 0x2f, 0
+    ]);
+    const progress = [];
+    assert.equal(await importAssets(new File([midi], 'Solo.KST'), null, message => progress.push(message)), 1);
+    const replacement = new Uint8Array(midi);
+    replacement[13] = 0x60;
+    await importAssets(new File([replacement], 'solo.kst'), null);
+    const root = await mergeImportedAssets(tree());
+    const groups = new Map();
+    await scanStyleFolderDeep(root.list.USER_STYLE, groups);
+    assert.deepEqual(groups.get('Default').map(entry => entry.name), ['solo.kst']);
+    assert.deepEqual(new Uint8Array(await readAsset(groups.get('Default')[0])), replacement);
+    assert.match(progress[0], /USER_STYLE\/Default\/Solo\.KST/);
+
+    await assert.rejects(importAssets(new File(['bad'], 'solo.kst'), null), /MIDI header/);
+    await assert.rejects(importAssets(new File([midi, '/media/USBACK/USER_MODELING/LiveDrum/Beat'], 'solo.kst'), null), /Audio styles.*ZIP/);
+    await assert.rejects(importAssets(new File([midi], '../bad.kst'), null), /Invalid KST filename/);
+    const afterFailure = await mergeImportedAssets(tree());
+    assert.deepEqual(new Uint8Array(await readAsset(afterFailure.list.USER_STYLE.list.Default.list['solo.kst'])), replacement);
+});
 
 test('imports, overlays and persists assets; failed imports do not replace them', async () => {
     const first = zip({
