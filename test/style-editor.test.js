@@ -3,14 +3,189 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import 'fake-indexeddb/auto';
 globalThis.self = globalThis;
-const { DRUM_PARTS, getStyleAudioFolders, setStyleAudioFolders, parseAndLoadKst } = await import('../docs/kshp-loader.js');
+const { DRUM_PARTS, getStyleAudioFolders, setStyleAudioFolders, parseAndLoadKst, readKstTempo } = await import('../docs/kshp-loader.js');
 const { createStylePreview, createStyleEditor } = await import('../docs/style-editor.js');
-const { eligibleDrumFolders, buildDrumAssets, buildPreviewStyle } = await import('../docs/style-editor-builder.js');
-const { saveImportedAsset, saveImportedAssetsBatch, mergeImportedAssets, readAssetForTransfer, listAllImportedAssets } = await import('../docs/imported-assets.js');
+const { eligibleDrumFolders, buildDrumAssets, buildPreviewStyle, writeStyleTempo } = await import('../docs/style-editor-builder.js');
+const { runStyleSave } = await import('../docs/style-editor-actions.js');
+const { parseKstMidiBuffer } = await import('../docs/kst-midi-parser.js');
+const { saveImportedAsset, saveImportedAssetsBatch, mergeImportedAssets, readAsset, readAssetForTransfer, listAllImportedAssets } = await import('../docs/imported-assets.js');
 const { styleBandAssetPaths } = await import('../docs/band-assets.js');
 
 const kst = readFileSync(new URL('../docs/assets/USER_STYLE/Pop/AFRO BEATS DREAM.KST', import.meta.url));
 const buffer = kst.buffer.slice(kst.byteOffset, kst.byteOffset + kst.byteLength);
+
+function midiStyle() {
+  const track = [0, 0xff, 0x06, 8, ...new TextEncoder().encode('ARRA_MAJ'),
+    0, 0x94, 48, 100, 0x83, 0x60, 0x84, 48, 0, 0, 0xff, 0x2f, 0];
+  const result = new ArrayBuffer(22 + track.length);
+  const view = new DataView(result);
+  view.setUint32(0, 0x4d546864); view.setUint32(4, 6);
+  view.setUint16(10, 1); view.setUint16(12, 480);
+  view.setUint32(14, 0x4d54726b); view.setUint32(18, track.length);
+  new Uint8Array(result).set(track, 22);
+  return result;
+}
+
+function editorDom() {
+  const nodes = new Map();
+  function element(id) {
+    const node = {
+      id, value: '', disabled: false, hidden: false, textContent: '', listeners: {},
+      addEventListener(type, fn) { this.listeners[type] = fn; },
+      dispatch(type) { this.listeners[type]?.({ target: this }); },
+      set innerHTML(html) {
+        this.html = html;
+        if (id.startsWith('se-bass-') || id.startsWith('se-chord-') || id === 'se-base-drum') {
+          const options = [...html.matchAll(/<option value="([^"]*)"([^>]*)>/g)];
+          this.value = (options.find(m => m[2].includes(' selected')) || options[0])?.[1] ?? '';
+        }
+      },
+      get innerHTML() { return this.html || ''; }
+    };
+    nodes.set(id, node);
+    return node;
+  }
+  const container = {
+    set innerHTML(html) {
+      this.html = html;
+      for (const match of html.matchAll(/<select id="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)) {
+        element(match[1]).innerHTML = match[2];
+      }
+      for (const match of html.matchAll(/id="(se-[^"]+)"/g)) if (!nodes.has(match[1])) element(match[1]);
+      nodes.get('se-tempo').value = html.match(/id="se-tempo"[^>]*value="([^"]+)"/)[1];
+    },
+    get innerHTML() { return this.html; },
+    querySelector(selector) { return nodes.get(selector.slice(1)); },
+    querySelectorAll() { return []; }
+  };
+  return { container, nodes };
+}
+
+test('MIDI tempo is saved and previewed without an audio template', async () => {
+  const original = midiStyle();
+  const session = { buffer: original, tempo: readKstTempo(original), handle: { imported: true, path: 'USER_STYLE/Test/tempo.KST' } };
+  const root = { list: {} };
+  const selections = { tempo: 143, baseDrum: '', drums: {}, bass: Array(4).fill('__MIDI'), chord: Array(4).fill('__MIDI'), mutedChannels: [4] };
+  const preview = await buildPreviewStyle(root, session, selections);
+  assert.equal(readKstTempo(preview.buffer), 143);
+  assert.equal(getStyleAudioFolders(preview.buffer).isMidiOnly, true);
+  assert.equal((await parseAndLoadKst(preview.buffer, root, {}, () => {}, () => {}, { updateDisplay: false })).tempo, 143);
+  let saved;
+  const oldWindow = globalThis.window;
+  globalThis.window = { confirm: () => true };
+  try {
+    await runStyleSave({ root, session, selections, asNew: false, getSelectedStyle: () => ({ handle: session.handle }), onSave: result => { saved = result; }, logger: () => {} });
+    const persisted = await readAsset({ ...session.handle });
+    assert.equal(readKstTempo(persisted), 143);
+    assert.equal(readKstTempo(saved.bytes.buffer), 143);
+    assert.equal(getStyleAudioFolders(persisted).isMidiOnly, true);
+    assert.deepEqual([...parseKstMidiBuffer(persisted, () => {}).mutedChannels], [4]);
+    const rewritten = writeStyleTempo(persisted, 150);
+    assert.equal(readKstTempo(rewritten), 150);
+    assert.equal(rewritten.byteLength, persisted.byteLength);
+    assert.equal(new DataView(rewritten).getUint32(18), rewritten.byteLength - 22);
+  } finally { globalThis.window = oldWindow; }
+});
+
+test('tempo control follows all audio selections and filters loop options', async () => {
+  for (const path of ['LiveDrum/Beat_140/INT1.wav', 'LiveDrum/Beat_141/INT1.wav',
+    'RealBass/Bass_140/BMAJ_C.wav', 'RealBass/Bass_141/BMAJ_C.wav',
+    'RealChord/Chord_140/MAJ_C.wav', 'RealChord/Chord_141/MAJ_C.wav']) {
+    await saveImportedAsset(`USER_MODELING/${path}`, 'audio');
+  }
+  const handle = { imported: true, path: 'USER_STYLE/Test/tempo-ui.KST', name: 'tempo-ui.KST' };
+  await saveImportedAsset(handle.path, midiStyle());
+  const root = await mergeImportedAssets({ type: 'directory', children: [] });
+  const { container, nodes } = editorDom();
+  const oldDocument = globalThis.document;
+  globalThis.document = { getElementById: id => id === 'btn-style-edit' ? { addEventListener() {} } : container };
+  try {
+    const editor = createStyleEditor({ getRootDir: () => root, getSelectedStyle: () => ({ handle, name: handle.name }) });
+    await editor.refresh();
+    const slider = nodes.get('se-tempo');
+    assert.equal(slider.disabled, false);
+    slider.value = '140'; slider.dispatch('input');
+    for (const [id, matching, wrong] of [
+      ['se-base-drum', 'Beat_140', 'Beat_141'], ['se-bass-0', 'Bass_140', 'Bass_141'],
+      ['se-chord-0', 'Chord_140', 'Chord_141']
+    ]) {
+      const select = nodes.get(id);
+      assert.match(select.innerHTML, new RegExp(matching));
+      assert.doesNotMatch(select.innerHTML, new RegExp(wrong));
+      select.value = matching; select.dispatch('change');
+      assert.equal(slider.disabled, true, id);
+      select.value = id === 'se-base-drum' ? '' : '__MIDI'; select.dispatch('change');
+      assert.equal(slider.disabled, false, id);
+    }
+    nodes.get('se-bass-1').value = 'Bass_140'; nodes.get('se-bass-1').dispatch('change');
+    assert.equal(slider.disabled, true);
+    nodes.get('se-chord-0').value = 'Chord_140'; nodes.get('se-chord-0').dispatch('change');
+    nodes.get('se-bass-1').value = '__MIDI'; nodes.get('se-bass-1').dispatch('change');
+    assert.equal(slider.disabled, true);
+    nodes.get('se-chord-0').value = '__MIDI'; nodes.get('se-chord-0').dispatch('change');
+    assert.equal(slider.disabled, false);
+    slider.value = '141'; slider.dispatch('input');
+    assert.match(nodes.get('se-bass-0').innerHTML, /Bass_141/);
+    assert.doesNotMatch(nodes.get('se-bass-0').innerHTML, /Bass_140/);
+  } finally { globalThis.document = oldDocument; }
+});
+
+test('existing hybrid selections lock tempo until every audio stem is removed', async () => {
+  const handle = { imported: true, path: 'USER_STYLE/Test/hybrid-ui.KST', name: 'hybrid-ui.KST' };
+  await saveImportedAsset(handle.path, setStyleAudioFolders(buffer, {
+    drum: 'Beat_140', bass: ['Bass_140'], chord: ['Chord_141']
+  }));
+  const root = await mergeImportedAssets({ type: 'directory', children: [] });
+  const { container, nodes } = editorDom();
+  const oldDocument = globalThis.document;
+  globalThis.document = { getElementById: id => id === 'btn-style-edit' ? { addEventListener() {} } : container };
+  try {
+    await createStyleEditor({ getRootDir: () => root, getSelectedStyle: () => ({ handle, name: handle.name }) }).refresh();
+    assert.equal(nodes.get('se-tempo').value, '140');
+    assert.equal(nodes.get('se-tempo').disabled, true);
+    assert.match(nodes.get('se-chord-0').innerHTML, /Chord_141.*incompatible tempo/);
+    nodes.get('se-base-drum').value = ''; nodes.get('se-base-drum').dispatch('change');
+    for (const prefix of ['bass', 'chord']) for (let i = 0; i < 4; i++) {
+      nodes.get(`se-${prefix}-${i}`).value = '__MIDI';
+      nodes.get(`se-${prefix}-${i}`).dispatch('change');
+    }
+    assert.equal(nodes.get('se-tempo').disabled, false);
+  } finally { globalThis.document = oldDocument; }
+});
+
+test('tempo follows edits when audio is added or removed', async () => {
+  await saveImportedAsset('USER_STYLE/Test/template.KST', buffer);
+  await saveImportedAsset('USER_MODELING/RealBass/Bass_140/BMAJ_C.wav', 'bass');
+  const root = await mergeImportedAssets({ type: 'directory', children: [] });
+  const session = { buffer: midiStyle(), tempo: readKstTempo(midiStyle()) };
+  const selections = { tempo: 140, baseDrum: '', drums: {}, bass: Array(4).fill('Bass_140'), chord: Array(4).fill('__MIDI'), mutedChannels: [] };
+  const hybrid = await buildPreviewStyle(root, session, selections);
+  assert.equal(readKstTempo(hybrid.buffer), 140);
+  assert.equal(getStyleAudioFolders(hybrid.buffer).bass[0], 'Bass_140');
+
+  const source = setStyleAudioFolders(buffer, { drum: 'Beat_140', bass: [], chord: [] }).buffer;
+  const midiOnly = await buildPreviewStyle(root, { buffer: source, tempo: 140 }, {
+    ...selections, bass: Array(4).fill('__MIDI')
+  });
+  assert.equal(readKstTempo(midiOnly.buffer), 140);
+  assert.equal(getStyleAudioFolders(midiOnly.buffer).drum, null);
+});
+
+test('preview and save reject audio folders at an incompatible tempo', async () => {
+  const root = { list: {} };
+  const session = { buffer: midiStyle(), tempo: 140, handle: { imported: true, path: 'USER_STYLE/Test/reject.KST' } };
+  const oldWindow = globalThis.window;
+  globalThis.window = { confirm: () => true };
+  try {
+    for (const selection of [
+      { baseDrum: 'Beat_141' }, { bass: ['Bass_141'] }, { chord: ['Chord_141'] }
+    ]) {
+      const selections = { baseDrum: '', drums: {}, bass: [], chord: [], mutedChannels: [], ...selection };
+      await assert.rejects(buildPreviewStyle(root, session, selections), /does not match the style tempo/);
+      await assert.rejects(runStyleSave({ root, session, selections, asNew: false, getSelectedStyle: () => ({ handle: session.handle }), onSave: () => {}, logger: () => {} }), /does not match the style tempo/);
+    }
+  } finally { globalThis.window = oldWindow; }
+});
 
 test('setStyleAudioFolders rewrites variation folders and fills missing ones from ARRA', () => {
   const out = setStyleAudioFolders(buffer, { bass: ['B-ARRA_104', 'B-ARRB_104'], chord: ['C-ARRA_104'] });
