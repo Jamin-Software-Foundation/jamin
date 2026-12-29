@@ -64,16 +64,16 @@ test('AI starts in ARRA, seeds the initial chord, and switches after auto-fill a
     assert.equal(engine.hasSection('END3'), true);
     engine.setChord('Min', 2, 2);
     engine.start('ARRA', 120, 0);
-    assert.equal(knobs.get(1), 32);
+    assert.equal(knobs.get(1), 64);
     assert.equal(getSeedWrites(), 1);
     engine.playTransitionMidBar('FILD', 'ARRD', 0, 2);
     assert.equal(knobs.get(2), 110);
     tick(1);
-    assert.equal(knobs.get(1), 32);
+    assert.equal(knobs.get(1), 64);
     assert.equal(knobs.get(2), 40);
     tick(2);
     assert.equal(knobs.get(1), 127);
-    assert.equal(knobs.get(5), 60);
+    assert.equal(knobs.get(5), 40);
   });
 });
 
@@ -84,7 +84,7 @@ test('a late scheduler tick applies a queued variation at its step boundary', as
     engine.queueSectionAtTime('ARRD', 2);
     tick(2.5);
     const velocities = events.filter(event => event[0] === 'on' && event[2] === 36).map(event => event[3]);
-    assert.deepEqual(velocities, [...Array(16).fill(70), ...Array(5).fill(100)]);
+    assert.deepEqual(velocities, [...Array(16).fill(85), ...Array(5).fill(100)]);
   });
 });
 
@@ -115,7 +115,7 @@ test('variations increase drum dynamics and add hi-hats without doubling model h
       results.push(on.find(event => event[2] === 36)[3]);
     });
   }
-  assert.deepEqual(results, [70, 80, 90, 100]);
+  assert.deepEqual(results, [85, 90, 95, 100]);
 
   const hats = [];
   for (const part of ['ARRA', 'ARRB', 'ARRC', 'ARRD']) {
@@ -126,7 +126,16 @@ test('variations increase drum dynamics and add hi-hats without doubling model h
       hats.push(events.filter(event => event[0] === 'on' && event[2] === 42).length);
     });
   }
-  assert.deepEqual(hats, [0, 0, 4, 8]);
+  assert.deepEqual(hats, [4, 4, 6, 8]);
+
+  await withEngine(({ engine, events, tick, setEmit }) => {
+    setEmit(env => env.drum_hit(5, 100, 0));
+    engine.start('ARRA', 120, 0);
+    tick(1.875);
+    const notes = events.filter(event => event[0] === 'on').map(event => event[2]);
+    assert.equal(notes.filter(note => note === 36).length, 2);
+    assert.equal(notes.filter(note => note === 51).length, 0);
+  });
 
   await withEngine(({ engine, events, tick }) => {
     engine.muteParts(1);
