@@ -18,6 +18,8 @@ export function createDanZaiOutput({ synth }) {
 
   const programs = { bass: 38, lead: 81, chord: 89 };
   const soundingMap = new Map();
+  const pendingDrums = new Set();
+  const drumOffTimers = new Map();
   let padNotes = Array.of();
 
   function applyPrograms() {
@@ -63,11 +65,31 @@ export function createDanZaiOutput({ synth }) {
   function drumHit(voice, velocity, late, effectiveBpm) {
     const note = GM_DRUM_NOTES[voice] ?? 36;
     const fire = () => {
+      if (drumOffTimers.has(note)) {
+        clearTimeout(drumOffTimers.get(note));
+        synth.noteOff(CH_DRUMS, note);
+      }
       synth.noteOn(CH_DRUMS, note, velocity);
-      setTimeout(() => synth.noteOff(CH_DRUMS, note), 45);
+      drumOffTimers.set(note, setTimeout(() => {
+        drumOffTimers.delete(note);
+        synth.noteOff(CH_DRUMS, note);
+      }, 45));
     };
-    if (late) setTimeout(fire, (60 / effectiveBpm / 4) * 500);
+    if (late) {
+      const timer = setTimeout(() => { pendingDrums.delete(timer); fire(); }, (60 / effectiveBpm / 4) * 500);
+      pendingDrums.add(timer);
+    }
     else fire();
+  }
+
+  function cancelDrums() {
+    for (const timer of pendingDrums) clearTimeout(timer);
+    pendingDrums.clear();
+    for (const [note, timer] of drumOffTimers) {
+      clearTimeout(timer);
+      synth.noteOff(CH_DRUMS, note);
+    }
+    drumOffTimers.clear();
   }
 
   function noteOn(part, midiNote, velocity, liveChord, soloActive = false) {
@@ -108,6 +130,7 @@ export function createDanZaiOutput({ synth }) {
     releasePad,
     releaseSounding,
     drumHit,
+    cancelDrums,
     noteOn,
     noteOff,
     shape,
