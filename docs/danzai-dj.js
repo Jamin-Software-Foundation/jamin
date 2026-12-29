@@ -44,6 +44,14 @@ export function createDanZaiDjController({ out, liveChord }) {
     el.innerHTML = `${chordName}<span style='margin-left:5px;font-size:14px'>${suffix}</span><span style='margin-left:8px;font-size:12px;opacity:0.75'>AI DJ (${keyName})</span>`;
   }
 
+  function seedLiveChord(W) {
+    if (!W || seedMode !== 'LIVE' || !liveChord.hasBeenSet) return;
+    const voicing = buildChordSeedVoicing(liveChord.type, liveChord.root, liveChord.bass);
+    const phase = W.band_pos ? (W.band_pos() & 31) : 0;
+    for (let offset = 0; offset < 32; offset++) seedBuffer32[(phase + offset) & 31] = voicing;
+    writeSeedToWasm(W, 0);
+  }
+
   function applyDjBar(W, isPlaying, barIdx) {
     if (!soloActive) return;
     const next = getDiatonicDjChord(getActiveSongKeyIndex(), barIdx, settings.danzai.djProgression);
@@ -74,6 +82,7 @@ export function createDanZaiDjController({ out, liveChord }) {
     },
     releaseLiveMode: () => { seedMode = 'LIVE'; lastChordSig = ''; },
     writeSeedToWasm,
+    seedLiveChord,
     applyDjBar,
     setSoloMode: (W, isPlaying, stepCounter, active) => {
       soloActive = Boolean(active);
@@ -111,12 +120,7 @@ export function createDanZaiDjController({ out, liveChord }) {
       if (isPlaying) {
         out.releaseSounding();
         out.updatePad(true, liveChord, false);
-        if (seedMode === 'LIVE') {
-          const voicing = buildChordSeedVoicing(liveChord.type, liveChord.root, liveChord.bass);
-          const phase = W?.band_pos ? (W.band_pos() & 31) : 0;
-          for (let offset = 0; offset < 32; offset++) seedBuffer32[(phase + offset) & 31] = voicing;
-          writeSeedToWasm(W, 0);
-        }
+        seedLiveChord(W);
       }
     },
   };

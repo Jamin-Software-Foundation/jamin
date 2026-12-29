@@ -67,11 +67,13 @@ When **SOLO** is toggled ON, live chord detection is bypassed so the performer c
 
 ## 4. Arranger Variations & Transitions
 * **Variations (`ARRA`–`ARRD`):** Automatically scale both **Song Energy** (`Knob 1`) and **Chord Variance / VARY** (`Knob 5`, relative to the user's configured baseline):
-  * `ARRA`: Energy `32` (Calm), `VARY` offset `-12`
-  * `ARRB`: Energy `64` (Groove), `VARY` offset `0`
-  * `ARRC`: Energy `96` (Build), `VARY` offset `+18`
-  * `ARRD`: Energy `127` (Drop), `VARY` offset `+36`
-* **Fills & Breaks (`FILA`–`FILD`, `BRKA`–`BRKD`):** Temporarily spike **Creativity / WILD** (`110`) and **VARY** (`+24`) for 8 sixteenth-note steps before restoring user defaults.
+  * `ARRA`: Energy `32` (Calm), `VARY` offset `-12`, drum velocity 70%
+  * `ARRB`: Energy `64` (Groove), `VARY` offset `0`, drum velocity 80%
+  * `ARRC`: Energy `96` (Build), `VARY` offset `+18`, drum velocity 90% and offbeat eighth-note hi-hats
+  * `ARRD`: Energy `127` (Drop), `VARY` offset `+36`, full drum velocity and additional sixteenth-note hi-hat accents
+* The added hi-hats are omitted when the model already plays a hi-hat on that step, and follow the drum mute. The model still determines the kick, snare and underlying groove; its generated density can vary and is not guaranteed to increase on every bar.
+* **Fills & Breaks (`FILA`–`FILD`, `BRKA`–`BRKD`):** Temporarily spike **Creativity / WILD** (`110`) and **VARY** (`+24`) for up to 8 sixteenth-note steps. An auto-fill switches to the requested variation at the next bar; explicit fills return to the current variation.
+* FM-AI has no separate intro patterns, so playback starts on `ARRA`.
 * **`.strumseq` Synchronization:** `start()` anchors `lastAudioTime` to `startTimeSec` and pre-charges the step accumulator by one 16th note so Step 0 lands on Beat 1 alongside `.strumseq`.
 
 ---
@@ -89,7 +91,7 @@ All parameters are configurable live from **Settings → AI** and persisted in `
 * **Neural Network Behavior:**
   * **Creativity / WILD (`0–127`):** Controls GRU sampling temperature (default `40`).
   * **Chord variance / VARY (`0–127`):** Sets the baseline rhythmic variance scaled across `ARRA`–`ARRD` (default `24`).
-  * **1-bar silence watchdog:** Automatically nudges energy back to `DROP` (`127`) if the AI enters a breakdown lasting 16 consecutive steps.
+  * **1-bar silence watchdog:** Temporarily nudges energy to `DROP` (`127`) if the AI produces no drum or unmuted note events for 16 consecutive steps, then restores the selected variation.
   * **Solo / DJ progression:** Selects the diatonic chord loop used when Solo Mode is active (`Pop`, `Minor Epic`, `50s / Doo-Wop`, `Jazz Turnaround`, `Blues Groove`, `Club / House`, `One-Chord Vamp`, `Minor Vamp`).
 
 ---
