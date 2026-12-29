@@ -8,9 +8,11 @@ export { DANZAI_STYLES };
 
 const FMAI_MUTE_DRUMS = 1;
 const FMAI_MUTE_MELODY = 8;
-const VARY_OFFSETS = { ARRA: -12, ARRB: 0, ARRC: 18, ARRD: 36 };
-const ENERGY = { ARRA: 32, ARRB: 64, ARRC: 96, ARRD: 127 };
-const DRUM_VELOCITY = { ARRA: 0.7, ARRB: 0.8, ARRC: 0.9, ARRD: 1 };
+const VARY_OFFSETS = { ARRA: -8, ARRB: 0, ARRC: 8, ARRD: 16 };
+// ARRA shares ARRB's groove energy: at lower energy the model drops the beat
+const ENERGY = { ARRA: 64, ARRB: 64, ARRC: 96, ARRD: 127 };
+const ARRA_DRUM_VOICES = new Set([0, 1, 2, 3]); // kick, snare, clap, closed hat
+const DRUM_VELOCITY = { ARRA: 0.85, ARRB: 0.9, ARRC: 0.95, ARRD: 1 };
 
 export function createDanZaiEngine({ getAudio, synth, logger, getBand = () => null }) {
   let W = null;
@@ -28,6 +30,7 @@ export function createDanZaiEngine({ getAudio, synth, logger, getBand = () => nu
   let silentSteps = 0;
   let extraMuteMask = 0;
   let hatThisStep = false;
+  let kickThisStep = false;
   let endingTimer = null;
 
   const liveChord = { type: 'Maj', root: 0, bass: 0, hasBeenSet: false };
@@ -64,6 +67,8 @@ export function createDanZaiEngine({ getAudio, synth, logger, getBand = () => nu
       fill_rect() {},
       drum_hit: (v, vel, late) => {
         silentSteps = 0;
+        if (activeVariation === 'ARRA' && !ARRA_DRUM_VOICES.has(v)) return;
+        if (v === 0) kickThisStep = true;
         if (v === 3 || v === 4) hatThisStep = true;
         const scaled = Math.max(1, Math.min(127, Math.round(vel * DRUM_VELOCITY[activeVariation])));
         out.drumHit(v, scaled, late, effectiveBpm);
@@ -176,12 +181,20 @@ export function createDanZaiEngine({ getAudio, synth, logger, getBand = () => nu
       }
       silentSteps++;
       hatThisStep = false;
+      kickThisStep = false;
       W.band_step();
       const beatStep = stepCounter % 16;
-      const extraHat = activeVariation === 'ARRC' ? beatStep % 4 === 2
-        : activeVariation === 'ARRD' && (beatStep % 4 === 2 || beatStep % 4 === 3);
-      if (extraHat && !hatThisStep && !(getMuteMask() & FMAI_MUTE_DRUMS)) {
-        out.drumHit(3, activeVariation === 'ARRC' ? 52 : beatStep % 4 === 2 ? 62 : 46, 0, effectiveBpm);
+      if (!(getMuteMask() & FMAI_MUTE_DRUMS)) {
+        // Steady pulse: kick on beats 1 and 3, hat on every beat
+        if (beatStep % 8 === 0 && !kickThisStep) {
+          out.drumHit(0, Math.round(100 * DRUM_VELOCITY[activeVariation]), 0, effectiveBpm);
+        }
+        // ARRC: "and" of beats 2 and 4; ARRD: every offbeat eighth
+        const extraHat = activeVariation === 'ARRC' ? beatStep % 8 === 6
+          : activeVariation === 'ARRD' && beatStep % 4 === 2;
+        if ((beatStep % 4 === 0 || extraHat) && !hatThisStep) {
+          out.drumHit(3, extraHat && activeVariation === 'ARRC' ? 40 : 48, 0, effectiveBpm);
+        }
       }
       stepCounter++;
 
