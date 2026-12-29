@@ -77,6 +77,9 @@ On a phone, use **Browse**, **Setup**, **Sound**, **Mixer**, and **Play** to swi
 
 Select a style and open **Style Edit** to replace drum parts with matching parts from other
 tempo-compatible LiveDrum folders, or choose tempo-compatible RealBass and RealChord variations.
+For MIDI-only selections, the **Style tempo** slider changes the saved default BPM. Selecting
+any audio drum, bass, or chord loop locks the slider; remove all audio selections to change it
+again. Available audio folders are filtered to the selected tempo.
 **Save** overwrites the style in browser storage after confirmation; **Save As** creates and
 selects a named copy. When drum parts change, the editor stores a new LiveDrum folder in
 IndexedDB using the original folder name plus a short edit suffix, and points the KST to it;
@@ -123,6 +126,8 @@ MIDI settings include the input device, generic mixer and start/stop CC numbers,
 Guitar settings select CRKD, LiberLive or NeoUke, initial play mode, strum/hold and noise defaults, fret chords, and whammy fret masks. Keyboard settings reassign the physical keys used by the commands and modifier combinations; assigning a key already in use swaps the two assignments. Band settings hold the MoQ relay URL and optional tokens (kept separately in local storage) plus Trystero peer options: room namespace, Nostr relay URLs or relay count, and an optional TURN server. Peer options apply the next time a band is joined; peers must share the same room namespace.
 
 ### Importing assets
+
+Use **Import** to select a MIDI-only `.KST` file directly. It appears in the **Default** style category; audio styles and their loop dependencies must be imported together in a ZIP.
 
 Use **Import** to select a ZIP containing:
 

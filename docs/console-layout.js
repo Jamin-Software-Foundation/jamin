@@ -136,7 +136,7 @@
     const importInput = document.createElement('input');
     importInput.id = 'import-input';
     importInput.type = 'file';
-    importInput.accept = '.zip,application/zip';
+    importInput.accept = '.zip,application/zip,.kst';
     importInput.hidden = true;
     move('btn-guitar', 'global-actions');
     move('btn-qwerty', 'global-actions');
