@@ -1,0 +1,116 @@
+// docs/danzai-output.js
+import { KETRON_CHANNELS } from './kst-midi-synth.js';
+import { settings } from './settings.js';
+import {
+  GM_DRUM_NOTES,
+  GM_BASS_PROGRAMS,
+  GM_SYNTH_PROGRAMS,
+  snapToChordTones,
+  buildChordSeedVoicing
+} from './danzai-maps.js';
+
+export function createDanZaiOutput({ synth }) {
+  const CH_DRUMS = KETRON_CHANNELS.DRUMS[1] ?? 9;
+  const CH_BASS  = KETRON_CHANNELS.BASS[0] ?? 4;
+  const CH_LEAD  = KETRON_CHANNELS.CHORDS[1] ?? 3;
+  const CH_CHORD = KETRON_CHANNELS.CHORDS[0] ?? 2;
+  const CH_PAD   = KETRON_CHANNELS.CHORDS[2] ?? 5; // Anti-gap sustain pad
+
+  const programs = { bass: 38, lead: 81, chord: 89 };
+  const soundingMap = new Map();
+  let padNotes = Array.of();
+
+  function applyPrograms() {
+    const ai = settings.danzai;
+    synth.programChange(CH_DRUMS, ai.drumProgram >= 0 ? ai.drumProgram : 0);
+    const bassProg = ai.bassProgram >= 0 ? ai.bassProgram : programs.bass;
+    const leadProg = ai.leadProgram >= 0 ? ai.leadProgram : programs.lead;
+    const chordProg = ai.chordProgram >= 0 ? ai.chordProgram : programs.chord;
+
+    for (const ch of KETRON_CHANNELS.BASS) synth.programChange(ch, bassProg);
+    synth.programChange(CH_LEAD, leadProg);
+    synth.programChange(CH_PAD, ai.gapProgram ?? 89);
+    for (const ch of KETRON_CHANNELS.CHORDS) {
+      if (ch !== CH_LEAD && ch !== CH_PAD) synth.programChange(ch, chordProg);
+    }
+  }
+
+  function setSlotFamily(slot, family) {
+    if (slot === 1) programs.bass = GM_BASS_PROGRAMS[family] ?? 38;
+    else if (slot === 2) programs.lead = GM_SYNTH_PROGRAMS[family] ?? 81;
+    else if (slot === 3) programs.chord = GM_SYNTH_PROGRAMS[family] ?? 89;
+    applyPrograms();
+  }
+
+  function releasePad() {
+    for (const n of padNotes) synth.noteOff(CH_PAD, n);
+    padNotes = Array.of();
+  }
+
+  function updatePad(isPlaying, liveChord, soloActive = false) {
+    releasePad();
+    if (!isPlaying || soloActive || !liveChord.hasBeenSet || !settings.danzai.fillGaps) return;
+    padNotes = buildChordSeedVoicing(liveChord.type, liveChord.root, liveChord.bass);
+    const vel = settings.danzai.gapVelocity ?? 54;
+    for (const n of padNotes) synth.noteOn(CH_PAD, n, vel);
+  }
+
+  function releaseSounding() {
+    for (const { ch, note } of soundingMap.values()) synth.noteOff(ch, note);
+    soundingMap.clear();
+  }
+
+  function drumHit(voice, velocity, late, effectiveBpm) {
+    const note = GM_DRUM_NOTES[voice] ?? 36;
+    const fire = () => {
+      synth.noteOn(CH_DRUMS, note, velocity);
+      setTimeout(() => synth.noteOff(CH_DRUMS, note), 45);
+    };
+    if (late) setTimeout(fire, (60 / effectiveBpm / 4) * 500);
+    else fire();
+  }
+
+  function noteOn(part, midiNote, velocity, liveChord, soloActive = false) {
+    const isBass = part === 0;
+    const ch = isBass ? CH_BASS : part === 1 ? CH_LEAD : CH_CHORD;
+    const finalNote = soloActive ? midiNote : snapToChordTones(midiNote, isBass, liveChord);
+    const key = `${part}:${midiNote}`;
+    const prev = soundingMap.get(key);
+    if (prev) synth.noteOff(prev.ch, prev.note);
+    soundingMap.set(key, { ch, note: finalNote });
+    synth.noteOn(ch, finalNote, velocity);
+  }
+
+  function noteOff(part, midiNote) {
+    const key = `${part}:${midiNote}`;
+    const active = soundingMap.get(key);
+    if (active) {
+      soundingMap.delete(key);
+      synth.noteOff(active.ch, active.note);
+    }
+  }
+
+  function shape(part, tone, slide) {
+    const ch = part === 0 ? CH_BASS : part === 1 ? CH_LEAD : CH_CHORD;
+    synth.controllerChange(ch, 65, slide ? 127 : 0);
+    if (tone > 0) synth.controllerChange(ch, 74, Math.min(127, tone * 8));
+  }
+
+  function knob(which, value) {
+    synth.controllerChange(which === 0 ? CH_BASS : CH_CHORD, 74, value);
+  }
+
+  return {
+    resetPrograms: () => { programs.bass = 38; programs.lead = 81; programs.chord = 89; },
+    applyPrograms,
+    setSlotFamily,
+    updatePad,
+    releasePad,
+    releaseSounding,
+    drumHit,
+    noteOn,
+    noteOff,
+    shape,
+    knob,
+  };
+}

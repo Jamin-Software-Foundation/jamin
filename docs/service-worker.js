@@ -1,32 +1,33 @@
 // Change this version whenever the app shell or bundled assets change.
-const CACHE_NAME = 'jamin-offline-v1.210';
+const CACHE_NAME = 'jamin-offline-v1.214';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './theme.css', './theme.js', './mobile-layout.js', './trystero-nostr.min.js',
   './setup/', './setup/index.html', './setup/setup.css', './setup/zip-loader.js', './setup/setup.js',
   './listen/', './listen/index.html', './listen/listen.css', './listen/listen.js',  
   './listen/stage-renderer.js', './listen/stage-theme.js', './listen/stage-performers.js', './listen/stage-highway.js', './listen/stage-fx.js',
-  './index.js', './app-bridges.js', './settings.js', './settings-ui.js', './settings-ui-sections.js', 
-  './soundfont-paths.js', './moq-broadcaster.js',  './vendor/moq/moq-publish.bundle.js', './vendor/moq/moq-watch-element.bundle.js',
+  './index.js', './app-bridges.js', './settings.js', './settings-ui.js', './settings-ui-sections.js', './soundfont-paths.js', './settings-ui-ai.js', './moq-broadcaster.js',  
   './band-session.js', './band-session-bridge.js', './band-assets.js', './band-mixer.js', './arranger-player.js', './arranger-audio.js', './crkd-bridge.js', './crkd-gamepad.js',
   './crkd-strummer-engine.js', './dual-guitar-voice.js', './guitar-rig-ui.js', './guitar-hud.js', './keyboard-bridge.js', './liberlive-ble.js', 
   './guitar-voicing.js', './qwerty-controller.js', './imported-assets.js', './ir-cabinet.js', './kshp-loader.js',
-  './kst-midi-parser.js', './kst-midi-synth.js', './kst-midi-engine.js', './mixer-style-bridge.js', './kst-midi-worklet.js', 
+  './kst-midi-parser.js', './kst-midi-synth.js', './kst-midi-engine.js', './kst-midi-worklet.js', 
   './midi-keyboard.js', './neouke-ble.js', './offline.js', './registrations.js',
-  './rig-bridge.js', './sf2-bank-scanner.js', './strum-clock-runner.js',
-  './strumseq-browser.js', './strumseq-parser.js', './voice-ui.js', './voices.js', './strum-humanizer.js ',
+  './rig-bridge.js', './sf2-bank-scanner.js', './strum-clock-runner.js', './mixer-controller.js', './style-transport-controller.js', './mixer-style-bridge.js', 
+  './strumseq-browser.js', './strumseq-parser.js', './voice-ui.js', './voices.js', './strum-humanizer.js',
   './webaudio-controls.js', './xg-effects.js', './web-manifest.json', './favicon.png',
   './icon-1024x1024.png', './icon-512x512.png', './icon-297x288.png',
   './spessasynth/fflate.js', './spessasynth/spessasynth_core.js',
-  './spessasynth/spessasynth_lib.js', './spessasynth/spessasynth_processor.min.js',
-  './spessasynth/stb-vorbis.js', './vendor/encode-ogg/ogg-encode.js', './vendor/encode-flac.bundle.js',
+  './spessasynth/spessasynth_lib.js', './spessasynth/spessasynth_processor.min.js', './spessasynth/stb-vorbis.js', 
+  './vendor/encode-ogg/ogg-encode.js', './vendor/encode-flac.bundle.js', './vendor/danzai/fmai.wasm', './vendor/jspdf.bundle.js',
+  './vendor/pptx-viewer.bundle.js', './vendor/moq/moq-publish.bundle.js', './vendor/moq/moq-watch-element.bundle.js',
   './band-audio-io.js', './band-audio-capture.js', './band-audio-remotes.js', './band-input-wam.js',
   './band-ui.js', './band-asset-sync.js', './band-performance.js', './band-protocol.js',
   './ppt-asset-bridge.js', './ppt-presenter.js', './ppt-video-export.js', './ppt-notes-zip.js', './ppt-deck-builder.js', './ppt-xml-templates.js', './ppt-xml-constants.js',
   './ppt-slide-renderer.js', './ppt-audience-sync.js', './ppt-notes-controller.js', './ppt-sequencer-bridge.js',
-  './chordpro-parser.js', './chordpro-chords.js', './chordpro-sequencer.js', './chordpro-timeline.js', './chordpro-midi-export.js', './chordpro-pdf-export.js', './chord-transposer.js', './vendor/jspdf.bundle.js',
+  './chordpro-parser.js', './chordpro-chords.js', './chordpro-sequencer.js', './chordpro-timeline.js', './chordpro-midi-export.js', './chordpro-pdf-export.js', './chord-transposer.js', 
   './wam-storage.js', './wam-rack.js', './wam-ui.js', './wam-instrument.js', './wam-dialog.js',
-  './manifest.json', './velocity-engine.js', './webhid-keyboard.js', './strummer-playback.js',
-  './audience.html', './audience.js', './vendor/pptx-viewer.bundle.js', './asset-manager.js', './style-editor.js', './style-editor-builder.js', './style-editor-actions.js' 
+  './manifest.json', './velocity-engine.js', './webhid-keyboard.js', './strummer-playback.js', 
+  './danzai-engine.js', './danzai-maps.js', './danzai-chordpro-bridge.js', './danzai-output.js', 'danzai-dj.js',
+  './audience.html', './audience.js', './asset-manager.js', './style-editor.js', './style-editor-builder.js', './style-editor-actions.js' 
 ];
 
 

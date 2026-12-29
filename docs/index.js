@@ -6,6 +6,7 @@ import { mergeImportedAssets } from './imported-assets.js';
 import { createStrumSeqBrowser } from './strumseq-browser.js';
 import { scanStyleFolderDeep, parseAndLoadKst } from './kshp-loader.js';
 import { createKstMidiEngine } from './kst-midi-engine.js';
+import { createDanZaiEngine, DANZAI_STYLES } from './danzai-engine.js';
 import { createStyleEditor, createStylePreview } from './style-editor.js';
 import { createControllerVoiceRouting } from './dual-guitar-voice.js';
 import { createArrangerPlayer } from './arranger-player.js';
@@ -35,6 +36,22 @@ function logger(msg) {
 
 const voices = createVoices(getAudio, ensureMixer, logger, (s) => rigBridge?.attachVoice1Synth(s), () => band?.publishState('voices'));
 const kstMidiEngine = createKstMidiEngine({ getAudio, ensureMixer, logger });
+const danzaiEngine = createDanZaiEngine({
+  getAudio,
+  synth: kstMidiEngine.synth,
+  logger,
+  getBand: () => band
+});
+
+// Automatically delegates to DanZai FM-AI when an AI style is active, or KST MIDI otherwise
+const activeMidiEngine = new Proxy(kstMidiEngine, {
+  get(target, prop) {
+    const engine = danzaiEngine.hasMidi() ? danzaiEngine : target;
+    const val = engine[prop];
+    return typeof val === 'function' ? val.bind(engine) : val;
+  }
+});
+
 const tempoInput = document.getElementById('ctrl-tempo'), keyInput = document.getElementById('ctrl-key');
 
 const { pptPresenter, syncStylePptx } = createPptAssetBridge({
@@ -47,7 +64,7 @@ const assetManager = createAssetManager({ getRootDir: () => rootDirJson, logger,
 window.addEventListener('jamin-storage-shown', () => assetManager.refresh());
 
 const arranger = createArrangerPlayer({
-  getAudio, ensureMixer, midiEngine: kstMidiEngine, logger,
+  getAudio, ensureMixer, midiEngine: activeMidiEngine, logger,
   onTransport: () => { if (!stylePreview.isActive()) band?.publishState('transport'); pptPresenter.onTransportStartOrStop(); },
   onVariation: () => { if (!stylePreview.isActive() && band?.isLeader()) band.publishState('transport'); },
   strummer: {
@@ -80,17 +97,18 @@ bridgeRef.strummer = strummer;
 
 createPptSequencerBridge({
   getAudio, arranger, pptPresenter, voices, strummer, keyInput, tempoInput,
-  createRecordingDestination, getBand: () => band, logger
+  createRecordingDestination, getBand: () => band, danzaiEngine, logger
 });
 
 const styleCtrl = createStyleAndTransportController({
-  getAudio, getRootDir: () => rootDirJson, styleGroups, styleView, arranger, kstMidiEngine,
+  getAudio, getRootDir: () => rootDirJson, styleGroups, styleView, arranger,
+  kstMidiEngine: activeMidiEngine, danzaiEngine,
   stylePreview, syncStylePptx, getRigBridge: () => rigBridge, getBand: () => band, voices, strummer,
   keyInput, tempoInput, logger
 });
 
 const styleEditor = createStyleEditor({
-  onChannelMuteChange: (muted) => kstMidiEngine.setMutedChannels(muted),
+  onChannelMuteChange: (muted) => activeMidiEngine.setMutedChannels?.(muted),
   getRootDir: () => rootDirJson, getSelectedStyle: () => styleCtrl.getSelectedStyle(),
   onPreview: (session, selections) => stylePreview.start(session, selections), onStopPreview: () => stylePreview.stop(), logger,
   onSave: async ({ path }) => {
@@ -116,7 +134,7 @@ const bridges = initAppBridges({
   mixerState, mixerUpdaters, stylePreview, styleGroups, styleCtrl,
   strumSeqBrowser, initializeAssets, getRootDir: () => rootDirJson,
   setBand: b => { band = b; }, getBand: () => band,
-  keyInput, tempoInput, logger
+  danzaiEngine, keyInput, tempoInput, logger
 });
 rigBridge = bridges.rigBridge;
 midi = bridges.midi;
@@ -128,6 +146,19 @@ async function initializeAssets() {
   if (arranger.getState().isPlaying) arranger.stopImmediate();
   rootDirJson = json; voices.cancelScan(); styleGroups.clear(); styleView.open = null;
   if (json.list['USER_STYLE']) await scanStyleFolderDeep(json.list['USER_STYLE'], styleGroups);
+
+  // Register DanZai FM-AI 1.0 Generative Styles in the style browser
+  styleGroups.set(
+    'AI Generative',
+    DANZAI_STYLES.map((s) => ({
+      name: s.name,
+      path: `AI_GENERATIVE/${s.name}`,
+      isDanZaiAi: true,
+      aiStyleIdx: s.idx,
+      aiBpm: s.bpm
+    }))
+  );
+
   styleCtrl.renderStyles(); await voices.scan(json.list['VOICES']);
   bridges.settingsUI.updateSoundFonts(json); bridges.settingsUI.refreshWams?.();
   await strumSeqBrowser.scan(json); rigBridge.scanManifestIRs(json);

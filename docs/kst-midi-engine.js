@@ -260,6 +260,7 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
   }
 
   return {
+	synth,
     hasMidi: () => sections.size > 0,
     hasSection: part => Array.of('MAJ', 'MIN', 'SEV').some(q => sections.has(`${part.toUpperCase()}_${q}`)),
     loadKstMidi,

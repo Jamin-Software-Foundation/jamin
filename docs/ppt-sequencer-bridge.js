@@ -1,6 +1,7 @@
 // docs/ppt-sequencer-bridge.js
 import { createChordProSequencer } from './chordpro-sequencer.js';
 import { createPptVideoRecorder } from './ppt-video-export.js';
+import { createDanZaiChordProBridge } from './danzai-chordpro-bridge.js';
 
 export function createPptSequencerBridge({
   getAudio,
@@ -12,6 +13,7 @@ export function createPptSequencerBridge({
   tempoInput,
   createRecordingDestination,
   getBand = () => null,
+  danzaiEngine = null,
   logger = () => {},
 } = {}) {
   const seqPlayBtn = document.getElementById('ppt-seq-play-btn');
@@ -22,6 +24,14 @@ export function createPptSequencerBridge({
   let playingFromSlide = false;
   let loopSlide = false;
   let videoRecorder = null;
+
+  const danzaiBridge = createDanZaiChordProBridge({
+    getAudio,
+    arranger,
+    pptPresenter,
+    tempoInput,
+    danzaiEngine
+  });
 
   const chordProSeq = createChordProSequencer({
     getAudio,
@@ -35,7 +45,10 @@ export function createPptSequencerBridge({
     onPerformanceEvent: event => getBand()?.sendChordProEvent(event),
     onStateChange: ({ isPlaying }) => {
       pptPresenter.setSuppressTransportReset(isPlaying);
-      if (!isPlaying) playingFromSlide = false;
+      if (!isPlaying) {
+        playingFromSlide = false;
+        danzaiBridge.stopLookahead();
+      }
 
       if (seqPlayBtn) {
         seqPlayBtn.textContent = isPlaying && !playingFromSlide ? 'Stop Song' : 'Play Song';
@@ -68,6 +81,7 @@ export function createPptSequencerBridge({
       },
       startSong: () => {
         playingFromSlide = false;
+        danzaiBridge.startLookahead({ fromCurrentSlide: false });
         chordProSeq.start({ fromCurrentSlide: false });
         return chordProSeq.isPlaying();
       },
@@ -90,6 +104,7 @@ export function createPptSequencerBridge({
       if (getBand()?.active() && !getBand().isLeader()) return logger('Only the band leader can start ChordPro playback.');
       if (chordProSeq.isPlaying()) return chordProSeq.stop();
       playingFromSlide = false;
+      danzaiBridge.startLookahead({ fromCurrentSlide: false });
       chordProSeq.start({ fromCurrentSlide: false });
     });
   }
@@ -99,6 +114,7 @@ export function createPptSequencerBridge({
       if (getBand()?.active() && !getBand().isLeader()) return logger('Only the band leader can start ChordPro playback.');
       if (chordProSeq.isPlaying()) return chordProSeq.stop();
       playingFromSlide = true;
+      danzaiBridge.startLookahead({ fromCurrentSlide: true, loopSingleSlide: loopSlide });
       chordProSeq.start({ fromCurrentSlide: true, loopSingleSlide: loopSlide });
     });
   }

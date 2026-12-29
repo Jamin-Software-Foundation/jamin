@@ -1,3 +1,4 @@
+// docs/settings.js
 import { guitarChords, keyboardChordKeys, keyboardBassThirdKeys, keyboardBassFifthKeys } from './guitar-voicing.js';
 
 const storageKey = 'jamin-settings-v1';
@@ -20,6 +21,21 @@ const defaults = {
   cc: defaultCC, startCC: 23, programs: Array.from({ length: 16 }, (_, i) => i),
   chords: Object.fromEntries(Object.entries(guitarChords).filter(([mask]) => Number(mask) < 32)),
   band: { appId: defaultBandAppId, relayUrls: '', relayRedundancy: 5, turnUrl: '', turnUsername: '', turnCredential: '' },
+  danzai: {
+	drumProgram: 0,
+	bassProgram: -1,
+	chordProgram: -1,
+	leadProgram: -1,
+	muteMelody: true,
+	fillGaps: true,
+	gapProgram: 89,
+	gapVelocity: 54,
+	wild: 40,
+	vary: 24,
+	watchdog: true,
+	djProgression: 'pop',
+  },
+
   whammy: defaultWhammy, keys: Object.fromEntries(keyboardCodes.map(code => [code, code]))
 };
 
@@ -52,6 +68,8 @@ export function loadSettings(storage) {
   if (['wav', 'flac', 'ogg'].includes(saved.importFormat)) result.importFormat = saved.importFormat;
   if (validNumber(saved.importOggQuality, -1, 10)) result.importOggQuality = saved.importOggQuality;
   if (['crkd', 'neouke', 'liberlive'].includes(saved.guitarDevice)) result.guitarDevice = saved.guitarDevice;
+
+  if (typeof saved.danzai.djProgression === 'string') result.danzai.djProgression = saved.danzai.djProgression;
 
   if (typeof saved.midiDevice === 'string') result.midiDevice = saved.midiDevice;
   if (typeof saved.soundFont === 'string') result.soundFont = saved.soundFont;
@@ -95,6 +113,20 @@ export function loadSettings(storage) {
     }
     if (validNumber(band.relayRedundancy, 1, 30)) result.band.relayRedundancy = band.relayRedundancy;
   }
+  if (saved.danzai && typeof saved.danzai === 'object') 
+  {
+	for (const key of ['drumProgram', 'bassProgram', 'chordProgram', 'leadProgram']) {
+	  if (validNumber(saved.danzai[key], -1, 127)) result.danzai[key] = saved.danzai[key];
+	}
+
+    if (validNumber(saved.danzai.gapProgram, 0, 127)) result.danzai.gapProgram = saved.danzai.gapProgram;
+    if (validNumber(saved.danzai.gapVelocity, 1, 127)) result.danzai.gapVelocity = saved.danzai.gapVelocity;
+    if (validNumber(saved.danzai.wild, 0, 127)) result.danzai.wild = saved.danzai.wild;
+    if (validNumber(saved.danzai.vary, 0, 127)) result.danzai.vary = saved.danzai.vary;
+    for (const key of ['muteMelody', 'fillGaps', 'watchdog']) {
+      if (typeof saved.danzai[key] === 'boolean') result.danzai[key] = saved.danzai[key];
+    }
+  }
   return result;
 }
 
@@ -135,4 +167,3 @@ export function routeProgramChange(program, arranger) {
 export function applyChordSettings() {
   for (const [mask, chord] of Object.entries(settings.chords)) guitarChords[mask] = [...chord];
 }
-

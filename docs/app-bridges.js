@@ -13,7 +13,7 @@ export function initAppBridges({
   voices, arranger, guitar, voiceRouting, pptPresenter,
   mixerState, mixerUpdaters, stylePreview, styleGroups, styleCtrl,
   strumSeqBrowser, initializeAssets, getRootDir, setBand, getBand,
-  keyInput, tempoInput, logger
+  danzaiEngine = null, keyInput, tempoInput, logger
 }) {
   const { strummer, isGuitarEnabled } = guitar;
   let rigBridge = null;
@@ -65,6 +65,7 @@ export function initAppBridges({
 
   const settingsUI = createSettingsUI({
     getWamRack, getRootDir, voices, logger,
+    onAiSettingsChange: () => danzaiEngine?.syncSettings(),
     onGuitarDeviceChange: () => { guitar.setEnabled(false); rigBridge.syncMode(); },
     onGuitarDefaultsChange: () => {
       strummer.playMode = settings.guitarMode;

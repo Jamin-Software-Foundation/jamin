@@ -2,11 +2,12 @@
 import { settings, saveSettings, resetSettings } from './settings.js';
 import { listSoundFonts } from './soundfont-paths.js';
 import { mountExtraSettingsTabs, keyboardKeyLabel } from './settings-ui-sections.js';
+import { mountAiSettingsTab } from './settings-ui-ai.js';
 import { mountWamEffectsTab, mountWamInstrumentsTab } from './wam-ui.js';
 
 export { keyboardKeyLabel };
 
-export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefaultsChange = () => {}, onTempoChange = () => {}, getWamRack, getRootDir, voices, logger }) {
+export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefaultsChange = () => {}, onTempoChange = () => {}, onAiSettingsChange = () => {}, getWamRack, getRootDir, voices, logger }) {
   const root = document.getElementById('settings-browser');
   const midiSelect = document.getElementById('midi-input-select');
   const bandConfig = document.getElementById('band-config');
@@ -30,13 +31,13 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
 
   const panels = {};
   const buttons = {};
-  for (const name of Array.of('General', 'MIDI', 'Guitar', 'Keyboard', 'Band', 'WAM FX', 'WAM Inst')) {
+  for (const name of Array.of('General', 'MIDI', 'Guitar', 'Keyboard', 'Band', 'AI', 'WAM FX', 'WAM Inst')) {
     const button = document.createElement('button');
     button.type = 'button'; button.textContent = name; button.setAttribute('role', 'tab');
     const panel = document.createElement('section');
     panel.id = `settings-${name.toLowerCase().replace(/\s+/g, '-')}`; panel.setAttribute('role', 'tabpanel');
     button.setAttribute('aria-controls', panel.id);
-    button.style.width = '78px';
+    button.style.width = '72px';
     button.addEventListener('click', () => show(name));
     tabs.appendChild(button); content.appendChild(panel);
     panels[name] = panel; buttons[name] = button;
@@ -113,7 +114,7 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
     });
   }
   startInput = number(panels.MIDI, 'Start / stop CC (value 127)', settings.startCC, 0, 127, n => {
-    const other = Object.keys(settings.cc).find(key => settings.cc[key] === n);
+    const other = Object.keys(settings.cc).find(key => key !== track && settings.cc[key] === n);
     if (other) { settings.cc[other] = settings.startCC; setNumber(ccInputs[other], settings.startCC); }
     settings.startCC = n;
   });
@@ -129,6 +130,7 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
   });
 
   mountExtraSettingsTabs({ panels, status, save, heading, field, number, select, bandConfig, onGuitarDeviceChange, onGuitarDefaultsChange });
+  mountAiSettingsTab({ panel: panels.AI, heading, field, number, select, save, onAiSettingsChange });
   const wamFxTab = getWamRack ? mountWamEffectsTab({ panel: panels['WAM FX'], getWamRack, getRootDir, logger }) : null;
   const wamInstTab = getWamRack ? mountWamInstrumentsTab({ panel: panels['WAM Inst'], getWamRack, getRootDir, voices, logger }) : null;
   show('General');

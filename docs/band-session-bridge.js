@@ -55,7 +55,7 @@ export function createBandBridge({
         return wamBandAssetPaths(getRootDir(), Object.values(state || {}).flat().map(item => item.slug));
       }
       const selected = getSelectedStyle();
-      if (kind === 'transport' && selected?.handle) {
+      if (kind === 'transport' && selected?.handle && !selected.handle.isDanZaiAi) {
         await ensureBandAssets();
         return styleBandAssetPaths(getRootDir(), selected.handle);
       }
