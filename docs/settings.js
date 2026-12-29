@@ -69,7 +69,7 @@ export function loadSettings(storage) {
   if (validNumber(saved.importOggQuality, -1, 10)) result.importOggQuality = saved.importOggQuality;
   if (['crkd', 'neouke', 'liberlive'].includes(saved.guitarDevice)) result.guitarDevice = saved.guitarDevice;
 
-  if (typeof saved.danzai.djProgression === 'string') result.danzai.djProgression = saved.danzai.djProgression;
+  if (typeof saved.danzai?.djProgression === 'string') result.danzai.djProgression = saved.danzai.djProgression;
 
   if (typeof saved.midiDevice === 'string') result.midiDevice = saved.midiDevice;
   if (typeof saved.soundFont === 'string') result.soundFont = saved.soundFont;
