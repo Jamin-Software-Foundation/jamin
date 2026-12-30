@@ -16,23 +16,24 @@ export function createDanZaiDjController({ out, liveChord }) {
     return idx >= 0 ? idx : 0;
   }
 
-  function writeSeedToWasm(W, loopSteps = 0) {
+  function writeSeedToWasm(W, loopSteps = 16) {
     if (!W) return;
     const buf = new Uint8Array(32 * 4);
     let prev = Array.of();
     for (let s = 0; s < 32; s++) {
       const notes = (seedBuffer32[s] || Array.of())
-        .filter(n => n >= 45 && n <= 102)
+        .filter(n => n >= 36 && n <= 102)
         .sort((a, b) => a - b)
         .slice(0, 4);
       for (let v = 0; v < 4; v++) {
         const n = notes[v];
-        buf[s * 4 + v] = n === undefined ? 0 : prev[v] === n ? 1 : 2 + (n - 45);
+        const clamped = n === undefined ? undefined : Math.max(45, n);
+        buf[s * 4 + v] = clamped === undefined ? 0 : prev[v] === clamped ? 1 : 2 + (clamped - 45);
       }
-      prev = notes;
+      prev = notes.map(n => Math.max(45, n));
     }
     new Uint8Array(W.memory.buffer, W.seed_buf(), 128).set(buf);
-    W.band_set_seed(2, 1, loopSteps);
+    W.band_set_seed(4, 1, loopSteps);
   }
 
   function updateDjDisplay() {
@@ -49,7 +50,7 @@ export function createDanZaiDjController({ out, liveChord }) {
     const voicing = buildChordSeedVoicing(liveChord.type, liveChord.root, liveChord.bass);
     const phase = W.band_pos ? (W.band_pos() & 31) : 0;
     for (let offset = 0; offset < 32; offset++) seedBuffer32[(phase + offset) & 31] = voicing;
-    writeSeedToWasm(W, 0);
+    writeSeedToWasm(W, 16);
   }
 
   function applyDjBar(W, isPlaying, barIdx) {
@@ -67,7 +68,7 @@ export function createDanZaiDjController({ out, liveChord }) {
     const voicing = buildChordSeedVoicing(liveChord.type, liveChord.root, liveChord.bass);
     const phase = W?.band_pos ? (W.band_pos() & 31) : 0;
     for (let offset = 0; offset < 32; offset++) seedBuffer32[(phase + offset) & 31] = voicing;
-    writeSeedToWasm(W, 0);
+    writeSeedToWasm(W, 16);
   }
 
   return {
@@ -92,10 +93,10 @@ export function createDanZaiDjController({ out, liveChord }) {
       } else if (isPlaying && liveChord.hasBeenSet) {
         out.releaseSounding();
         out.updatePad(true, liveChord, false);
-        writeSeedToWasm(W, 0);
+        writeSeedToWasm(W, 16);
       }
     },
-    schedulePhrase: (W, events32, varyAmount) => {
+    schedulePhrase: (W, events32) => {
       if (!W || soloActive) return;
       seedMode = 'PHRASE';
       lastChordSig = '';
@@ -103,7 +104,6 @@ export function createDanZaiDjController({ out, liveChord }) {
         const ev = events32[s];
         seedBuffer32[s] = ev ? buildChordSeedVoicing(ev.type, ev.root, ev.bass) : null;
       }
-      W.band_knob(5, varyAmount);
       writeSeedToWasm(W, 16);
     },
     setLiveChord: (W, isPlaying, type, root, bass) => {

@@ -54,8 +54,12 @@ export function mountAiSettingsTab({ panel, heading, field, number, select, save
   };
 
   heading(panel, 'DanZai FM-AI Instruments');
-  select(panel, 'Drum kit', GM_DRUM_KITS, String(ai.drumProgram ?? 0), v => { ai.drumProgram = Number(v); onAiSettingsChange(); });  
+  select(panel, 'Drum kit', GM_DRUM_KITS, String(ai.drumProgram ?? 0), v => { ai.drumProgram = Number(v); onAiSettingsChange(); });
   select(panel, 'Bass patch', autoPatchChoices, String(ai.bassProgram), v => { ai.bassProgram = Number(v); onAiSettingsChange(); });
+  select(panel, 'Bass octave', [['0', 'Standard (C2–B2)'], ['1', '+1 Octave (C3–B3)']], String(ai.bassOctaveShift ?? 0), v => {
+    ai.bassOctaveShift = Number(v);
+    onAiSettingsChange();
+  });
   select(panel, 'Chords patch', autoPatchChoices, String(ai.chordProgram), v => { ai.chordProgram = Number(v); onAiSettingsChange(); });
   select(panel, 'Melody patch', autoPatchChoices, String(ai.leadProgram), v => { ai.leadProgram = Number(v); onAiSettingsChange(); });
   checkbox('Mute AI lead melody (prevents solo clashes)', 'muteMelody');
@@ -67,7 +71,11 @@ export function mountAiSettingsTab({ panel, heading, field, number, select, save
 
   heading(panel, 'Neural Network Behavior');
   const progChoices = Object.entries(DJ_PROGRESSIONS).map(([id, p]) => [id, p.label]);
-  select(panel, 'Solo / DJ progression', progChoices, ai.djProgression || 'pop', v => {ai.djProgression = v;  onAiSettingsChange(); });  
+  select(panel, 'Solo / DJ progression', progChoices, ai.djProgression || 'pop', v => { ai.djProgression = v; onAiSettingsChange(); });
+  select(panel, 'Auto-fill phrase interval', [['4', 'Every 4 bars'], ['8', 'Every 8 bars']], String(ai.fillIntervalBars ?? 4), v => {
+    ai.fillIntervalBars = Number(v);
+    onAiSettingsChange();
+  });
   number(panel, 'Creativity / WILD (0–127)', ai.wild, 0, 127, v => { ai.wild = v; onAiSettingsChange(); });
   number(panel, 'Chord variance / VARY (0–127)', ai.vary, 0, 127, v => { ai.vary = v; onAiSettingsChange(); });
   checkbox('1-bar silence watchdog (auto-recover drops)', 'watchdog');

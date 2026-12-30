@@ -34,6 +34,8 @@ const defaults = {
 	vary: 24,
 	watchdog: true,
 	djProgression: 'pop',
+	fillIntervalBars: 4,
+	bassOctaveShift: 0,
   },
 
   whammy: defaultWhammy, keys: Object.fromEntries(keyboardCodes.map(code => [code, code]))
@@ -70,6 +72,8 @@ export function loadSettings(storage) {
   if (['crkd', 'neouke', 'liberlive'].includes(saved.guitarDevice)) result.guitarDevice = saved.guitarDevice;
 
   if (typeof saved.danzai?.djProgression === 'string') result.danzai.djProgression = saved.danzai.djProgression;
+  if ([4, 8].includes(saved.danzai?.fillIntervalBars)) result.danzai.fillIntervalBars = saved.danzai.fillIntervalBars;
+  if ([0, 1].includes(saved.danzai?.bassOctaveShift)) result.danzai.bassOctaveShift = saved.danzai.bassOctaveShift;
 
   if (typeof saved.midiDevice === 'string') result.midiDevice = saved.midiDevice;
   if (typeof saved.soundFont === 'string') result.soundFont = saved.soundFont;

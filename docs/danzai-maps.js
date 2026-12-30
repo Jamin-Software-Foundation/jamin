@@ -40,17 +40,16 @@ const CHORD_TONES = {
 };
 
 // Strictly confine AI pitch to the exact chord tones of Jamin's live chord
-export function snapToChordTones(rawMidiNote, isBass, chord) {
+export function snapToChordTones(rawMidiNote, isBass, chord, octaveShift = 0) {
   const root = ((chord.root % 12) + 12) % 12;
   const bassRoot = ((chord.bass % 12) + 12) % 12;
 
   if (isBass) {
-    // Bass locks strictly to Bass Root (80%) or 5th above Bass Root (20%)
     const useFifth = (rawMidiNote % 12 === 7 || rawMidiNote % 12 === 2);
     const targetPc = useFifth ? (bassRoot + 7) % 12 : bassRoot;
     let bassNote = 36 + targetPc; // C2..B2
     if (bassNote > 48) bassNote -= 12;
-    return bassNote;
+    return bassNote + (octaveShift ? 12 : 0);
   }
 
   // Chords snap to the nearest allowed chord tone in the same octave
@@ -79,9 +78,12 @@ export function buildChordSeedVoicing(type, root, bass) {
   const r = ((root % 12) + 12) % 12;
   const b = ((bass % 12) + 12) % 12;
   const intervals = CHORD_TONES[type] || CHORD_TONES.Maj;
-  const notes = Array.of(48 + b, 60 + r + (intervals[1] ?? 4), 60 + r + (intervals[2] ?? 7));
-  if (intervals[3] !== undefined) notes.push(60 + r + intervals[3]);
-  else notes.push(72 + r);
+  const notes = Array.of(
+    36 + b, // Bass register (C2..B2) so FM-AI actively drives part 0 (bass)
+    60 + r + (intervals[1] ?? 4),
+    60 + r + (intervals[2] ?? 7),
+    intervals[3] !== undefined ? 60 + r + intervals[3] : 72 + r
+  );
   return notes.sort((a, b) => a - b).slice(0, 4);
 }
 

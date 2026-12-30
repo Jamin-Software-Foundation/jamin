@@ -1,6 +1,6 @@
 // Change this version whenever the app shell or bundled assets change.
 
-const CACHE_NAME = 'jamin-offline-v1.217';
+const CACHE_NAME = 'jamin-offline-v1.219';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './theme.css', './theme.js', './mobile-layout.js', './trystero-nostr.min.js',
   './setup/', './setup/index.html', './setup/setup.css', './setup/zip-loader.js', './setup/setup.js',
@@ -27,7 +27,7 @@ const SHELL = [
   './chordpro-parser.js', './chordpro-chords.js', './chordpro-sequencer.js', './chordpro-timeline.js', './chordpro-midi-export.js', './chordpro-pdf-export.js', './chord-transposer.js', 
   './wam-storage.js', './wam-rack.js', './wam-ui.js', './wam-instrument.js', './wam-dialog.js',
   './manifest.json', './velocity-engine.js', './webhid-keyboard.js', './strummer-playback.js', 
-  './danzai-engine.js', './danzai-maps.js', './danzai-chordpro-bridge.js', './danzai-output.js', 'danzai-dj.js',
+  './danzai-engine.js', './danzai-maps.js', './danzai-chordpro-bridge.js', './danzai-output.js', './danzai-dj.js', './danzai-wasm.js', 
   './audience.html', './audience.js', './asset-manager.js', './style-editor.js', './style-editor-builder.js', './style-editor-actions.js' 
 ];
 
