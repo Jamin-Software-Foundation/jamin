@@ -176,7 +176,7 @@
     old('btn-parse').textContent = 'Load selected style';
     old('btn-midi-init').textContent = 'MIDI';
     old('btn-scan-sf2').textContent = 'Scan SF2';
-    for (const [id, text] of [['btn-reg-save', 'Save reg'], ['btn-reg-recall', 'Recall']]) {
+    for (const [id, text] of [['btn-reg-save', 'Save reg'], ['btn-reg-recall', 'Recall'], ['btn-reg-rename', 'Rename reg']]) {
         const button = document.createElement('button');
         button.id = id;
         button.textContent = text;

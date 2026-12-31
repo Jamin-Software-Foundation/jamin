@@ -126,7 +126,8 @@ export function initRigBridge({
         await getWamRack().setState(reg.wamInserts || null, missing);
       }
       syncMode();
-      logger(`Registration ${n} recalled.${missing.length ? ` Missing: ${missing.join(', ')}` : ''}`);
+      const label = typeof reg.label === 'string' && reg.label.trim() ? ` (${reg.label.trim()})` : '';
+      logger(`Registration ${n}${label} recalled.${missing.length ? ` Missing: ${missing.join(', ')}` : ''}`);
     }
   });
 

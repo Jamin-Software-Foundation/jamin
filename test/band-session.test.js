@@ -104,7 +104,7 @@ function setup(hash = '', sync = {}) {
     strummer: { stop: () => releases.push(['stop']), gamepad: { reset() {}, update: pad => received.push(pad) }, setAudioContext() {} }
   };
   const midi = { disconnectMidi() {}, clearActiveNotes: () => releases.push(['midi']), routeMidi: (...args) => received.push(args) };
-  const registrations = { isRecalling: () => false, getLastRecalled: () => ({ version: 1 }), applyRegistration: async reg => received.push(reg) };
+  const registrations = { isRecalling: () => false, getLastRecalled: () => ({ version: 1, label: 'Dance set' }), applyRegistration: async reg => received.push(reg) };
   const band = initBandSession({ guitar, midi, registrations, logger() {}, ensureMixer: () => ({ master: {} }), joinRoomFn: () => fakeRoom, rolePlugin: () => ({}), ...sync });
   return { get, handlers, sent, band, received, releases, restore: async () => {
     try { if (band.active()) await get('band-leave').dispatch('click'); }
@@ -121,8 +121,10 @@ test('leader arbitrates exclusive roles, routes only assigned performers, and re
   try {
     await h.get('btn-band').dispatch('click');
     assert.equal(h.get('btn-reg-recall').disabled, true);
+    assert.equal(h.get('btn-reg-rename').disabled, true);
     h.handlers.join({ peerId: 'other', roles: [] });
     assert.equal(h.sent.at(-1).data.registration.version, 1);
+    assert.equal(h.sent.at(-1).data.registration.label, 'Dance set');
     h.handlers['band-control']({ type: 'request', role: 'guitar' }, { peerId: 'other' });
     assert.equal(h.get('band-role').options[1].disabled, true);
     h.handlers['band-control']({ type: 'request', role: 'guitar' }, { peerId: 'third' });
@@ -146,6 +148,7 @@ test('leader arbitrates exclusive roles, routes only assigned performers, and re
 
     await h.get('band-leave').dispatch('click');
     assert.equal(h.get('btn-reg-recall').disabled, false);
+    assert.equal(h.get('btn-reg-rename').disabled, false);
     assert.equal(h.band.active(), false);
   } finally { await h.restore(); }
 });
@@ -272,11 +275,11 @@ test('guest waits for leader settings, then pauses roles on leader disconnect', 
     await new Promise(resolve => setTimeout(resolve, 0));
     h.handlers.join({ peerId: 'leader', roles: ['admin'] });
     assert.equal(h.get('band-role').disabled, true);
-    await h.handlers['band-control']({ type: 'snapshot', assignments: { self: 'midi' }, registration: { version: 1 } }, { peerId: 'leader', roles: ['admin'] });
+    await h.handlers['band-control']({ type: 'snapshot', assignments: { self: 'midi' }, registration: { version: 1, label: 'Dance set' } }, { peerId: 'leader', roles: ['admin'] });
     assert.equal(h.get('band-role').value, 'midi');
     assert.equal(h.get('btn-midi-init').disabled, false);
     assert.equal(h.get('btn-guitar').disabled, true);
-    assert.deepEqual(h.received[0], { version: 1 });
+    assert.deepEqual(h.received[0], { version: 1, label: 'Dance set' });
     h.handlers.leave({ peerId: 'leader' });
     assert.equal(h.get('band-role').disabled, true);
     assert.equal(h.band.canPlayMidi(), false);
