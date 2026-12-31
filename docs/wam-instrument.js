@@ -39,6 +39,7 @@ export function releaseVoiceNotes(voice) {
 
 export function unloadWamVoice(voice) {
   if (!voice.wam) return;
+  document.getElementById('wam-gui-dialog')?.closeSlot?.(voice.wam);
   releaseVoiceNotes(voice);
   voice.wam.destroy();
   voice.wam = null;

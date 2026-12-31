@@ -68,8 +68,15 @@ export function createVoices(getAudio, getMixer, log, onVoice1Created = null, on
     const voice = voices[index], request = ++voice.request;
     voice.queue = voice.queue.then(async () => {
       if (request !== voice.request) return;
-      status(`Voice ${index + 1}: loading WAM ${slug}...`);
       try {
+        if (voice.wam?.slug === slug) {
+          releaseVoiceNotes(voice);
+          await voice.wam.setState(initialState);
+          status(`Voice ${index + 1}: WAM ${voice.wam.name}`);
+          showSettings(); onChange();
+          return;
+        }
+        status(`Voice ${index + 1}: loading WAM ${slug}...`);
         const wam = await loadWamInstrument({ audioCtx: getAudio(), getRootDir, targetNode: getMixer()[`voice${index + 1}`], slug, initialState });
         if (request !== voice.request) { wam.destroy(); return; }
         unloadWamVoice(voice);

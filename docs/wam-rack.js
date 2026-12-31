@@ -3,6 +3,18 @@ import { listAvailableWams } from './wam-storage.js';
 
 const initializedContexts = new WeakMap();
 
+const REGISTER_GUARD_BOOTSTRAP = `
+if (typeof AudioWorkletGlobalScope !== 'undefined' && typeof registerProcessor === 'function' && !globalThis.__jaminRegGuard) {
+  globalThis.__jaminRegGuard = true;
+  const origRegister = registerProcessor;
+  const registered = new Set();
+  globalThis.registerProcessor = (name, processorCtor) => {
+    if (registered.has(name)) return;
+    registered.add(name);
+    return origRegister(name, processorCtor);
+  };
+}`;
+
 const WORKLET_ENV_BOOTSTRAP = `
 const root = typeof AudioWorkletGlobalScope !== 'undefined' ? AudioWorkletGlobalScope : globalThis;
 if (!root.WamEnv) {
@@ -34,8 +46,19 @@ if (!root.WamEnv) {
   globalThis.WamEnv = root.WamEnv;
 }`;
 
+async function injectWorkletCode(audioCtx, code) {
+  const url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+  try {
+    await audioCtx.audioWorklet.addModule(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function ensureWamHost(audioCtx, imported = false) {
   if (initializedContexts.has(audioCtx)) return initializedContexts.get(audioCtx);
+
+  await injectWorkletCode(audioCtx, REGISTER_GUARD_BOOTSTRAP);
 
   const sdkRoots = imported ? ['USER_WAM/', 'assets/USER_WAM/'] : ['assets/USER_WAM/', 'USER_WAM/'];
   for (const root of sdkRoots) {
@@ -79,8 +102,7 @@ export async function ensureWamHost(audioCtx, imported = false) {
     };
   }
   window.WamEnv.getGroup(hostGroupId, hostGroupKey);
-  const url = URL.createObjectURL(new Blob([WORKLET_ENV_BOOTSTRAP], { type: 'application/javascript' }));
-  try { await audioCtx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+  await injectWorkletCode(audioCtx, WORKLET_ENV_BOOTSTRAP);
   const info = { hostGroupId, hostGroupKey };
   initializedContexts.set(audioCtx, info);
   return info;
@@ -145,6 +167,7 @@ export function createWamRack({ getAudio, getRootDir, ensureMixer, getNodes, cha
     const idx = slots[channel]?.findIndex(s => s.id === slotId) ?? -1;
     if (idx < 0) return;
     const [slot] = slots[channel].splice(idx, 1);
+    document.getElementById('wam-gui-dialog')?.closeSlot?.(slot);
     rewireChannel(channel);
     slot.instance?.audioNode?.removeEventListener?.('wam-automation', slot.onAutomation);
     if (slot.gui && slot.instance?.destroyGui) slot.instance.destroyGui(slot.gui);
