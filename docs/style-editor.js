@@ -1,4 +1,5 @@
 // style-editor.js
+import { renderAiStyleEditor } from './style-editor-ai.js';
 import { readAsset } from './imported-assets.js';
 import { DRUM_PARTS, getStyleAudioFolders, parseFolderTempo, readKstTempo } from './kshp-loader.js';
 import { parseKstMidiBuffer } from './kst-midi-parser.js';
@@ -10,7 +11,7 @@ export { createStylePreview };
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const chRole = ch => (ch === 8 || ch === 9 ? 'Drum' : ch === 4 ? 'Bass' : 'Chord');
 
-export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPreview, onStopPreview, onChannelMuteChange, logger = () => {} } = {}) {
+export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPreview, onStopPreview, onChannelMuteChange, danzaiEngine, onAiTempoChange, logger = () => {} } = {}) {
   const container = document.getElementById('style-editor-browser');
   const toggleBtn = document.getElementById('btn-style-edit');
   if (!container || !toggleBtn) return { refresh: async () => {} };
@@ -64,7 +65,16 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPrev
   async function render() {
     const token = ++renderToken;
     const info = getSelectedStyle();
-    if (!info?.handle) { session = null; return message('Select a style to edit.'); }
+	
+    if (!info?.handle) { 
+		session = null; return message('Select a style to edit.'); 
+	}
+	
+	if (info.handle.isDanZaiAi) {
+	  session = null;
+	  return renderAiStyleEditor({ container, info, getRootDir, danzaiEngine, onAiTempoChange, logger });
+	}
+	
     let buffer, folders;
     try { buffer = await readAsset(info.handle); folders = getStyleAudioFolders(buffer); }
     catch (err) { return message(`Cannot edit this style: ${err.message}`); }

@@ -17,6 +17,8 @@ import { createPptAssetBridge } from './ppt-asset-bridge.js';
 import { createMixerController, createStyleAndTransportController } from './mixer-style-bridge.js';
 import { applyChordSettings } from './settings.js';
 import { initAppBridges } from './app-bridges.js';
+import { loadAiBpm } from './style-editor-ai.js';
+
 
 applyChordSettings();
 let audioCtx = null, rootDirJson = null, rigBridge = null, band = null, midi = null;
@@ -110,6 +112,17 @@ const styleCtrl = createStyleAndTransportController({
 const styleEditor = createStyleEditor({
   onChannelMuteChange: (muted) => activeMidiEngine.setMutedChannels?.(muted),
   getRootDir: () => rootDirJson, getSelectedStyle: () => styleCtrl.getSelectedStyle(),
+  danzaiEngine,
+  onAiTempoChange: (baseBpm) => {
+    arranger.setStyleData(baseBpm, { drums: {}, bass: {}, chords: {} });
+    const effectiveBpm = Math.ceil(baseBpm * Math.pow(2, Number(tempoInput.value) / 12));
+    document.getElementById('style-tempo').textContent = `${effectiveBpm} BPM`;
+    danzaiEngine.setBpm(effectiveBpm);
+    strummer.clock.bpm = effectiveBpm;
+    rigBridge?.syncTempo(effectiveBpm);
+    if (arranger.getState().isPlaying) arranger.restart();
+    else band?.publishState('transport');
+  },
   onPreview: (session, selections) => stylePreview.start(session, selections), onStopPreview: () => stylePreview.stop(), logger,
   onSave: async ({ path }) => {
     await initializeAssets();
@@ -120,6 +133,7 @@ const styleEditor = createStyleEditor({
     styleEditor.refresh();
   }
 });
+
 window.addEventListener('jamin-style-edit-shown', () => { stylePreview.stop(); styleEditor.refresh(); });
 
 const strumSeqBrowser = createStrumSeqBrowser('strumseq-browser', 'strumseq-status', xml => strummer.loadStrumSeqXML(xml, Boolean(styleCtrl.getSelectedStyle())), logger);
@@ -155,7 +169,7 @@ async function initializeAssets() {
       path: `AI_GENERATIVE/${s.name}`,
       isDanZaiAi: true,
       aiStyleIdx: s.idx,
-      aiBpm: s.bpm
+      aiBpm: loadAiBpm(s.idx, s.bpm)
     }))
   );
 

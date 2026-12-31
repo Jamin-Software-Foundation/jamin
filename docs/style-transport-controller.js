@@ -2,6 +2,7 @@
 import { readAsset } from './imported-assets.js';
 import { parseAndLoadKst } from './kshp-loader.js';
 import { settings } from './settings.js';
+import { loadAiBpm } from './style-editor-ai.js';
 
 export const noteNames = Array.of('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B');
 
@@ -39,6 +40,7 @@ export function createStyleAndTransportController({
 
       // DanZai FM-AI 1.0 Generative Style
       if (entry?.isDanZaiAi && danzaiEngine) {
+		entry.aiBpm = loadAiBpm(entry.aiStyleIdx, entry.aiBpm);
         kstMidiEngine.stop?.();
         await danzaiEngine.selectAiStyle(entry.aiStyleIdx, getRootDir(), arranger.getState().soloActive);
         if (token !== styleLoadToken) return;
@@ -106,7 +108,9 @@ export function createStyleAndTransportController({
   document.getElementById('btn-stop').addEventListener('click', () => canControlTransport() ? arranger.stopImmediate() : logger('Only the band leader controls style playback.'));
   document.getElementById('btn-solo').addEventListener('click', () => {
     const isSolo = arranger.toggleSolo();
-    document.getElementById('btn-solo').classList.toggle('active', isSolo);
+	const btn = document.getElementById('btn-solo');
+    btn.classList.toggle('active', isSolo);
+	btn.innerHTML = "SOLO " + (isSolo ? "ON" : "OFF");
     danzaiEngine?.setSoloMode?.(isSolo);
   });
 
