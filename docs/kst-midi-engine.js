@@ -1,23 +1,18 @@
 // kst-midi-engine.js
+import {
+  mapJaminChordType,
+  retriggerHeldNotes,
+  sendControlOrProgramEvent,
+  transposeNote
+} from './kst-midi-harmony.js';
 import { detectAudioCoverage, parseKstMidiBuffer } from './kst-midi-parser.js';
-import { KETRON_CHANNELS, createKstMidiSynth } from './kst-midi-synth.js';
-
-const CHORD_INTERVALS = {
-  MAJ: Array.of(0, 2, 4, 5, 7, 9, 11),
-  MIN: Array.of(0, 2, 3, 5, 7, 8, 10),
-  SEV: Array.of(0, 2, 4, 5, 7, 9, 10)
-};
-
-function mapJaminChordType(type) {
-  if (type === 'Min' || type === 'Min6' || type === 'Dim') return 'MIN';
-  if (type === '7th' || type === 'Min7' || type === '9th') return 'SEV';
-  return 'MAJ';
-}
+import { createKstMidiSynth } from './kst-midi-synth.js';
 
 export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
   const synth = createKstMidiSynth({ getAudio, ensureMixer, logger });
 
   let sections = new Map();
+  let globalInitEvents = [];
   let tpq = 480;
   let audioCoverage = { drums: new Set(), bass: new Set(), chords: new Set() };
   let mutedChannels = new Set();
@@ -39,6 +34,7 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
   async function loadKstMidi(kstBuffer, loopAudioBuffers, rootDirJson) {
     stop();
     sections.clear();
+    globalInitEvents = [];
     mutedChannels.clear();
     channelPrograms.clear();
     audioCoverage = detectAudioCoverage(loopAudioBuffers);
@@ -48,6 +44,7 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
 
     tpq = parsed.tpq;
     sections = parsed.sections;
+    globalInitEvents = parsed.globalInitEvents || [];
     mutedChannels = new Set(parsed.mutedChannels);
     channelPrograms = new Map(parsed.channelPrograms);
     await synth.ensureReady(rootDirJson);
@@ -78,7 +75,11 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
   }
 
   function getCurrentSection() {
+    const fallback = currentChordType.startsWith('MIN') || currentChordType === 'DIM'
+      ? 'MIN'
+      : currentChordType === 'SEV' ? 'SEV' : 'MAJ';
     return sections.get(`${activePart}_${currentChordType}`)
+      || sections.get(`${activePart}_${fallback}`)
       || sections.get(`${activePart}_MAJ`)
       || sections.values().next().value
       || null;
@@ -86,12 +87,8 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
 
   function applySectionInit(sec) {
     if (!sec) return;
-    for (const ev of sec.initEvents) {
-      const status = ev.messageStatusByte & 0xf0;
-      const ch = ev.messageStatusByte & 0x0f;
-      if (status === 0xc0) synth.programChange(ch, ev.messageData[0]);
-      else if (status === 0xb0) synth.controllerChange(ch, ev.messageData[0], ev.messageData[1]);
-    }
+    for (const ev of globalInitEvents) sendControlOrProgramEvent(synth, ev);
+    for (const ev of sec.initEvents) sendControlOrProgramEvent(synth, ev);
   }
 
   function switchImmediate(part, barPhaseTicks = 0, onEndCallback = null) {
@@ -153,29 +150,14 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
     if (!sec) return;
     currentTick %= sec.lengthTicks;
     if (getAudio().currentTime < lastAudioTime) return;
-    const held = new Map();
-    for (const ev of sec.playEvents) {
-      if (ev.relTick >= currentTick) break;
-      const status = ev.messageStatusByte & 0xf0;
-      const ch = ev.messageStatusByte & 0x0f;
-      const bass = KETRON_CHANNELS.BASS.includes(ch);
-      if (KETRON_CHANNELS.DRUMS.includes(ch) || mutedChannels.has(ch)
-        || !(bass ? bassChanged : chordsChanged)) continue;
-      const key = `${ch}:${ev.messageData[0]}`;
-      if (status === 0x90 && ev.messageData[1] > 0) {
-        if (!held.has(key)) held.set(key, []);
-        held.get(key).push(ev);
-      } else if (status === 0x80 || (status === 0x90 && ev.messageData[1] === 0)) {
-        held.get(key)?.shift();
-      }
-    }
-    const adaptFromMajor = sec.name.endsWith('_MAJ') && currentChordType !== 'MAJ';
-    for (const events of held.values()) {
-      for (const ev of events) {
-        const ch = ev.messageStatusByte & 0x0f;
-        synth.noteOn(ch, transposeNote(ev.messageData[0], ch, adaptFromMajor), ev.messageData[1]);
-      }
-    }
+
+    retriggerHeldNotes(synth, sec, currentTick, mutedChannels, {
+      bassChanged,
+      chordsChanged,
+      chordType: currentChordType,
+      chordRoot: currentChordRoot,
+      bassRoot: currentBassRoot
+    });
   }
 
   function stop() {
@@ -232,35 +214,19 @@ export function createKstMidiEngine({ getAudio, ensureMixer, logger }) {
       if (mutedChannels.has(ch)) continue;
 
       if (status === 0x90 && ev.messageData[1] > 0) {
-        synth.noteOn(ch, transposeNote(ev.messageData[0], ch, adaptFromMajor), ev.messageData[1]);
+        synth.noteOn(ch, transposeNote(ev.messageData[0], ch, adaptFromMajor, currentChordType, currentChordRoot, currentBassRoot), ev.messageData[1]);
       } else if (release) {
-        synth.noteOff(ch, transposeNote(ev.messageData[0], ch, adaptFromMajor));
-      } else if (status === 0xb0) {
-        synth.controllerChange(ch, ev.messageData[0], ev.messageData[1]);
+        synth.noteOff(ch, transposeNote(ev.messageData[0], ch, adaptFromMajor, currentChordType, currentChordRoot, currentBassRoot));
+      } else if (status === 0xb0 || status === 0xc0) {
+        sendControlOrProgramEvent(synth, ev);
       } else if (status === 0xe0) {
         synth.pitchWheel(ch, (ev.messageData[1] << 7) | ev.messageData[0]);
       }
     }
   }
 
-  function transposeNote(midiNote, ch, adaptFromMajor) {
-    if (KETRON_CHANNELS.DRUMS.includes(ch)) return midiNote;
-    let pitchClass = midiNote % 12;
-    const octave = Math.floor(midiNote / 12);
-
-    if (adaptFromMajor) {
-      const deg = CHORD_INTERVALS.MAJ.indexOf(pitchClass);
-      if (deg !== -1) pitchClass = CHORD_INTERVALS[currentChordType][deg];
-    }
-
-    const shift = KETRON_CHANNELS.BASS.includes(ch) ? currentBassRoot : currentChordRoot;
-    const transposed = octave * 12 + pitchClass + shift;
-    if (KETRON_CHANNELS.BASS.includes(ch) && transposed > 55) return transposed - 12;
-    return Math.min(127, Math.max(0, transposed));
-  }
-
   return {
-	synth,
+    synth,
     hasMidi: () => sections.size > 0,
     hasSection: part => Array.of('MAJ', 'MIN', 'SEV').some(q => sections.has(`${part.toUpperCase()}_${q}`)),
     loadKstMidi,

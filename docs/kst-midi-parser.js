@@ -23,6 +23,32 @@ export function detectAudioCoverage(loopAudioBuffers) {
   return coverage;
 }
 
+function extractKetronParamMix(kstBuffer) {
+  const bytes = new Uint8Array(kstBuffer);
+  const sig = [0x4b, 0x45, 0x54, 0x52, 0x2e, 0x20, 0x50, 0x41, 0x52, 0x41, 0x4d]; // "KETR. PARAM"
+  let start = -1;
+  for (let i = 0; i <= bytes.length - sig.length; i++) {
+    if (sig.every((b, j) => bytes[i + j] === b)) { start = i; break; }
+  }
+  if (start === -1) return [];
+
+  const events = [];
+  const data = bytes.subarray(start);
+  for (let offset = 24; offset < data.length - 320; offset++) {
+    const block = data.subarray(offset, offset + 16);
+    const nextBlock = data.subarray(offset + 16, offset + 32);
+    const isVolBlock = block.every(v => v >= 20 && v <= 127) && block.some(v => v >= 60 && v <= 127);
+    const matchesNext = block.every((v, ch) => v === nextBlock[ch]);
+    if (isVolBlock && matchesNext) {
+      for (let ch = 0; ch < 16; ch++) {
+        events.push({ messageStatusByte: 0xb0 | ch, messageData: new Uint8Array([7, block[ch]]), relTick: 0 });
+      }
+      break;
+    }
+  }
+  return events;
+}
+
 const getEvTick = ev => ev.ticks ?? ev.absoluteTicks ?? ev.tick ?? 0;
 const getEvStatus = ev => ev.messageStatusByte ?? ev.statusByte ?? ev.status ?? 0;
 const getEvData = ev => ev.messageData ?? ev.data ?? ev.bytes ?? null;
@@ -77,9 +103,22 @@ export function parseKstMidiBuffer(kstBuffer, logger = console.log) {
 
   if (!markers.length) return null;
 
+  const globalInitEvents = [...extractKetronParamMix(kstBuffer)];
+  for (const ev of allEvents) {
+    if (getEvTick(ev) >= markers[0].tick) break;
+    const status = getEvStatus(ev) & 0xf0;
+    if (status !== 0xc0 && status !== 0xb0) continue;
+    const rawData = getEvData(ev);
+    const data = rawData instanceof Uint8Array ? rawData : rawData ? new Uint8Array(rawData.buffer || rawData) : null;
+    if (data) {
+      globalInitEvents.push({ messageStatusByte: getEvStatus(ev), messageData: data, relTick: 0 });
+    }
+  }
+
   const sections = new Map();
   const claimedBoundaryOffs = new Set();
   const ticksPerBar = tpq * 4;
+  const initWindowTicks = Math.max(1, Math.floor(tpq / 8));
   const lastTick = midi.lastVoiceEventTick ?? getEvTick(allEvents.at(-1));
 
   for (let i = 0; i < markers.length; i++) {
@@ -98,8 +137,11 @@ export function parseKstMidiBuffer(kstBuffer, logger = console.log) {
       if (!data) continue;
 
       const normEv = { messageStatusByte: getEvStatus(ev), messageData: data, relTick };
-      if (relTick === 0 && (status === 0xc0 || status === 0xb0)) initEvents.push(normEv);
-      else if (status === 0x80 || status === 0x90 || status === 0xb0 || status === 0xe0) playEvents.push(normEv);
+      if (relTick < initWindowTicks && (status === 0xc0 || status === 0xb0)) {
+        initEvents.push(normEv);
+      } else if (status === 0x80 || status === 0x90 || status === 0xb0 || status === 0xc0 || status === 0xe0) {
+        playEvents.push(normEv);
+      }
     }
 
     if (playEvents.length > 0) {
@@ -130,5 +172,5 @@ export function parseKstMidiBuffer(kstBuffer, logger = console.log) {
     }
   }
 
-  return { tpq, sections, mutedChannels, channelPrograms };
+  return { tpq, sections, globalInitEvents, mutedChannels, channelPrograms };
 }
