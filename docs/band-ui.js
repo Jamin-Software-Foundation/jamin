@@ -138,7 +138,7 @@ export function createBandUI({ guitar, midi, broadcaster, syncRig, onJoinClick, 
       } catch (e) { if (e.name !== 'AbortError') { line(`Invite link: ${url.href}`); report(`Share failed: ${e.message}. Copy the link from chat.`); } }
     },
     render({ active, ready, peerId, assignments, onRoleReset }) {
-      $('btn-reg-save').disabled = $('btn-reg-recall').disabled = $('reg-select').disabled = active;
+      $('btn-reg-save').disabled = $('btn-reg-recall').disabled = $('btn-reg-rename').disabled = $('reg-select').disabled = active;
       $('band-leave').disabled = $('band-message').disabled = $('band-chat').querySelector('button').disabled = micBtn.disabled = $('band-sound').disabled = !active;
       roleSelect.disabled = !active || !ready;
       const mine = peerId ? assignments[peerId] || '' : '';

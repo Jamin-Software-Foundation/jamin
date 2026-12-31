@@ -145,7 +145,7 @@ The **Storage** browser lists imported files, supports category/search filtering
 
 ### Registrations
 
-The **Save reg** and **Recall** controls persist 20 registrations in `localStorage`. A registration includes style/tempo/key state, mixer levels and mutes, SoundFont selections/effects, guitar mode settings, and active strum patterns. Registrations do not include all imported file data.
+The **Save reg** and **Recall** controls persist 20 registrations in `localStorage`. Select a saved registration and use **Rename reg** to give it a label (or clear the label to restore its default name). Labels survive subsequent saves and are included when the leader's last recalled registration is shared in a band snapshot; they do not overwrite members' local registrations. A registration includes style/tempo/key state, mixer levels and mutes, SoundFont selections/effects, guitar mode settings, and active strum patterns. Registrations do not include all imported file data.
 
 ## Band mode
 
