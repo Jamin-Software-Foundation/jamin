@@ -5,7 +5,7 @@ import { createRegistrationManager } from '../docs/registrations.js';
 function setup(initial = {}) {
   const old = { document: globalThis.document, localStorage: globalThis.localStorage, window: globalThis.window };
   const storage = new Map(Object.entries(initial));
-  const elements = Object.fromEntries(['btn-reg-save', 'btn-reg-recall', 'btn-reg-rename'].map(id => [id, {
+  const elements = Object.fromEntries(['btn-reg-save', 'btn-reg-recall'].map(id => [id, {
     addEventListener(type, handler) { this[type] = handler; }
   }]));
   elements['reg-select'] = { value: '1', options: Array.from({ length: 20 }, () => ({})) };
@@ -36,7 +36,6 @@ test('labels persist, survive saves and can be renamed or cleared without changi
     assert.equal(select.options[0].textContent, 'Reg 1 ●');
     await manager.recall(1);
     h.answer('  Dance set  ');
-    h.elements['btn-reg-rename'].click();
     assert.equal(select.options[0].textContent, 'Reg 1 - Dance set ●');
     assert.equal(JSON.parse(h.storage.get('jamin-registration-1')).performance.key, 'D');
     assert.equal(manager.getLastRecalled().label, 'Dance set');
@@ -45,10 +44,8 @@ test('labels persist, survive saves and can be renamed or cleared without changi
     await h.elements['btn-reg-save'].click();
     assert.equal(JSON.parse(h.storage.get('jamin-registration-1')).label, 'Dance set');
     h.answer(null);
-    h.elements['btn-reg-rename'].click();
     assert.equal(JSON.parse(h.storage.get('jamin-registration-1')).label, 'Dance set');
     h.answer('  ');
-    h.elements['btn-reg-rename'].click();
     assert.equal(select.options[0].textContent, 'Reg 1 ●');
     assert.equal(JSON.parse(h.storage.get('jamin-registration-1')).label, '');
   } finally { h.restore(); }
@@ -59,7 +56,6 @@ test('naming requires a saved slot and is blocked during band mode; invalid save
   try {
     h.create();
     h.answer('New name');
-    h.elements['btn-reg-rename'].click();
     assert.match(h.logs.at(-1), /empty/);
     assert.equal(h.storage.has('jamin-registration-1'), false);
     h.elements['reg-select'].value = '2';
@@ -68,7 +64,6 @@ test('naming requires a saved slot and is blocked during band mode; invalid save
     assert.equal(h.stateCalls, 0);
     assert.match(h.logs.at(-1), /save error/);
     h.allow(false);
-    h.elements['btn-reg-rename'].click();
     assert.match(h.logs.at(-1), /band mode/);
   } finally { h.restore(); }
 });
@@ -82,7 +77,6 @@ test('renaming another slot or applying a band registration does not change the 
     await manager.recall(1);
     h.elements['reg-select'].value = '2';
     h.answer('Other');
-    h.elements['btn-reg-rename'].click();
     assert.equal(manager.getLastRecalled().label, 'First');
     const stored = h.storage.get('jamin-registration-2');
     await manager.applyRegistration({ version: 1, label: 'Band leader', voices: {} });

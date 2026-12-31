@@ -121,7 +121,6 @@ test('leader arbitrates exclusive roles, routes only assigned performers, and re
   try {
     await h.get('btn-band').dispatch('click');
     assert.equal(h.get('btn-reg-recall').disabled, true);
-    assert.equal(h.get('btn-reg-rename').disabled, true);
     h.handlers.join({ peerId: 'other', roles: [] });
     assert.equal(h.sent.at(-1).data.registration.version, 1);
     assert.equal(h.sent.at(-1).data.registration.label, 'Dance set');
@@ -148,7 +147,6 @@ test('leader arbitrates exclusive roles, routes only assigned performers, and re
 
     await h.get('band-leave').dispatch('click');
     assert.equal(h.get('btn-reg-recall').disabled, false);
-    assert.equal(h.get('btn-reg-rename').disabled, false);
     assert.equal(h.band.active(), false);
   } finally { await h.restore(); }
 });

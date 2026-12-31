@@ -20,11 +20,11 @@
             <section class="panel-body browser-area" id="browser-area"><div class="browser-title" id="browser-title"></div>
 				<div class="style-list" id="style-browser"></div>
 				<div id="voice1-split" style="display:flex; flex-direction:column; gap:10px; height:100%;" hidden>
-				  <div style="flex:1; min-height:0; max-height: 200px;overflow:auto;">
+				  <div style="flex:1; min-height:0; max-height: 600px;overflow:auto;">
 					<div style="font-size:0.75rem; opacity:0.75; margin-bottom:4px;">VOICE 1 PATCHES</div>
 					<div class="patch-list" id="voice1-browser"></div>
 				  </div>
-				  <div style="flex:1; min-height:0; max-height: 200px; overflow:auto; border-top:1px solid rgba(255,255,255,0.15); padding-top:8px;">
+				  <div style="flex:1; min-height:0; max-height: 150px; overflow:auto; border-top:1px solid rgba(255,255,255,0.15); padding-top:8px;">
 					<div style="font-size:0.75rem; opacity:0.75; margin-bottom:4px;">VOICE 1 STRUM PATTERNS (.STRUMSEQ)</div>
 					<div class="patch-list" id="strumseq-browser"></div>
 				  </div>
@@ -176,7 +176,8 @@
     old('btn-parse').textContent = 'Load selected style';
     old('btn-midi-init').textContent = 'MIDI';
     old('btn-scan-sf2').textContent = 'Scan SF2';
-    for (const [id, text] of [['btn-reg-save', 'Save reg'], ['btn-reg-recall', 'Recall'], ['btn-reg-rename', 'Rename reg']]) {
+	
+    for (const [id, text] of [['btn-reg-save', 'Save reg'], ['btn-reg-recall', 'Recall']]) {
         const button = document.createElement('button');
         button.id = id;
         button.textContent = text;

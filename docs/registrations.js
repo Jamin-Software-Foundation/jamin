@@ -51,6 +51,7 @@ export function createRegistrationManager({ getState, applyState, prepareState =
 		logger(`Registration ${n} save error: ${err.message}`);
 	} finally {
 		saving = false;
+		rename(n);
 	}
   }
 
@@ -107,7 +108,6 @@ export function createRegistrationManager({ getState, applyState, prepareState =
 
   document.getElementById('btn-reg-save').addEventListener('click', () => save(Number(regSelect.value)));
   document.getElementById('btn-reg-recall').addEventListener('click', () => recall(Number(regSelect.value)));
-  document.getElementById('btn-reg-rename').addEventListener('click', () => rename(Number(regSelect.value)));
   refresh();
 
   return { recall, applyRegistration, getLastRecalled: () => lastRecalled, isRecalling: () => recalling };

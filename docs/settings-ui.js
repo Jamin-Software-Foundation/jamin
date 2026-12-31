@@ -41,7 +41,7 @@ export function createSettingsUI({ onGuitarDeviceChange = () => {}, onGuitarDefa
     button.addEventListener('click', () => show(name));
     tabs.appendChild(button); content.appendChild(panel);
     panels[name] = panel; buttons[name] = button;
-  }
+  }  
 
   function show(name) {
     for (const key of Object.keys(panels)) {
