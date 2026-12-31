@@ -11772,6 +11772,159 @@
       "type": "directory",
       "children": [
         {
+          "name": "Disco",
+          "path": "assets/USER_STYLE/Disco",
+          "type": "directory",
+          "children": [
+            {
+              "name": "70DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/70DISCO3.KST",
+              "type": "file",
+              "hash": "0cab26d35ab39bf5"
+            },
+            {
+              "name": "80DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/80DISCO3.KST",
+              "type": "file",
+              "hash": "ed790c85ecc3b4e6"
+            },
+            {
+              "name": "COOLTHIN.KST",
+              "path": "assets/USER_STYLE/Disco/COOLTHIN.KST",
+              "type": "file",
+              "hash": "35f8b9f4f82a6150"
+            },
+            {
+              "name": "DECMBRDS.KST",
+              "path": "assets/USER_STYLE/Disco/DECMBRDS.KST",
+              "type": "file",
+              "hash": "804b19f9884b1f8c"
+            },
+            {
+              "name": "DSCFUNK.KST",
+              "path": "assets/USER_STYLE/Disco/DSCFUNK.KST",
+              "type": "file",
+              "hash": "075d0bafa4bc4779"
+            },
+            {
+              "name": "DURANDUR.KST",
+              "path": "assets/USER_STYLE/Disco/DURANDUR.KST",
+              "type": "file",
+              "hash": "503eeaf35295f04d"
+            },
+            {
+              "name": "HOTSTUFF.KST",
+              "path": "assets/USER_STYLE/Disco/HOTSTUFF.KST",
+              "type": "file",
+              "hash": "c81016870e553372"
+            },
+            {
+              "name": "MYPARTY.KST",
+              "path": "assets/USER_STYLE/Disco/MYPARTY.KST",
+              "type": "file",
+              "hash": "cf7cc9b1341fa7e9"
+            },
+            {
+              "name": "PETSHOP.KST",
+              "path": "assets/USER_STYLE/Disco/PETSHOP.KST",
+              "type": "file",
+              "hash": "93150067a5204eac"
+            },
+            {
+              "name": "PHILLY.KST",
+              "path": "assets/USER_STYLE/Disco/PHILLY.KST",
+              "type": "file",
+              "hash": "987a33e32b0c39b4"
+            },
+            {
+              "name": "SOULDSC.KST",
+              "path": "assets/USER_STYLE/Disco/SOULDSC.KST",
+              "type": "file",
+              "hash": "8999e43eafd71353"
+            },
+            {
+              "name": "STAYDSC.KST",
+              "path": "assets/USER_STYLE/Disco/STAYDSC.KST",
+              "type": "file",
+              "hash": "3ee3bd2b94258d8b"
+            }
+          ],
+          "list": {
+            "70DISCO3.KST": {
+              "name": "70DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/70DISCO3.KST",
+              "type": "file",
+              "hash": "0cab26d35ab39bf5"
+            },
+            "80DISCO3.KST": {
+              "name": "80DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/80DISCO3.KST",
+              "type": "file",
+              "hash": "ed790c85ecc3b4e6"
+            },
+            "COOLTHIN.KST": {
+              "name": "COOLTHIN.KST",
+              "path": "assets/USER_STYLE/Disco/COOLTHIN.KST",
+              "type": "file",
+              "hash": "35f8b9f4f82a6150"
+            },
+            "DECMBRDS.KST": {
+              "name": "DECMBRDS.KST",
+              "path": "assets/USER_STYLE/Disco/DECMBRDS.KST",
+              "type": "file",
+              "hash": "804b19f9884b1f8c"
+            },
+            "DSCFUNK.KST": {
+              "name": "DSCFUNK.KST",
+              "path": "assets/USER_STYLE/Disco/DSCFUNK.KST",
+              "type": "file",
+              "hash": "075d0bafa4bc4779"
+            },
+            "DURANDUR.KST": {
+              "name": "DURANDUR.KST",
+              "path": "assets/USER_STYLE/Disco/DURANDUR.KST",
+              "type": "file",
+              "hash": "503eeaf35295f04d"
+            },
+            "HOTSTUFF.KST": {
+              "name": "HOTSTUFF.KST",
+              "path": "assets/USER_STYLE/Disco/HOTSTUFF.KST",
+              "type": "file",
+              "hash": "c81016870e553372"
+            },
+            "MYPARTY.KST": {
+              "name": "MYPARTY.KST",
+              "path": "assets/USER_STYLE/Disco/MYPARTY.KST",
+              "type": "file",
+              "hash": "cf7cc9b1341fa7e9"
+            },
+            "PETSHOP.KST": {
+              "name": "PETSHOP.KST",
+              "path": "assets/USER_STYLE/Disco/PETSHOP.KST",
+              "type": "file",
+              "hash": "93150067a5204eac"
+            },
+            "PHILLY.KST": {
+              "name": "PHILLY.KST",
+              "path": "assets/USER_STYLE/Disco/PHILLY.KST",
+              "type": "file",
+              "hash": "987a33e32b0c39b4"
+            },
+            "SOULDSC.KST": {
+              "name": "SOULDSC.KST",
+              "path": "assets/USER_STYLE/Disco/SOULDSC.KST",
+              "type": "file",
+              "hash": "8999e43eafd71353"
+            },
+            "STAYDSC.KST": {
+              "name": "STAYDSC.KST",
+              "path": "assets/USER_STYLE/Disco/STAYDSC.KST",
+              "type": "file",
+              "hash": "3ee3bd2b94258d8b"
+            }
+          }
+        },
+        {
           "name": "Pop",
           "path": "assets/USER_STYLE/Pop",
           "type": "directory",
@@ -11803,9 +11956,291 @@
               "hash": "486cd7fbd257545b"
             }
           }
+        },
+        {
+          "name": "Yamaha",
+          "path": "assets/USER_STYLE/Yamaha",
+          "type": "directory",
+          "children": [
+            {
+              "name": "Euro-Rave-2000.KST",
+              "path": "assets/USER_STYLE/Yamaha/Euro-Rave-2000.KST",
+              "type": "file",
+              "hash": "882b6576680701fb"
+            },
+            {
+              "name": "Eurodisco-80s-120.KST",
+              "path": "assets/USER_STYLE/Yamaha/Eurodisco-80s-120.KST",
+              "type": "file",
+              "hash": "fd6741244e8ce3ab"
+            },
+            {
+              "name": "Lantern-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Lantern-Ballad.KST",
+              "type": "file",
+              "hash": "789b4e4032d7c2e9"
+            },
+            {
+              "name": "Stage-8Beat-Pop.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-8Beat-Pop.KST",
+              "type": "file",
+              "hash": "0dcdf800c083257a"
+            },
+            {
+              "name": "Stage-Bossa.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Bossa.KST",
+              "type": "file",
+              "hash": "73fb0c0eb7824fa5"
+            },
+            {
+              "name": "Stage-Disco-80.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Disco-80.KST",
+              "type": "file",
+              "hash": "7a1def59ed13d60b"
+            },
+            {
+              "name": "Stage-Funk-Pop-01.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk-Pop-01.KST",
+              "type": "file",
+              "hash": "f67196d5261d7d01"
+            },
+            {
+              "name": "Stage-Funk.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk.KST",
+              "type": "file",
+              "hash": "0862e63b2213dc30"
+            },
+            {
+              "name": "Stage-Jive.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Jive.KST",
+              "type": "file",
+              "hash": "699e658c0c2d0e6e"
+            },
+            {
+              "name": "Stage-Rock-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Rock-Ballad.KST",
+              "type": "file",
+              "hash": "39b9db48066f8516"
+            }
+          ],
+          "list": {
+            "Euro-Rave-2000.KST": {
+              "name": "Euro-Rave-2000.KST",
+              "path": "assets/USER_STYLE/Yamaha/Euro-Rave-2000.KST",
+              "type": "file",
+              "hash": "882b6576680701fb"
+            },
+            "Eurodisco-80s-120.KST": {
+              "name": "Eurodisco-80s-120.KST",
+              "path": "assets/USER_STYLE/Yamaha/Eurodisco-80s-120.KST",
+              "type": "file",
+              "hash": "fd6741244e8ce3ab"
+            },
+            "Lantern-Ballad.KST": {
+              "name": "Lantern-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Lantern-Ballad.KST",
+              "type": "file",
+              "hash": "789b4e4032d7c2e9"
+            },
+            "Stage-8Beat-Pop.KST": {
+              "name": "Stage-8Beat-Pop.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-8Beat-Pop.KST",
+              "type": "file",
+              "hash": "0dcdf800c083257a"
+            },
+            "Stage-Bossa.KST": {
+              "name": "Stage-Bossa.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Bossa.KST",
+              "type": "file",
+              "hash": "73fb0c0eb7824fa5"
+            },
+            "Stage-Disco-80.KST": {
+              "name": "Stage-Disco-80.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Disco-80.KST",
+              "type": "file",
+              "hash": "7a1def59ed13d60b"
+            },
+            "Stage-Funk-Pop-01.KST": {
+              "name": "Stage-Funk-Pop-01.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk-Pop-01.KST",
+              "type": "file",
+              "hash": "f67196d5261d7d01"
+            },
+            "Stage-Funk.KST": {
+              "name": "Stage-Funk.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk.KST",
+              "type": "file",
+              "hash": "0862e63b2213dc30"
+            },
+            "Stage-Jive.KST": {
+              "name": "Stage-Jive.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Jive.KST",
+              "type": "file",
+              "hash": "699e658c0c2d0e6e"
+            },
+            "Stage-Rock-Ballad.KST": {
+              "name": "Stage-Rock-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Rock-Ballad.KST",
+              "type": "file",
+              "hash": "39b9db48066f8516"
+            }
+          }
         }
       ],
       "list": {
+        "Disco": {
+          "name": "Disco",
+          "path": "assets/USER_STYLE/Disco",
+          "type": "directory",
+          "children": [
+            {
+              "name": "70DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/70DISCO3.KST",
+              "type": "file",
+              "hash": "0cab26d35ab39bf5"
+            },
+            {
+              "name": "80DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/80DISCO3.KST",
+              "type": "file",
+              "hash": "ed790c85ecc3b4e6"
+            },
+            {
+              "name": "COOLTHIN.KST",
+              "path": "assets/USER_STYLE/Disco/COOLTHIN.KST",
+              "type": "file",
+              "hash": "35f8b9f4f82a6150"
+            },
+            {
+              "name": "DECMBRDS.KST",
+              "path": "assets/USER_STYLE/Disco/DECMBRDS.KST",
+              "type": "file",
+              "hash": "804b19f9884b1f8c"
+            },
+            {
+              "name": "DSCFUNK.KST",
+              "path": "assets/USER_STYLE/Disco/DSCFUNK.KST",
+              "type": "file",
+              "hash": "075d0bafa4bc4779"
+            },
+            {
+              "name": "DURANDUR.KST",
+              "path": "assets/USER_STYLE/Disco/DURANDUR.KST",
+              "type": "file",
+              "hash": "503eeaf35295f04d"
+            },
+            {
+              "name": "HOTSTUFF.KST",
+              "path": "assets/USER_STYLE/Disco/HOTSTUFF.KST",
+              "type": "file",
+              "hash": "c81016870e553372"
+            },
+            {
+              "name": "MYPARTY.KST",
+              "path": "assets/USER_STYLE/Disco/MYPARTY.KST",
+              "type": "file",
+              "hash": "cf7cc9b1341fa7e9"
+            },
+            {
+              "name": "PETSHOP.KST",
+              "path": "assets/USER_STYLE/Disco/PETSHOP.KST",
+              "type": "file",
+              "hash": "93150067a5204eac"
+            },
+            {
+              "name": "PHILLY.KST",
+              "path": "assets/USER_STYLE/Disco/PHILLY.KST",
+              "type": "file",
+              "hash": "987a33e32b0c39b4"
+            },
+            {
+              "name": "SOULDSC.KST",
+              "path": "assets/USER_STYLE/Disco/SOULDSC.KST",
+              "type": "file",
+              "hash": "8999e43eafd71353"
+            },
+            {
+              "name": "STAYDSC.KST",
+              "path": "assets/USER_STYLE/Disco/STAYDSC.KST",
+              "type": "file",
+              "hash": "3ee3bd2b94258d8b"
+            }
+          ],
+          "list": {
+            "70DISCO3.KST": {
+              "name": "70DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/70DISCO3.KST",
+              "type": "file",
+              "hash": "0cab26d35ab39bf5"
+            },
+            "80DISCO3.KST": {
+              "name": "80DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/80DISCO3.KST",
+              "type": "file",
+              "hash": "ed790c85ecc3b4e6"
+            },
+            "COOLTHIN.KST": {
+              "name": "COOLTHIN.KST",
+              "path": "assets/USER_STYLE/Disco/COOLTHIN.KST",
+              "type": "file",
+              "hash": "35f8b9f4f82a6150"
+            },
+            "DECMBRDS.KST": {
+              "name": "DECMBRDS.KST",
+              "path": "assets/USER_STYLE/Disco/DECMBRDS.KST",
+              "type": "file",
+              "hash": "804b19f9884b1f8c"
+            },
+            "DSCFUNK.KST": {
+              "name": "DSCFUNK.KST",
+              "path": "assets/USER_STYLE/Disco/DSCFUNK.KST",
+              "type": "file",
+              "hash": "075d0bafa4bc4779"
+            },
+            "DURANDUR.KST": {
+              "name": "DURANDUR.KST",
+              "path": "assets/USER_STYLE/Disco/DURANDUR.KST",
+              "type": "file",
+              "hash": "503eeaf35295f04d"
+            },
+            "HOTSTUFF.KST": {
+              "name": "HOTSTUFF.KST",
+              "path": "assets/USER_STYLE/Disco/HOTSTUFF.KST",
+              "type": "file",
+              "hash": "c81016870e553372"
+            },
+            "MYPARTY.KST": {
+              "name": "MYPARTY.KST",
+              "path": "assets/USER_STYLE/Disco/MYPARTY.KST",
+              "type": "file",
+              "hash": "cf7cc9b1341fa7e9"
+            },
+            "PETSHOP.KST": {
+              "name": "PETSHOP.KST",
+              "path": "assets/USER_STYLE/Disco/PETSHOP.KST",
+              "type": "file",
+              "hash": "93150067a5204eac"
+            },
+            "PHILLY.KST": {
+              "name": "PHILLY.KST",
+              "path": "assets/USER_STYLE/Disco/PHILLY.KST",
+              "type": "file",
+              "hash": "987a33e32b0c39b4"
+            },
+            "SOULDSC.KST": {
+              "name": "SOULDSC.KST",
+              "path": "assets/USER_STYLE/Disco/SOULDSC.KST",
+              "type": "file",
+              "hash": "8999e43eafd71353"
+            },
+            "STAYDSC.KST": {
+              "name": "STAYDSC.KST",
+              "path": "assets/USER_STYLE/Disco/STAYDSC.KST",
+              "type": "file",
+              "hash": "3ee3bd2b94258d8b"
+            }
+          }
+        },
         "Pop": {
           "name": "Pop",
           "path": "assets/USER_STYLE/Pop",
@@ -11836,6 +12271,135 @@
               "path": "assets/USER_STYLE/Pop/FUNK.-SOUL.KST",
               "type": "file",
               "hash": "486cd7fbd257545b"
+            }
+          }
+        },
+        "Yamaha": {
+          "name": "Yamaha",
+          "path": "assets/USER_STYLE/Yamaha",
+          "type": "directory",
+          "children": [
+            {
+              "name": "Euro-Rave-2000.KST",
+              "path": "assets/USER_STYLE/Yamaha/Euro-Rave-2000.KST",
+              "type": "file",
+              "hash": "882b6576680701fb"
+            },
+            {
+              "name": "Eurodisco-80s-120.KST",
+              "path": "assets/USER_STYLE/Yamaha/Eurodisco-80s-120.KST",
+              "type": "file",
+              "hash": "fd6741244e8ce3ab"
+            },
+            {
+              "name": "Lantern-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Lantern-Ballad.KST",
+              "type": "file",
+              "hash": "789b4e4032d7c2e9"
+            },
+            {
+              "name": "Stage-8Beat-Pop.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-8Beat-Pop.KST",
+              "type": "file",
+              "hash": "0dcdf800c083257a"
+            },
+            {
+              "name": "Stage-Bossa.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Bossa.KST",
+              "type": "file",
+              "hash": "73fb0c0eb7824fa5"
+            },
+            {
+              "name": "Stage-Disco-80.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Disco-80.KST",
+              "type": "file",
+              "hash": "7a1def59ed13d60b"
+            },
+            {
+              "name": "Stage-Funk-Pop-01.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk-Pop-01.KST",
+              "type": "file",
+              "hash": "f67196d5261d7d01"
+            },
+            {
+              "name": "Stage-Funk.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk.KST",
+              "type": "file",
+              "hash": "0862e63b2213dc30"
+            },
+            {
+              "name": "Stage-Jive.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Jive.KST",
+              "type": "file",
+              "hash": "699e658c0c2d0e6e"
+            },
+            {
+              "name": "Stage-Rock-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Rock-Ballad.KST",
+              "type": "file",
+              "hash": "39b9db48066f8516"
+            }
+          ],
+          "list": {
+            "Euro-Rave-2000.KST": {
+              "name": "Euro-Rave-2000.KST",
+              "path": "assets/USER_STYLE/Yamaha/Euro-Rave-2000.KST",
+              "type": "file",
+              "hash": "882b6576680701fb"
+            },
+            "Eurodisco-80s-120.KST": {
+              "name": "Eurodisco-80s-120.KST",
+              "path": "assets/USER_STYLE/Yamaha/Eurodisco-80s-120.KST",
+              "type": "file",
+              "hash": "fd6741244e8ce3ab"
+            },
+            "Lantern-Ballad.KST": {
+              "name": "Lantern-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Lantern-Ballad.KST",
+              "type": "file",
+              "hash": "789b4e4032d7c2e9"
+            },
+            "Stage-8Beat-Pop.KST": {
+              "name": "Stage-8Beat-Pop.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-8Beat-Pop.KST",
+              "type": "file",
+              "hash": "0dcdf800c083257a"
+            },
+            "Stage-Bossa.KST": {
+              "name": "Stage-Bossa.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Bossa.KST",
+              "type": "file",
+              "hash": "73fb0c0eb7824fa5"
+            },
+            "Stage-Disco-80.KST": {
+              "name": "Stage-Disco-80.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Disco-80.KST",
+              "type": "file",
+              "hash": "7a1def59ed13d60b"
+            },
+            "Stage-Funk-Pop-01.KST": {
+              "name": "Stage-Funk-Pop-01.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk-Pop-01.KST",
+              "type": "file",
+              "hash": "f67196d5261d7d01"
+            },
+            "Stage-Funk.KST": {
+              "name": "Stage-Funk.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk.KST",
+              "type": "file",
+              "hash": "0862e63b2213dc30"
+            },
+            "Stage-Jive.KST": {
+              "name": "Stage-Jive.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Jive.KST",
+              "type": "file",
+              "hash": "699e658c0c2d0e6e"
+            },
+            "Stage-Rock-Ballad.KST": {
+              "name": "Stage-Rock-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Rock-Ballad.KST",
+              "type": "file",
+              "hash": "39b9db48066f8516"
             }
           }
         }
@@ -37784,6 +38348,159 @@
       "type": "directory",
       "children": [
         {
+          "name": "Disco",
+          "path": "assets/USER_STYLE/Disco",
+          "type": "directory",
+          "children": [
+            {
+              "name": "70DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/70DISCO3.KST",
+              "type": "file",
+              "hash": "0cab26d35ab39bf5"
+            },
+            {
+              "name": "80DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/80DISCO3.KST",
+              "type": "file",
+              "hash": "ed790c85ecc3b4e6"
+            },
+            {
+              "name": "COOLTHIN.KST",
+              "path": "assets/USER_STYLE/Disco/COOLTHIN.KST",
+              "type": "file",
+              "hash": "35f8b9f4f82a6150"
+            },
+            {
+              "name": "DECMBRDS.KST",
+              "path": "assets/USER_STYLE/Disco/DECMBRDS.KST",
+              "type": "file",
+              "hash": "804b19f9884b1f8c"
+            },
+            {
+              "name": "DSCFUNK.KST",
+              "path": "assets/USER_STYLE/Disco/DSCFUNK.KST",
+              "type": "file",
+              "hash": "075d0bafa4bc4779"
+            },
+            {
+              "name": "DURANDUR.KST",
+              "path": "assets/USER_STYLE/Disco/DURANDUR.KST",
+              "type": "file",
+              "hash": "503eeaf35295f04d"
+            },
+            {
+              "name": "HOTSTUFF.KST",
+              "path": "assets/USER_STYLE/Disco/HOTSTUFF.KST",
+              "type": "file",
+              "hash": "c81016870e553372"
+            },
+            {
+              "name": "MYPARTY.KST",
+              "path": "assets/USER_STYLE/Disco/MYPARTY.KST",
+              "type": "file",
+              "hash": "cf7cc9b1341fa7e9"
+            },
+            {
+              "name": "PETSHOP.KST",
+              "path": "assets/USER_STYLE/Disco/PETSHOP.KST",
+              "type": "file",
+              "hash": "93150067a5204eac"
+            },
+            {
+              "name": "PHILLY.KST",
+              "path": "assets/USER_STYLE/Disco/PHILLY.KST",
+              "type": "file",
+              "hash": "987a33e32b0c39b4"
+            },
+            {
+              "name": "SOULDSC.KST",
+              "path": "assets/USER_STYLE/Disco/SOULDSC.KST",
+              "type": "file",
+              "hash": "8999e43eafd71353"
+            },
+            {
+              "name": "STAYDSC.KST",
+              "path": "assets/USER_STYLE/Disco/STAYDSC.KST",
+              "type": "file",
+              "hash": "3ee3bd2b94258d8b"
+            }
+          ],
+          "list": {
+            "70DISCO3.KST": {
+              "name": "70DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/70DISCO3.KST",
+              "type": "file",
+              "hash": "0cab26d35ab39bf5"
+            },
+            "80DISCO3.KST": {
+              "name": "80DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/80DISCO3.KST",
+              "type": "file",
+              "hash": "ed790c85ecc3b4e6"
+            },
+            "COOLTHIN.KST": {
+              "name": "COOLTHIN.KST",
+              "path": "assets/USER_STYLE/Disco/COOLTHIN.KST",
+              "type": "file",
+              "hash": "35f8b9f4f82a6150"
+            },
+            "DECMBRDS.KST": {
+              "name": "DECMBRDS.KST",
+              "path": "assets/USER_STYLE/Disco/DECMBRDS.KST",
+              "type": "file",
+              "hash": "804b19f9884b1f8c"
+            },
+            "DSCFUNK.KST": {
+              "name": "DSCFUNK.KST",
+              "path": "assets/USER_STYLE/Disco/DSCFUNK.KST",
+              "type": "file",
+              "hash": "075d0bafa4bc4779"
+            },
+            "DURANDUR.KST": {
+              "name": "DURANDUR.KST",
+              "path": "assets/USER_STYLE/Disco/DURANDUR.KST",
+              "type": "file",
+              "hash": "503eeaf35295f04d"
+            },
+            "HOTSTUFF.KST": {
+              "name": "HOTSTUFF.KST",
+              "path": "assets/USER_STYLE/Disco/HOTSTUFF.KST",
+              "type": "file",
+              "hash": "c81016870e553372"
+            },
+            "MYPARTY.KST": {
+              "name": "MYPARTY.KST",
+              "path": "assets/USER_STYLE/Disco/MYPARTY.KST",
+              "type": "file",
+              "hash": "cf7cc9b1341fa7e9"
+            },
+            "PETSHOP.KST": {
+              "name": "PETSHOP.KST",
+              "path": "assets/USER_STYLE/Disco/PETSHOP.KST",
+              "type": "file",
+              "hash": "93150067a5204eac"
+            },
+            "PHILLY.KST": {
+              "name": "PHILLY.KST",
+              "path": "assets/USER_STYLE/Disco/PHILLY.KST",
+              "type": "file",
+              "hash": "987a33e32b0c39b4"
+            },
+            "SOULDSC.KST": {
+              "name": "SOULDSC.KST",
+              "path": "assets/USER_STYLE/Disco/SOULDSC.KST",
+              "type": "file",
+              "hash": "8999e43eafd71353"
+            },
+            "STAYDSC.KST": {
+              "name": "STAYDSC.KST",
+              "path": "assets/USER_STYLE/Disco/STAYDSC.KST",
+              "type": "file",
+              "hash": "3ee3bd2b94258d8b"
+            }
+          }
+        },
+        {
           "name": "Pop",
           "path": "assets/USER_STYLE/Pop",
           "type": "directory",
@@ -37815,9 +38532,291 @@
               "hash": "486cd7fbd257545b"
             }
           }
+        },
+        {
+          "name": "Yamaha",
+          "path": "assets/USER_STYLE/Yamaha",
+          "type": "directory",
+          "children": [
+            {
+              "name": "Euro-Rave-2000.KST",
+              "path": "assets/USER_STYLE/Yamaha/Euro-Rave-2000.KST",
+              "type": "file",
+              "hash": "882b6576680701fb"
+            },
+            {
+              "name": "Eurodisco-80s-120.KST",
+              "path": "assets/USER_STYLE/Yamaha/Eurodisco-80s-120.KST",
+              "type": "file",
+              "hash": "fd6741244e8ce3ab"
+            },
+            {
+              "name": "Lantern-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Lantern-Ballad.KST",
+              "type": "file",
+              "hash": "789b4e4032d7c2e9"
+            },
+            {
+              "name": "Stage-8Beat-Pop.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-8Beat-Pop.KST",
+              "type": "file",
+              "hash": "0dcdf800c083257a"
+            },
+            {
+              "name": "Stage-Bossa.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Bossa.KST",
+              "type": "file",
+              "hash": "73fb0c0eb7824fa5"
+            },
+            {
+              "name": "Stage-Disco-80.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Disco-80.KST",
+              "type": "file",
+              "hash": "7a1def59ed13d60b"
+            },
+            {
+              "name": "Stage-Funk-Pop-01.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk-Pop-01.KST",
+              "type": "file",
+              "hash": "f67196d5261d7d01"
+            },
+            {
+              "name": "Stage-Funk.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk.KST",
+              "type": "file",
+              "hash": "0862e63b2213dc30"
+            },
+            {
+              "name": "Stage-Jive.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Jive.KST",
+              "type": "file",
+              "hash": "699e658c0c2d0e6e"
+            },
+            {
+              "name": "Stage-Rock-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Rock-Ballad.KST",
+              "type": "file",
+              "hash": "39b9db48066f8516"
+            }
+          ],
+          "list": {
+            "Euro-Rave-2000.KST": {
+              "name": "Euro-Rave-2000.KST",
+              "path": "assets/USER_STYLE/Yamaha/Euro-Rave-2000.KST",
+              "type": "file",
+              "hash": "882b6576680701fb"
+            },
+            "Eurodisco-80s-120.KST": {
+              "name": "Eurodisco-80s-120.KST",
+              "path": "assets/USER_STYLE/Yamaha/Eurodisco-80s-120.KST",
+              "type": "file",
+              "hash": "fd6741244e8ce3ab"
+            },
+            "Lantern-Ballad.KST": {
+              "name": "Lantern-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Lantern-Ballad.KST",
+              "type": "file",
+              "hash": "789b4e4032d7c2e9"
+            },
+            "Stage-8Beat-Pop.KST": {
+              "name": "Stage-8Beat-Pop.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-8Beat-Pop.KST",
+              "type": "file",
+              "hash": "0dcdf800c083257a"
+            },
+            "Stage-Bossa.KST": {
+              "name": "Stage-Bossa.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Bossa.KST",
+              "type": "file",
+              "hash": "73fb0c0eb7824fa5"
+            },
+            "Stage-Disco-80.KST": {
+              "name": "Stage-Disco-80.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Disco-80.KST",
+              "type": "file",
+              "hash": "7a1def59ed13d60b"
+            },
+            "Stage-Funk-Pop-01.KST": {
+              "name": "Stage-Funk-Pop-01.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk-Pop-01.KST",
+              "type": "file",
+              "hash": "f67196d5261d7d01"
+            },
+            "Stage-Funk.KST": {
+              "name": "Stage-Funk.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk.KST",
+              "type": "file",
+              "hash": "0862e63b2213dc30"
+            },
+            "Stage-Jive.KST": {
+              "name": "Stage-Jive.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Jive.KST",
+              "type": "file",
+              "hash": "699e658c0c2d0e6e"
+            },
+            "Stage-Rock-Ballad.KST": {
+              "name": "Stage-Rock-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Rock-Ballad.KST",
+              "type": "file",
+              "hash": "39b9db48066f8516"
+            }
+          }
         }
       ],
       "list": {
+        "Disco": {
+          "name": "Disco",
+          "path": "assets/USER_STYLE/Disco",
+          "type": "directory",
+          "children": [
+            {
+              "name": "70DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/70DISCO3.KST",
+              "type": "file",
+              "hash": "0cab26d35ab39bf5"
+            },
+            {
+              "name": "80DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/80DISCO3.KST",
+              "type": "file",
+              "hash": "ed790c85ecc3b4e6"
+            },
+            {
+              "name": "COOLTHIN.KST",
+              "path": "assets/USER_STYLE/Disco/COOLTHIN.KST",
+              "type": "file",
+              "hash": "35f8b9f4f82a6150"
+            },
+            {
+              "name": "DECMBRDS.KST",
+              "path": "assets/USER_STYLE/Disco/DECMBRDS.KST",
+              "type": "file",
+              "hash": "804b19f9884b1f8c"
+            },
+            {
+              "name": "DSCFUNK.KST",
+              "path": "assets/USER_STYLE/Disco/DSCFUNK.KST",
+              "type": "file",
+              "hash": "075d0bafa4bc4779"
+            },
+            {
+              "name": "DURANDUR.KST",
+              "path": "assets/USER_STYLE/Disco/DURANDUR.KST",
+              "type": "file",
+              "hash": "503eeaf35295f04d"
+            },
+            {
+              "name": "HOTSTUFF.KST",
+              "path": "assets/USER_STYLE/Disco/HOTSTUFF.KST",
+              "type": "file",
+              "hash": "c81016870e553372"
+            },
+            {
+              "name": "MYPARTY.KST",
+              "path": "assets/USER_STYLE/Disco/MYPARTY.KST",
+              "type": "file",
+              "hash": "cf7cc9b1341fa7e9"
+            },
+            {
+              "name": "PETSHOP.KST",
+              "path": "assets/USER_STYLE/Disco/PETSHOP.KST",
+              "type": "file",
+              "hash": "93150067a5204eac"
+            },
+            {
+              "name": "PHILLY.KST",
+              "path": "assets/USER_STYLE/Disco/PHILLY.KST",
+              "type": "file",
+              "hash": "987a33e32b0c39b4"
+            },
+            {
+              "name": "SOULDSC.KST",
+              "path": "assets/USER_STYLE/Disco/SOULDSC.KST",
+              "type": "file",
+              "hash": "8999e43eafd71353"
+            },
+            {
+              "name": "STAYDSC.KST",
+              "path": "assets/USER_STYLE/Disco/STAYDSC.KST",
+              "type": "file",
+              "hash": "3ee3bd2b94258d8b"
+            }
+          ],
+          "list": {
+            "70DISCO3.KST": {
+              "name": "70DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/70DISCO3.KST",
+              "type": "file",
+              "hash": "0cab26d35ab39bf5"
+            },
+            "80DISCO3.KST": {
+              "name": "80DISCO3.KST",
+              "path": "assets/USER_STYLE/Disco/80DISCO3.KST",
+              "type": "file",
+              "hash": "ed790c85ecc3b4e6"
+            },
+            "COOLTHIN.KST": {
+              "name": "COOLTHIN.KST",
+              "path": "assets/USER_STYLE/Disco/COOLTHIN.KST",
+              "type": "file",
+              "hash": "35f8b9f4f82a6150"
+            },
+            "DECMBRDS.KST": {
+              "name": "DECMBRDS.KST",
+              "path": "assets/USER_STYLE/Disco/DECMBRDS.KST",
+              "type": "file",
+              "hash": "804b19f9884b1f8c"
+            },
+            "DSCFUNK.KST": {
+              "name": "DSCFUNK.KST",
+              "path": "assets/USER_STYLE/Disco/DSCFUNK.KST",
+              "type": "file",
+              "hash": "075d0bafa4bc4779"
+            },
+            "DURANDUR.KST": {
+              "name": "DURANDUR.KST",
+              "path": "assets/USER_STYLE/Disco/DURANDUR.KST",
+              "type": "file",
+              "hash": "503eeaf35295f04d"
+            },
+            "HOTSTUFF.KST": {
+              "name": "HOTSTUFF.KST",
+              "path": "assets/USER_STYLE/Disco/HOTSTUFF.KST",
+              "type": "file",
+              "hash": "c81016870e553372"
+            },
+            "MYPARTY.KST": {
+              "name": "MYPARTY.KST",
+              "path": "assets/USER_STYLE/Disco/MYPARTY.KST",
+              "type": "file",
+              "hash": "cf7cc9b1341fa7e9"
+            },
+            "PETSHOP.KST": {
+              "name": "PETSHOP.KST",
+              "path": "assets/USER_STYLE/Disco/PETSHOP.KST",
+              "type": "file",
+              "hash": "93150067a5204eac"
+            },
+            "PHILLY.KST": {
+              "name": "PHILLY.KST",
+              "path": "assets/USER_STYLE/Disco/PHILLY.KST",
+              "type": "file",
+              "hash": "987a33e32b0c39b4"
+            },
+            "SOULDSC.KST": {
+              "name": "SOULDSC.KST",
+              "path": "assets/USER_STYLE/Disco/SOULDSC.KST",
+              "type": "file",
+              "hash": "8999e43eafd71353"
+            },
+            "STAYDSC.KST": {
+              "name": "STAYDSC.KST",
+              "path": "assets/USER_STYLE/Disco/STAYDSC.KST",
+              "type": "file",
+              "hash": "3ee3bd2b94258d8b"
+            }
+          }
+        },
         "Pop": {
           "name": "Pop",
           "path": "assets/USER_STYLE/Pop",
@@ -37848,6 +38847,135 @@
               "path": "assets/USER_STYLE/Pop/FUNK.-SOUL.KST",
               "type": "file",
               "hash": "486cd7fbd257545b"
+            }
+          }
+        },
+        "Yamaha": {
+          "name": "Yamaha",
+          "path": "assets/USER_STYLE/Yamaha",
+          "type": "directory",
+          "children": [
+            {
+              "name": "Euro-Rave-2000.KST",
+              "path": "assets/USER_STYLE/Yamaha/Euro-Rave-2000.KST",
+              "type": "file",
+              "hash": "882b6576680701fb"
+            },
+            {
+              "name": "Eurodisco-80s-120.KST",
+              "path": "assets/USER_STYLE/Yamaha/Eurodisco-80s-120.KST",
+              "type": "file",
+              "hash": "fd6741244e8ce3ab"
+            },
+            {
+              "name": "Lantern-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Lantern-Ballad.KST",
+              "type": "file",
+              "hash": "789b4e4032d7c2e9"
+            },
+            {
+              "name": "Stage-8Beat-Pop.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-8Beat-Pop.KST",
+              "type": "file",
+              "hash": "0dcdf800c083257a"
+            },
+            {
+              "name": "Stage-Bossa.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Bossa.KST",
+              "type": "file",
+              "hash": "73fb0c0eb7824fa5"
+            },
+            {
+              "name": "Stage-Disco-80.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Disco-80.KST",
+              "type": "file",
+              "hash": "7a1def59ed13d60b"
+            },
+            {
+              "name": "Stage-Funk-Pop-01.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk-Pop-01.KST",
+              "type": "file",
+              "hash": "f67196d5261d7d01"
+            },
+            {
+              "name": "Stage-Funk.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk.KST",
+              "type": "file",
+              "hash": "0862e63b2213dc30"
+            },
+            {
+              "name": "Stage-Jive.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Jive.KST",
+              "type": "file",
+              "hash": "699e658c0c2d0e6e"
+            },
+            {
+              "name": "Stage-Rock-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Rock-Ballad.KST",
+              "type": "file",
+              "hash": "39b9db48066f8516"
+            }
+          ],
+          "list": {
+            "Euro-Rave-2000.KST": {
+              "name": "Euro-Rave-2000.KST",
+              "path": "assets/USER_STYLE/Yamaha/Euro-Rave-2000.KST",
+              "type": "file",
+              "hash": "882b6576680701fb"
+            },
+            "Eurodisco-80s-120.KST": {
+              "name": "Eurodisco-80s-120.KST",
+              "path": "assets/USER_STYLE/Yamaha/Eurodisco-80s-120.KST",
+              "type": "file",
+              "hash": "fd6741244e8ce3ab"
+            },
+            "Lantern-Ballad.KST": {
+              "name": "Lantern-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Lantern-Ballad.KST",
+              "type": "file",
+              "hash": "789b4e4032d7c2e9"
+            },
+            "Stage-8Beat-Pop.KST": {
+              "name": "Stage-8Beat-Pop.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-8Beat-Pop.KST",
+              "type": "file",
+              "hash": "0dcdf800c083257a"
+            },
+            "Stage-Bossa.KST": {
+              "name": "Stage-Bossa.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Bossa.KST",
+              "type": "file",
+              "hash": "73fb0c0eb7824fa5"
+            },
+            "Stage-Disco-80.KST": {
+              "name": "Stage-Disco-80.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Disco-80.KST",
+              "type": "file",
+              "hash": "7a1def59ed13d60b"
+            },
+            "Stage-Funk-Pop-01.KST": {
+              "name": "Stage-Funk-Pop-01.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk-Pop-01.KST",
+              "type": "file",
+              "hash": "f67196d5261d7d01"
+            },
+            "Stage-Funk.KST": {
+              "name": "Stage-Funk.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Funk.KST",
+              "type": "file",
+              "hash": "0862e63b2213dc30"
+            },
+            "Stage-Jive.KST": {
+              "name": "Stage-Jive.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Jive.KST",
+              "type": "file",
+              "hash": "699e658c0c2d0e6e"
+            },
+            "Stage-Rock-Ballad.KST": {
+              "name": "Stage-Rock-Ballad.KST",
+              "path": "assets/USER_STYLE/Yamaha/Stage-Rock-Ballad.KST",
+              "type": "file",
+              "hash": "39b9db48066f8516"
             }
           }
         }

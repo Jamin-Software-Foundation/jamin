@@ -1,6 +1,6 @@
 // Change this version whenever the app shell or bundled assets change.
 
-const CACHE_NAME = 'jamin-offline-v1.219';
+const CACHE_NAME = 'jamin-offline-v1.220';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './theme.css', './theme.js', './mobile-layout.js', './trystero-nostr.min.js',
   './setup/', './setup/index.html', './setup/setup.css', './setup/zip-loader.js', './setup/setup.js',
