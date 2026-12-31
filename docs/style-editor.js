@@ -11,7 +11,7 @@ export { createStylePreview };
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const chRole = ch => (ch === 8 || ch === 9 ? 'Drum' : ch === 4 ? 'Bass' : 'Chord');
 
-export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPreview, onStopPreview, onChannelMuteChange, danzaiEngine, onAiTempoChange, logger = () => {} } = {}) {
+export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPreview, onStopPreview, onChannelMuteChange, danzaiEngine, onAiTempoChange, onSaveAiStyle, logger = () => {} } = {}) {
   const container = document.getElementById('style-editor-browser');
   const toggleBtn = document.getElementById('btn-style-edit');
   if (!container || !toggleBtn) return { refresh: async () => {} };
@@ -69,10 +69,10 @@ export function createStyleEditor({ getRootDir, getSelectedStyle, onSave, onPrev
     if (!info?.handle) { 
 		session = null; return message('Select a style to edit.'); 
 	}
-	
+
 	if (info.handle.isDanZaiAi) {
 	  session = null;
-	  return renderAiStyleEditor({ container, info, getRootDir, danzaiEngine, onAiTempoChange, logger });
+	  return renderAiStyleEditor({ container, info, getRootDir, danzaiEngine, onAiTempoChange, onSaveAiStyle, logger });
 	}
 	
     let buffer, folders;

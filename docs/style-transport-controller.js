@@ -2,7 +2,6 @@
 import { readAsset } from './imported-assets.js';
 import { parseAndLoadKst } from './kshp-loader.js';
 import { settings } from './settings.js';
-import { loadAiBpm } from './style-editor-ai.js';
 
 export const noteNames = Array.of('C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B');
 
@@ -14,7 +13,7 @@ export function createStyleAndTransportController({
   let selectedStyleInfo = null, styleLoadToken = 0, styleLoaded = false, savedStyleData = null;
 
   function renderStyles() {
-    const groups = [...styleGroups].sort((a, b) => a.at(0).localeCompare(b.at(0))).map(([name, entries]) => ({
+    const groups = Array.from(styleGroups).sort((a, b) => a.at(0).localeCompare(b.at(0))).map(([name, entries]) => ({
       name, items: entries.map(entry => ({ label: entry.name, selected: selectedStyleInfo?.handle === entry, onClick: () => selectStyle(entry, name) }))
     }));
     window.renderTwoLevel(document.getElementById('kst-items'), styleView, groups, 'No KST styles found.');
@@ -38,11 +37,10 @@ export function createStyleAndTransportController({
       const statusEl = document.getElementById('engine-status'), styleLabel = entry.name.replace(/\.kst$/i, '');
       statusEl.textContent = `Loading ${styleLabel}...`;
 
-      // DanZai FM-AI 1.0 Generative Style
+      // DanZai FM-AI 1.0 & Trained .JAI Generative Styles
       if (entry?.isDanZaiAi && danzaiEngine) {
-		entry.aiBpm = loadAiBpm(entry.aiStyleIdx, entry.aiBpm);
         kstMidiEngine.stop?.();
-        await danzaiEngine.selectAiStyle(entry.aiStyleIdx, getRootDir(), arranger.getState().soloActive);
+        await danzaiEngine.selectAiStyle(entry.jai ?? entry.aiStyleIdx, getRootDir(), arranger.getState().soloActive);
         if (token !== styleLoadToken) return;
 
         arranger.setStyleData(entry.aiBpm, { drums: {}, bass: {}, chords: {} });
@@ -108,9 +106,9 @@ export function createStyleAndTransportController({
   document.getElementById('btn-stop').addEventListener('click', () => canControlTransport() ? arranger.stopImmediate() : logger('Only the band leader controls style playback.'));
   document.getElementById('btn-solo').addEventListener('click', () => {
     const isSolo = arranger.toggleSolo();
-	const btn = document.getElementById('btn-solo');
+    const btn = document.getElementById('btn-solo');
     btn.classList.toggle('active', isSolo);
-	btn.innerHTML = "SOLO " + (isSolo ? "ON" : "OFF");
+    btn.innerHTML = "SOLO " + (isSolo ? "ON" : "OFF");
     danzaiEngine?.setSoloMode?.(isSolo);
   });
 

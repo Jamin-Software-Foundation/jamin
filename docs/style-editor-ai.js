@@ -1,30 +1,17 @@
-// style-editor-ai.js
-import { settings, saveSettings } from './settings.js';
+// docs/style-editor-ai.js
+import { settings } from './settings.js';
 import { DJ_PROGRESSIONS } from './danzai-maps.js';
+import { saveJaiStyle, sanitizeJaiFileName, createBuiltInJai } from './jai-format.js';
+import { pickLocalFolderKstFiles, trainJaiFromKstFiles } from './danzai-trainer.js';
 
-const AI_BPM_KEY = 'jamin-ai-style-bpm-v1';
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export function loadAiBpm(styleIdx, fallback = 120) {
-  try {
-    const map = JSON.parse(globalThis.localStorage?.getItem(AI_BPM_KEY) || '{}');
-    return Number.isFinite(map[styleIdx]) ? map[styleIdx] : fallback;
-  } catch { return fallback; }
-}
-
-function saveAiBpm(styleIdx, bpm) {
-  try {
-    const map = JSON.parse(globalThis.localStorage?.getItem(AI_BPM_KEY) || '{}');
-    map[styleIdx] = bpm;
-    globalThis.localStorage?.setItem(AI_BPM_KEY, JSON.stringify(map));
-  } catch {}
-}
-
-export function renderAiStyleEditor({ container, info, getRootDir, danzaiEngine, onAiTempoChange, logger = () => {} }) {
+export function renderAiStyleEditor({ container, info, getRootDir, danzaiEngine, onAiTempoChange, onSaveAiStyle, logger = () => {} }) {
   const entry = info.handle;
-  const initialBpm = loadAiBpm(entry.aiStyleIdx, entry.aiBpm ?? 120);
-  entry.aiBpm = initialBpm;
-  const ai = settings.danzai;
+  const jai = entry.jai || createBuiltInJai({ idx: entry.aiStyleIdx ?? 0, name: info.name, bpm: entry.aiBpm ?? 120 });
+  entry.jai = jai;
+  const ai = Object.assign(settings.danzai, jai.preset);
+  danzaiEngine?.syncSettings?.();
 
   const progOptions = Object.entries(DJ_PROGRESSIONS)
     .map(([id, p]) => `<option value="${esc(id)}"${ai.djProgression === id ? ' selected' : ''}>${esc(p.label)}</option>`)
@@ -36,12 +23,16 @@ export function renderAiStyleEditor({ container, info, getRootDir, danzaiEngine,
       <input id="${id}" type="number" min="${min}" max="127" value="${val}" style="width:64px;">
     </label>`;
 
+  const badge = jai.engine === 'markov-grid'
+    ? `Trained Markov Model (${jai.trainedFrom || '?'} .KST files)`
+    : entry.handle ? 'Customized FM-AI Preset (.jai)' : 'Built-in FM-AI 1.0';
+
   container.innerHTML = `<div style="display:flex; flex-direction:column; gap:8px; height:100%; min-height:0; overflow:auto;">
-    <div><strong>${esc(info.name)}</strong> <span style="opacity:0.75;">DanZai FM-AI 1.0 Style Editor</span></div>
+    <div><strong>${esc(jai.name)}</strong> <span style="opacity:0.75;">— ${esc(badge)}</span></div>
 
     <fieldset><legend>Tempo & Structure</legend>
-      <label for="se-ai-bpm">Base tempo: <span id="se-ai-bpm-val">${initialBpm}</span> BPM</label>
-      <input id="se-ai-bpm" type="range" min="40" max="240" step="1" value="${initialBpm}">
+      <label for="se-ai-bpm">Base tempo: <span id="se-ai-bpm-val">${jai.bpm}</span> BPM</label>
+      <input id="se-ai-bpm" type="range" min="40" max="240" step="1" value="${jai.bpm}">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px;">
         <label style="display:flex; flex-direction:column; gap:2px; font-size:12px;">
           <span>AI DJ Progression</span>
@@ -57,7 +48,7 @@ export function renderAiStyleEditor({ container, info, getRootDir, danzaiEngine,
       </div>
     </fieldset>
 
-    <fieldset><legend>Neural Generator & Parts</legend>
+    <fieldset><legend>Generator & Parts</legend>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
         <label style="font-size:12px;">Wildness: <span id="se-ai-wild-val">${ai.wild}</span>
           <input id="se-ai-wild" type="range" min="0" max="32" value="${Math.min(32, ai.wild)}" style="width:100%;">
@@ -87,55 +78,116 @@ export function renderAiStyleEditor({ container, info, getRootDir, danzaiEngine,
 
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <button id="se-ai-reseed" type="button">Regenerate Pattern</button>
-      <button id="se-ai-save" type="button">Save AI Settings</button>
+      <button id="se-ai-save" type="button">Save (.jai)</button>
+      <button id="se-ai-save-as" type="button">Save As…</button>
+	  <button id="se-ai-export" type="button">Export (.jai)</button>	  
     </div>
+
+    <fieldset><legend>Train New AI Style (.jai) from .KST Folder</legend>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <div style="display:flex; gap:6px;">
+          <input id="se-ai-train-name" type="text" placeholder="Optional name (defaults to folder name)" style="flex:1; min-width:0;">
+          <button id="se-ai-train-btn" type="button">Select Folder & Train…</button>
+        </div>
+        <small id="se-ai-train-status" style="opacity:0.8;">Select any root folder on your device to recursively train a new .jai style from all .KST files below it.</small>
+      </div>
+    </fieldset>
   </div>`;
 
-  const applyLive = () => {
-    const clamp = (v, min, max, fallback) => {
-      const n = Number(v);
-      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+  const syncFormToJai = () => {
+    const clamp = (v, min, max, fb) => (Number.isFinite(Number(v)) ? Math.max(min, Math.min(max, Math.round(Number(v)))) : fb);
+    jai.bpm = Number(container.querySelector('#se-ai-bpm').value);
+    jai.preset = {
+      djProgression: container.querySelector('#se-ai-prog').value,
+      fillIntervalBars: Number(container.querySelector('#se-ai-fill-bars').value) === 8 ? 8 : 4,
+      wild: clamp(container.querySelector('#se-ai-wild').value, 0, 32, 20),
+      vary: clamp(container.querySelector('#se-ai-vary').value, 0, 127, 24),
+      muteMelody: container.querySelector('#se-ai-mute-melody').checked,
+      fillGaps: container.querySelector('#se-ai-fill-gaps').checked,
+      bassOctaveShift: container.querySelector('#se-ai-bass-oct').checked ? 1 : 0,
+      watchdog: container.querySelector('#se-ai-watchdog').checked,
+      drumProgram: clamp(container.querySelector('#se-ai-prog-drum').value, -1, 127, 0),
+      bassProgram: clamp(container.querySelector('#se-ai-prog-bass').value, -1, 127, -1),
+      chordProgram: clamp(container.querySelector('#se-ai-prog-chord').value, -1, 127, -1),
+      leadProgram: clamp(container.querySelector('#se-ai-prog-lead').value, -1, 127, -1),
+      gapProgram: clamp(container.querySelector('#se-ai-prog-gap').value, 0, 127, 89),
+      gapVelocity: clamp(container.querySelector('#se-ai-vel-gap').value, 1, 127, 54),
     };
-    ai.djProgression = container.querySelector('#se-ai-prog').value;
-    ai.fillIntervalBars = Number(container.querySelector('#se-ai-fill-bars').value) === 8 ? 8 : 4;
-    ai.wild = clamp(container.querySelector('#se-ai-wild').value, 0, 32, 20);
-    ai.vary = clamp(container.querySelector('#se-ai-vary').value, 0, 127, 24);
-    ai.muteMelody = container.querySelector('#se-ai-mute-melody').checked;
-    ai.fillGaps = container.querySelector('#se-ai-fill-gaps').checked;
-    ai.bassOctaveShift = container.querySelector('#se-ai-bass-oct').checked ? 1 : 0;
-    ai.watchdog = container.querySelector('#se-ai-watchdog').checked;
-
-    ai.drumProgram = clamp(container.querySelector('#se-ai-prog-drum').value, -1, 127, 0);
-    ai.bassProgram = clamp(container.querySelector('#se-ai-prog-bass').value, -1, 127, -1);
-    ai.chordProgram = clamp(container.querySelector('#se-ai-prog-chord').value, -1, 127, -1);
-    ai.leadProgram = clamp(container.querySelector('#se-ai-prog-lead').value, -1, 127, -1);
-    ai.gapProgram = clamp(container.querySelector('#se-ai-prog-gap').value, 0, 127, 89);
-    ai.gapVelocity = clamp(container.querySelector('#se-ai-vel-gap').value, 1, 127, 54);
-
-    container.querySelector('#se-ai-wild-val').textContent = ai.wild;
-    container.querySelector('#se-ai-vary-val').textContent = ai.vary;
+    Object.assign(settings.danzai, jai.preset);
+    container.querySelector('#se-ai-wild-val').textContent = jai.preset.wild;
+    container.querySelector('#se-ai-vary-val').textContent = jai.preset.vary;
     danzaiEngine?.syncSettings?.();
   };
 
   container.querySelector('#se-ai-bpm').addEventListener('input', e => {
-    const bpm = Number(e.target.value);
-    container.querySelector('#se-ai-bpm-val').textContent = bpm;
-    entry.aiBpm = bpm;
-    onAiTempoChange?.(bpm);
+    jai.bpm = Number(e.target.value);
+    entry.aiBpm = jai.bpm;
+    container.querySelector('#se-ai-bpm-val').textContent = jai.bpm;
+    onAiTempoChange?.(jai.bpm);
   });
 
   container.querySelectorAll('select, input[type="checkbox"], input[type="number"], #se-ai-wild, #se-ai-vary')
-    .forEach(el => el.addEventListener('input', applyLive));
+    .forEach(el => el.addEventListener('input', syncFormToJai));
 
   container.querySelector('#se-ai-reseed').addEventListener('click', async () => {
-    await danzaiEngine?.selectAiStyle?.(entry.aiStyleIdx, getRootDir(), false);
-    logger(`Regenerated neural seed for ${info.name}.`);
+    await danzaiEngine?.selectAiStyle?.(jai, getRootDir(), false);
+    logger(`Regenerated neural seed for ${jai.name}.`);
   });
+  
+  container.querySelector('#se-ai-export')?.addEventListener('click', () => {
+	syncFormToJai();
+	const blob = new Blob([JSON.stringify(jai, null, 2)], { type: 'application/json' });
+	const a = document.createElement('a');
+	a.href = URL.createObjectURL(blob);
+	a.download = sanitizeJaiFileName(jai.name);
+	a.click();
+	URL.revokeObjectURL(a.href);
+  });  
 
-  container.querySelector('#se-ai-save').addEventListener('click', () => {
-    applyLive();
-    saveAiBpm(entry.aiStyleIdx, entry.aiBpm);
-    saveSettings();
-    logger(`Saved AI style settings for ${info.name} (${entry.aiBpm} BPM).`);
+  const handleSave = async (asNew) => {
+    syncFormToJai();
+    let targetName = jai.name;
+    if (asNew) {
+      const entered = window.prompt('Save AI style as (new name):', jai.name.replace(/^AI:\s*/i, ''));
+      if (entered === null) return;
+      const clean = entered.trim().replace(/\.jai$/i, '');
+      if (!clean) return;
+      targetName = clean.startsWith('AI:') ? clean : `AI: ${clean}`;
+    }
+    const copy = { ...structuredClone(jai), name: targetName };
+    const saved = await saveJaiStyle(copy, `USER_MODELING/AI_STYLE/${sanitizeJaiFileName(targetName)}`);
+    logger(`Saved ${saved.path}`);
+    await onSaveAiStyle?.(saved.path);
+  };
+
+  container.querySelector('#se-ai-save').addEventListener('click', () => handleSave(false));
+  container.querySelector('#se-ai-save-as').addEventListener('click', () => handleSave(true));
+
+  const trainBtn = container.querySelector('#se-ai-train-btn');
+  const nameInput = container.querySelector('#se-ai-train-name');
+  const statusEl = container.querySelector('#se-ai-train-status');
+
+  trainBtn.addEventListener('click', async () => {
+    trainBtn.disabled = true;
+    try {
+      const { folderName, files } = await pickLocalFolderKstFiles();
+      const styleName = nameInput.value.trim() || folderName;
+      statusEl.textContent = `Found ${files.length} .KST files in "${folderName}". Training...`;
+      const saved = await trainJaiFromKstFiles({
+        name: styleName,
+        files,
+        onProgress: (done, total, f) => { statusEl.textContent = `Training (${done}/${total}): ${f}`; }
+      });
+      statusEl.textContent = `Saved ${saved.path} (${saved.jai.bpm} BPM).`;
+      logger(statusEl.textContent);
+      await onSaveAiStyle?.(saved.path);
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        statusEl.textContent = `Training failed: ${err.message}`;
+        logger(statusEl.textContent);
+      }
+    } finally {
+      trainBtn.disabled = false;
+    }
   });
 }

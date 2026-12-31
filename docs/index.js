@@ -6,7 +6,9 @@ import { mergeImportedAssets } from './imported-assets.js';
 import { createStrumSeqBrowser } from './strumseq-browser.js';
 import { scanStyleFolderDeep, parseAndLoadKst } from './kshp-loader.js';
 import { createKstMidiEngine } from './kst-midi-engine.js';
-import { createDanZaiEngine, DANZAI_STYLES } from './danzai-engine.js';
+import { createDanZaiEngine } from './danzai-engine.js';
+import { wrapDanZaiWithJai } from './danzai-jai-bridge.js';
+import { loadAllAiStyles } from './jai-format.js';
 import { createStyleEditor, createStylePreview } from './style-editor.js';
 import { createControllerVoiceRouting } from './dual-guitar-voice.js';
 import { createArrangerPlayer } from './arranger-player.js';
@@ -17,8 +19,6 @@ import { createPptAssetBridge } from './ppt-asset-bridge.js';
 import { createMixerController, createStyleAndTransportController } from './mixer-style-bridge.js';
 import { applyChordSettings } from './settings.js';
 import { initAppBridges } from './app-bridges.js';
-import { loadAiBpm } from './style-editor-ai.js';
-
 
 applyChordSettings();
 let audioCtx = null, rootDirJson = null, rigBridge = null, band = null, midi = null;
@@ -38,14 +38,20 @@ function logger(msg) {
 
 const voices = createVoices(getAudio, ensureMixer, logger, (s) => rigBridge?.attachVoice1Synth(s), () => band?.publishState('voices'));
 const kstMidiEngine = createKstMidiEngine({ getAudio, ensureMixer, logger });
-const danzaiEngine = createDanZaiEngine({
+const baseDanZaiEngine = createDanZaiEngine({
   getAudio,
   synth: kstMidiEngine.synth,
   logger,
   getBand: () => band
 });
+const danzaiEngine = wrapDanZaiWithJai({
+  danzaiEngine: baseDanZaiEngine,
+  getAudio,
+  synth: kstMidiEngine.synth,
+  getBand: () => band
+});
 
-// Automatically delegates to DanZai FM-AI when an AI style is active, or KST MIDI otherwise
+// Automatically delegates to DanZai FM-AI / .JAI when an AI style is active, or KST MIDI otherwise
 const activeMidiEngine = new Proxy(kstMidiEngine, {
   get(target, prop) {
     const engine = danzaiEngine.hasMidi() ? danzaiEngine : target;
@@ -123,17 +129,22 @@ const styleEditor = createStyleEditor({
     if (arranger.getState().isPlaying) arranger.restart();
     else band?.publishState('transport');
   },
+  onSaveAiStyle: async (savedPath) => {
+    await initializeAssets();
+    const match = Array.from(styleGroups.get('AI Generative') || Array.of()).find(e => e.path === savedPath);
+    if (match) await styleCtrl.selectStyle(match, 'AI Generative');
+    styleEditor.refresh();
+  },
   onPreview: (session, selections) => stylePreview.start(session, selections), onStopPreview: () => stylePreview.stop(), logger,
   onSave: async ({ path }) => {
     await initializeAssets();
     const folder = path.slice(0, path.lastIndexOf('/')).split('/').slice(1).join('/') || 'Root';
     const entry = findBandAsset(rootDirJson, path);
-    const genre = [...styleGroups].find(([, list]) => list.includes(entry))?.[0] ?? folder;
+    const genre = Array.from(styleGroups).find(([, list]) => list.includes(entry))?.[0] ?? folder;
     await styleCtrl.selectStyle(entry, genre);
     styleEditor.refresh();
   }
 });
-
 window.addEventListener('jamin-style-edit-shown', () => { stylePreview.stop(); styleEditor.refresh(); });
 
 const strumSeqBrowser = createStrumSeqBrowser('strumseq-browser', 'strumseq-status', xml => strummer.loadStrumSeqXML(xml, Boolean(styleCtrl.getSelectedStyle())), logger);
@@ -161,17 +172,8 @@ async function initializeAssets() {
   rootDirJson = json; voices.cancelScan(); styleGroups.clear(); styleView.open = null;
   if (json.list['USER_STYLE']) await scanStyleFolderDeep(json.list['USER_STYLE'], styleGroups);
 
-  // Register DanZai FM-AI 1.0 Generative Styles in the style browser
-  styleGroups.set(
-    'AI Generative',
-    DANZAI_STYLES.map((s) => ({
-      name: s.name,
-      path: `AI_GENERATIVE/${s.name}`,
-      isDanZaiAi: true,
-      aiStyleIdx: s.idx,
-      aiBpm: loadAiBpm(s.idx, s.bpm)
-    }))
-  );
+  // Register DanZai FM-AI 1.0 & saved/trained .JAI Styles in the style browser
+  styleGroups.set('AI Generative', await loadAllAiStyles(json));
 
   styleCtrl.renderStyles(); await voices.scan(json.list['VOICES']);
   bridges.settingsUI.updateSoundFonts(json); bridges.settingsUI.refreshWams?.();
