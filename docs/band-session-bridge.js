@@ -10,7 +10,7 @@ export function createBandBridge({
   pptPresenter, styleGroups, selectStyle, renderStyles, renderTempoLabel,
   syncKeyToVoices, initializeAssets, getRootDir, ensureRootDir,
   getSelectedStyle, clearSelectedStyle, isStyleLoaded,
-  keyInput, tempoInput, noteNames, logger
+  keyInput, tempoInput, noteNames, logger, ...rest
 }) {
   let syncedPlayback = null;
   let bandAssetsPromise = null;
@@ -22,7 +22,7 @@ export function createBandBridge({
     try { await bandAssetsPromise; } finally { bandAssetsPromise = null; }
   }
 
-  return initBandSession({
+  return initBandSession({ ...rest,
     getAudio, ensureMixer, getRootDir, broadcaster,
     guitar: { ...guitar, getAudio },
     midi,

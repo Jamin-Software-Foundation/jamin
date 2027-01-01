@@ -11,6 +11,8 @@ const FMAI_MUTE_DRUMS = 1;
 const FMAI_MUTE_BASS = 2;
 const FMAI_MUTE_MELODY = 8;
 const ENERGY = { ARRA: 64, ARRB: 64, ARRC: 96, ARRD: 127 };
+const ALT_ARR_MAP = { ARRE: 'ARRA', ARRF: 'ARRB', ARRG: 'ARRC', ARRH: 'ARRD' };
+const toBaseArr = (v) => ALT_ARR_MAP[v] || v;
 
 export function createDanZaiEngine({ getAudio, synth, logger, getBand = () => null }) {
   let W = null;
@@ -21,7 +23,7 @@ export function createDanZaiEngine({ getAudio, synth, logger, getBand = () => nu
 
   let lastAudioTime = 0, stepAccumulator = 0, stepCounter = 0;
   let timerId = null, queuedChange = null, fadeTimer = null;
-  let fillStepsRemaining = 0, lastFillStep = -128, silentSteps = 0, extraMuteMask = 0;
+  let fillStepsRemaining = 0, breakStepsRemaining = 0, lastFillStep = -128, silentSteps = 0, extraMuteMask = 0;
   let hatThisStep = false, kickThisStep = false, bassThisBar = false;
 
   const liveChord = { type: 'Maj', root: 0, bass: 0, hasBeenSet: false };
@@ -29,7 +31,9 @@ export function createDanZaiEngine({ getAudio, synth, logger, getBand = () => nu
   const dj = createDanZaiDjController({ out, liveChord });
 
   const getPhraseBars = () => (settings.danzai.fillIntervalBars === 8 ? 8 : 4);
-  const getMuteMask = () => extraMuteMask | (settings.danzai.muteMelody ? FMAI_MUTE_MELODY : 0);
+  const getMuteMask = () => extraMuteMask
+    | (breakStepsRemaining > 0 ? FMAI_MUTE_DRUMS : 0)
+    | (settings.danzai.muteMelody ? FMAI_MUTE_MELODY : 0);
 
   function syncSettings() {
     if (!W) return;
@@ -80,14 +84,20 @@ export function createDanZaiEngine({ getAudio, synth, logger, getBand = () => nu
     const p = partName.toUpperCase();
     const phraseSteps = getPhraseBars() * 16;
     if (p.startsWith('ARR')) {
-      const variation = p.slice(0, 4);
-      if (!(variation in ENERGY)) return;
-      activeVariation = variation;
+      const baseVar = toBaseArr(p.slice(0, 4));
+      if (!(baseVar in ENERGY)) return;
+      activeVariation = baseVar;
       fillStepsRemaining = 0;
+      breakStepsRemaining = 0;
+      W.band_mute(getMuteMask());
       W.band_knob(1, ENERGY[activeVariation]);
       W.band_knob(2, Math.min(32, settings.danzai.wild ?? 20));
       W.band_knob(5, 0);
-    } else if ((p.startsWith('FIL') || p.startsWith('BRK')) && stepCounter - lastFillStep >= phraseSteps) {
+    } else if (p.startsWith('BRK')) {
+      lastFillStep = stepCounter;
+      breakStepsRemaining = 8;
+      W.band_mute(getMuteMask());
+    } else if (p.startsWith('FIL') && stepCounter - lastFillStep >= phraseSteps) {
       lastFillStep = stepCounter;
       W.band_knob(2, 96);
       W.band_knob(5, Math.min(127, (settings.danzai.vary ?? 24) + 32));
@@ -99,13 +109,11 @@ export function createDanZaiEngine({ getAudio, synth, logger, getBand = () => nu
     clearInterval(fadeTimer);
     const totalMs = Math.max(800, (60 / effectiveBpm) * 4000 * bars);
     const startMs = performance.now();
-    // Slight energy wind-down while fading out
     W?.band_knob(1, 32);
     W?.band_knob(2, 16);
 
     fadeTimer = setInterval(() => {
       const progress = Math.min(1, (performance.now() - startMs) / totalMs);
-      // Smooth exponential-style curve for natural MIDI volume taper
       const ratio = Math.pow(1 - progress, 1.6);
       out.setMasterFade(ratio);
       if (progress >= 1) {
@@ -125,8 +133,9 @@ export function createDanZaiEngine({ getAudio, synth, logger, getBand = () => nu
 
     effectiveBpm = bpm;
     silentSteps = 0; stepCounter = 0; lastFillStep = -128; bassThisBar = false;
+    fillStepsRemaining = 0; breakStepsRemaining = 0;
     W.band_knob(3, Math.min(127, Math.max(0, bpm - 60)));
-    applyVariationEnergy(part.startsWith('ARR') ? part : 'ARRA');
+    applyVariationEnergy(part.toUpperCase().startsWith('ARR') ? part : 'ARRA');
 
     const now = getAudio().currentTime;
     const anchorTime = startTimeSec ?? now;
@@ -171,7 +180,11 @@ export function createDanZaiEngine({ getAudio, synth, logger, getBand = () => nu
       if (beatStep === 0) bassThisBar = false;
       if (dj.isSolo() && stepCounter > 0 && beatStep === 0) dj.applyDjBar(W, true, Math.floor(stepCounter / 16));
 
-      if (!fadeTimer && stepCounter % phraseSteps === phraseSteps - 8 && (settings.danzai.vary ?? 24) > 0) {
+      // Only trigger auto-fill at the end of a full 4/8-bar phrase if no fill/break ran recently
+      if (!fadeTimer && fillStepsRemaining === 0 && breakStepsRemaining === 0
+        && stepCounter > 0 && (stepCounter % phraseSteps === phraseSteps - 8)
+        && (stepCounter - lastFillStep >= phraseSteps)
+        && (settings.danzai.vary ?? 24) > 0) {
         lastFillStep = stepCounter;
         W.band_knob(2, Math.min(110, (settings.danzai.wild ?? 20) + 48));
         W.band_knob(5, Math.min(127, (settings.danzai.vary ?? 24) + 24));
@@ -203,6 +216,9 @@ export function createDanZaiEngine({ getAudio, synth, logger, getBand = () => nu
         W.band_knob(1, ENERGY[activeVariation]);
         W.band_knob(5, 0);
       }
+      if (breakStepsRemaining > 0 && --breakStepsRemaining === 0) {
+        W.band_mute(getMuteMask());
+      }
     }
   }
 
@@ -210,7 +226,7 @@ export function createDanZaiEngine({ getAudio, synth, logger, getBand = () => nu
     isPlaying = false;
     clearInterval(timerId);
     clearInterval(fadeTimer);
-    fadeTimer = null; timerId = null; queuedChange = null; fillStepsRemaining = 0;
+    fadeTimer = null; timerId = null; queuedChange = null; fillStepsRemaining = 0; breakStepsRemaining = 0;
     out.cancelDrums(); out.releasePad(); out.releaseSounding();
     W?.band_play(0);
     synth.allNotesOff();
@@ -219,7 +235,7 @@ export function createDanZaiEngine({ getAudio, synth, logger, getBand = () => nu
 
   return {
     hasMidi: () => activeStyleIdx !== null,
-    hasSection: (part) => activeStyleIdx !== null && /^(ARR[ABCD]|FIL[ABCD]|BRK[ABCD]|END[123])(?:_1)?$/i.test(part),
+    hasSection: (part) => activeStyleIdx !== null && /^(ARR[A-H]|FIL[A-H]|BRK[A-H]|END[123])(?:_1)?$/i.test(part),
     selectAiStyle,
     clearAiStyle: () => { stop(); activeStyleIdx = null; },
     syncSettings,

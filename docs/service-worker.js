@@ -1,10 +1,10 @@
 // Change this version whenever the app shell or bundled assets change.
 
-const CACHE_NAME = 'jamin-offline-v1.237';
+const CACHE_NAME = 'jamin-offline-v1.240';
 const SHELL = [
   './', './index.html', './index.css', './console.css', './console-layout.js', './mobile-layout.css', './theme.css', './theme.js', './mobile-layout.js', './trystero-nostr.min.js',
   './setup/', './setup/index.html', './setup/setup.css', './setup/zip-loader.js', './setup/setup.js',
-  './listen/', './listen/index.html', './listen/listen.css', './listen/listen.js',  
+  './listen/', './listen/index.html', './listen/listen.css', './listen/listen.js', './audio-markov-trainer.js', 'audio-markov-runner.js', 'audio-markov-trainer.js', './audio-markov-voice.js',
   './listen/stage-renderer.js', './listen/stage-theme.js', './listen/stage-performers.js', './listen/stage-highway.js', './listen/stage-fx.js',
   './index.js', './app-bridges.js', './settings.js', './settings-ui.js', './settings-ui-sections.js', './soundfont-paths.js', './settings-ui-ai.js', './moq-broadcaster.js',  
   './band-session.js', './band-session-bridge.js', './band-assets.js', './band-mixer.js', './arranger-player.js', './arranger-audio.js', './crkd-bridge.js', './crkd-gamepad.js',
@@ -26,9 +26,10 @@ const SHELL = [
   './ppt-slide-renderer.js', './ppt-audience-sync.js', './ppt-notes-controller.js', './ppt-sequencer-bridge.js',
   './chordpro-parser.js', './chordpro-chords.js', './chordpro-sequencer.js', './chordpro-timeline.js', './chordpro-midi-export.js', './chordpro-pdf-export.js', './chord-transposer.js', 
   './wam-storage.js', './wam-rack.js', './wam-ui.js', './wam-instrument.js', './wam-dialog.js',
-  './manifest.json', './velocity-engine.js', './webhid-keyboard.js', './strummer-playback.js', 
-  './danzai-engine.js', './danzai-maps.js', './danzai-chordpro-bridge.js', './danzai-output.js', './danzai-dj.js', './danzai-wasm.js', './danzai-jai-bridge.js', './danzai-trainer.js', './danzai-markov-runner.js', './jai-format.js',
-  './audience.html', './audience.js', './asset-manager.js', './style-editor.js', './style-editor-builder.js', './style-editor-actions.js', './style-editor-ai.js', './style-transport-controller.js'
+  './manifest.json', './velocity-engine.js', './webhid-keyboard.js', './strummer-playback.js', './realtracks-manifest.js', './orinayo-trainer.js', './orinayo-sections.js',
+  './danzai-engine.js', './danzai-maps.js', './danzai-chordpro-bridge.js', './danzai-output.js', './danzai-dj.js', './danzai-wasm.js', './danzai-jai-transport.js',
+  './danzai-jai-bridge.js', './danzai-trainer.js', './danzai-markov-runner.js', './jai-format.js', './audio-markov-runner.js',
+  './audience.html', './audience.js', './asset-manager.js', './style-editor.js', './style-editor-builder.js', './style-editor-actions.js', './style-editor-ai.js', './style-transport-controller.js', './style-editor-ai-io.js'
 ];
 
 

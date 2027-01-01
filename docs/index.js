@@ -48,8 +48,13 @@ const danzaiEngine = wrapDanZaiWithJai({
   danzaiEngine: baseDanZaiEngine,
   getAudio,
   synth: kstMidiEngine.synth,
-  getBand: () => band
+  getBand: () => band,
+  getAudioStemDestinations: () => {
+    const mx = ensureMixer();
+    return { drums: mx.drums, bass: mx.bass, chords: mx.chords };
+  }
 });
+
 
 // Automatically delegates to DanZai FM-AI / .JAI when an AI style is active, or KST MIDI otherwise
 const activeMidiEngine = new Proxy(kstMidiEngine, {

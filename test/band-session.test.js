@@ -24,31 +24,53 @@ test('application initializes band sessions and retains the standard band entry 
 });
 
 test('leader variation is restored for late members and updated without restarting playback', async () => {
-  const source = await readFile(new URL('../docs/band-session-bridge.js', import.meta.url), 'utf8');
-  const start = source.indexOf('applyLeaderState: async');
-  const end = source.indexOf('\n    }\n  });', start) + '\n    }'.length;
+  const { createBandBridge } = await import('../docs/band-session-bridge.js');
+  const h = setup('#band=room~leader');
   const state = { tempo: 120, isPlaying: false, currentVariation: -1 };
-  const calls = [];
-  const context = {
-    document: { querySelectorAll: () => [], getElementById: () => ({}) },
-    noteNames: ['C'], keyInput: { value: 'C' }, tempoInput: { value: '0' },
-    renderTempoLabel() {}, syncKeyToVoices() {}, rigBridge: { syncTempo() {} },
-    getRootDir: () => ({}), ensureBandAssets: async () => {},
-    getSelectedStyle: () => ({ path: 'Pop', name: 'Song.kst' }),
-    isStyleLoaded: () => true, syncedPlayback: null,
-    arranger: {
-      getState: () => state, setIntroEnding() {},
-      syncPlayback(playing) { calls.push('sync'); state.isPlaying = playing; state.currentVariation = -1; },
-      setVariation(value) { calls.push(value); state.currentVariation = value; }
-    }
+  const calls = new Array();
+  const actionHandlers = {};
+  const fakeRoom = {
+    makeAction(name) {
+      return { send: async () => {}, onMessage: fn => { actionHandlers[name] = fn; }, onReceive: () => {} };
+    },
+    onError() {}, onPeerJoin: fn => { actionHandlers.join = fn; }, onPeerLeave() {}, onPeerStream() {},
+    getSelf: async () => ({ peerId: 'guest', roomId: 'room~leader' }), leave: async () => {}
   };
-  const apply = vm.runInNewContext(`({${source.slice(start, end)}}).applyLeaderState`, context);
-  const transport = { style: { path: 'Pop', name: 'Song.kst' }, key: 'C', tempoShift: 0,
-    introEnding: 2, playing: true, playbackId: 1, position: 4, variation: 5 };
-  await apply('transport', transport, Date.now(), () => true);
-  await apply('transport', { ...transport, variation: 2 }, Date.now(), () => true);
-  assert.deepEqual(calls, ['sync', 5, 2]);
+  try {
+    createBandBridge({
+      getAudio: () => null, ensureMixer: () => ({ master: {} }), getWamRack: () => null,
+      broadcaster: { getDefaultRelayUrl: () => 'wss://relay.example.test' },
+      joinRoomFn: () => fakeRoom, rolePlugin: () => ({}),
+      guitar: { strummer: { stop() {} }, setEnabled() {} }, midi: { clearActiveNotes() {}, disconnectMidi() {} },
+      rigBridge: { regs: { isRecalling: () => false, getLastRecalled: () => null, applyRegistration: async () => {} }, syncMode() {}, syncTempo() {} },
+      voices: { getState: async () => ({ voices: Array.of({}, {}) }), setState: async () => Array.of() },
+      mixerState: {}, mixerUpdaters: {}, stylePreview: { stop() {} }, voiceRouting: { setBandMode() {} },
+      pptPresenter: { clear() {} }, styleGroups: new Map(Array.of(Array.of('Pop', Array.of({ name: 'Song.kst' })))),
+      selectStyle: async () => {}, renderStyles() {}, renderTempoLabel() {}, syncKeyToVoices() {},
+      initializeAssets: async () => {}, getRootDir: () => ({}), ensureRootDir: async () => {},
+      getSelectedStyle: () => ({ path: 'Pop', name: 'Song.kst' }), clearSelectedStyle() {}, isStyleLoaded: () => true,
+      keyInput: { value: 'C' }, tempoInput: { value: '0' }, noteNames: Array.of('C'), logger() {},
+      arranger: {
+        getState: () => state, setIntroEnding() {},
+        syncPlayback(playing) { calls.push('sync'); state.isPlaying = playing; state.currentVariation = -1; },
+        setVariation(value) { calls.push(value); state.currentVariation = value; }
+      }
+    });
+    await new Promise(r => setImmediate(r));
+    const from = { peerId: 'leader', roles: Array.of('admin') };
+    actionHandlers.join(from);
+    const transport = {
+      style: { path: 'Pop', name: 'Song.kst' }, key: 'C', tempoShift: 0,
+      introEnding: 2, playing: true, playbackId: 1, position: 4, variation: 5
+    };
+    await actionHandlers['band-control']({ type: 'state', kind: 'transport', value: transport }, from);
+    await new Promise(r => setImmediate(r));
+    await actionHandlers['band-control']({ type: 'state', kind: 'transport', value: { ...transport, variation: 2 } }, from);
+    await new Promise(r => setImmediate(r));
+    assert.deepEqual(calls, Array.of('sync', 5, 2));
+  } finally { await h.restore(); }
 });
+
 
 function setup(hash = '', sync = {}) {
   class Element {

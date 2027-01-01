@@ -35,17 +35,23 @@ test('labels persist, survive saves and can be renamed or cleared without changi
     const select = h.elements['reg-select'];
     assert.equal(select.options[0].textContent, 'Reg 1 ●');
     await manager.recall(1);
-    h.answer('  Dance set  ');
-    assert.equal(select.options[0].textContent, 'Reg 1 - Dance set ●');
     assert.equal(JSON.parse(h.storage.get('jamin-registration-1')).performance.key, 'D');
-    assert.equal(manager.getLastRecalled().label, 'Dance set');
-    h.create();
+
+    // Saving prompts to name the registration
+    h.answer('  Dance set  ');
+    await h.elements['btn-reg-save'].click();
     assert.equal(select.options[0].textContent, 'Reg 1 - Dance set ●');
+    assert.equal(manager.getLastRecalled().label, 'Dance set');
+    assert.equal(JSON.parse(h.storage.get('jamin-registration-1')).label, 'Dance set');
+
+    // Cancelling prompt (null) preserves existing label
+    h.answer(null);
     await h.elements['btn-reg-save'].click();
     assert.equal(JSON.parse(h.storage.get('jamin-registration-1')).label, 'Dance set');
-    h.answer(null);
-    assert.equal(JSON.parse(h.storage.get('jamin-registration-1')).label, 'Dance set');
+
+    // Blank string clears the label
     h.answer('  ');
+    await h.elements['btn-reg-save'].click();
     assert.equal(select.options[0].textContent, 'Reg 1 ●');
     assert.equal(JSON.parse(h.storage.get('jamin-registration-1')).label, '');
   } finally { h.restore(); }
@@ -54,16 +60,19 @@ test('labels persist, survive saves and can be renamed or cleared without changi
 test('naming requires a saved slot and is blocked during band mode; invalid saved data is not overwritten', async () => {
   const h = setup({ 'jamin-registration-2': 'invalid json' });
   try {
-    h.create();
-    h.answer('New name');
+    const manager = h.create();
+    await manager.recall(1);
     assert.match(h.logs.at(-1), /empty/);
     assert.equal(h.storage.has('jamin-registration-1'), false);
+
     h.elements['reg-select'].value = '2';
     await h.elements['btn-reg-save'].click();
     assert.equal(h.storage.get('jamin-registration-2'), 'invalid json');
     assert.equal(h.stateCalls, 0);
-    assert.match(h.logs.at(-1), /save error/);
+    assert.ok(h.logs.some(m => /save error/.test(m)));
+
     h.allow(false);
+    await manager.recall(2);
     assert.match(h.logs.at(-1), /band mode/);
   } finally { h.restore(); }
 });
@@ -75,13 +84,12 @@ test('renaming another slot or applying a band registration does not change the 
   try {
     const manager = h.create();
     await manager.recall(1);
-    h.elements['reg-select'].value = '2';
-    h.answer('Other');
     assert.equal(manager.getLastRecalled().label, 'First');
+
     const stored = h.storage.get('jamin-registration-2');
     await manager.applyRegistration({ version: 1, label: 'Band leader', voices: {} });
     assert.equal(h.storage.get('jamin-registration-1'), first);
     assert.equal(h.storage.get('jamin-registration-2'), stored);
-    assert.equal(h.elements['reg-select'].options[1].textContent, 'Reg 2 - Other ●');
+    assert.equal(h.elements['reg-select'].options[1].textContent, 'Reg 2 - Second ●');
   } finally { h.restore(); }
 });

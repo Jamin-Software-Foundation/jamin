@@ -10,7 +10,7 @@ import { build } from 'esbuild';
 import vm from 'node:vm';
 
 const source = (await readFile(new URL('../docs/listen/listen.js', import.meta.url), 'utf8'))
-  .replace(/^import .*;\n/gm, '');
+  .replace(/^import .*;\r?\n/gm, '');
 
 test('rebuilt watch bundle exports Moq for the listener', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'jamin-moq-test-'));

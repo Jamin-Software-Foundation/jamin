@@ -166,6 +166,26 @@ export async function importAssets(file, audioContext, progress = () => {}) {
             pendingBatch.push([target, new Blob([buffer])]);
             count = 1;
             progress(`Importing ${count}: ${target}`);
+			
+        } else if (/\.(jai|jaia)$/i.test(file.name)) {
+            if (file.name.includes('/') || file.name.includes('\\')) {
+                throw new Error(`Invalid AI style filename: ${file.name}`);
+            }
+            const buffer = await file.arrayBuffer();
+            const magic = new TextDecoder().decode(new Uint8Array(buffer, 0, Math.min(8, buffer.byteLength)));
+            const isJaia = magic === 'JAIA0001';
+            if (!isJaia) {
+                const parsed = JSON.parse(new TextDecoder().decode(buffer));
+                if (parsed?.format !== 'jamin-ai-style') {
+                    throw new Error('The file is not a valid Jamin AI style (.jai or .jaia).');
+                }
+            }
+            const cleanName = file.name.replace(/\.(jai|jaia)$/i, isJaia ? '.jaia' : '.jai');
+            const target = `USER_MODELING/AI_STYLE/${cleanName}`;
+            pendingBatch.push([target, new Blob([buffer])]);
+            count = 1;
+            progress(`Importing ${count}: ${target}`);
+			
         } else {
             await validateZip(file);
             const unzip = new fflate.Unzip(entry => {

@@ -1,100 +1,105 @@
-# Generative Accompaniment in Jamin (DanZai FM-AI & Jamin-AI)
+# Generative Accompaniment in Jamin (DanZai FM-AI, Jamin-AI MIDI & Jamin-AI Audio)
 
-Jamin provides two unified real-time generative accompaniment engines under the **AI Generative** style category, sharing a common `.jai` (Jamin AI Style) preset schema, live chord-tone confinement, Solo/DJ progressions, and ChordPro 2-bar lookahead:
+Jamin provides three unified real-time generative accompaniment engines under the **AI Generative** style category, sharing a common preset schema, live chord-tone confinement / harmonic mapping, Solo/DJ progressions, and ChordPro 2-bar lookahead:
 
 1. **DanZai FM-AI 1.0 (`engine: "fmai-wasm"`):** A lightweight, MIT-licensed Gated Recurrent Unit (GRU) neural network compiled to WebAssembly (`docs/vendor/danzai/fmai.wasm`, 329 KB) trained on 60,000 songs across 13 electronic and pop categories.
-2. **Jamin-AI (`engine: "markov-grid"`):** An in-browser 1st-order Markov rhythmic and harmonic style distiller that recursively scans any local folder of Ketron `.KST` styles, learns step-by-step transition probabilities, median tempo, and General MIDI instrumentation, and saves portable `.jai` models to IndexedDB (`USER_MODELING/AI_STYLE/`).
+2. **Jamin-AI MIDI (`engine: "markov-grid"`):** An in-browser 1st-order Markov rhythmic and harmonic style distiller that recursively scans any local folder of Ketron `.KST` styles, learns step-by-step transition probabilities, median tempo, and General MIDI instrumentation, and saves portable `.jai` models to IndexedDB (`USER_MODELING/AI_STYLE/`).
+3. **Jamin-AI Audio (`engine: "markov-audio"`):** An in-browser Web Audio loop arranger and 1st-order Markov phrase recombiner that trains directly from folders of OrinAyo pre-trimmed `.drum`, `.bass` (`12×2`), and `.chord` (`12×3`) audio files, packing them into self-contained `.jaia` binary style bundles (`USER_MODELING/AI_STYLE/*.jaia`) with real-time 12-key varispeed pitch compensation and slash-chord polychord resolution.
 
 ---
 
 ## 1. Architecture & Module Map
 
+### Core Engine, Transport & Persistence
+
 | File | Responsibility |
 | :--- | :--- |
 | `docs/vendor/danzai/fmai.wasm` | Precompiled C99 integer inference engine (`fmai.c` + `fmai_band.c`) with the 160-cell, 312,234-parameter GRU brain embedded. |
 | `docs/danzai-engine.js` | Core FM-AI lifecycle manager, `AudioContext.currentTime` 16th-note scheduler, variation energy/variance scaler, and 1-bar silence watchdog. |
-| `docs/danzai-jai-bridge.js` | Unified proxy around `danzai-engine.js` that routes `fmai-wasm` vs. `markov-grid` `.jai` styles, manages per-style presets, Solo/DJ progressions, and ChordPro phrase lookahead for trained models. |
-| `docs/jai-format.js` | Defines the versioned `.jai` JSON schema (`format: "jamin-ai-style"`, `version: 1`), saves styles to `USER_MODELING/AI_STYLE/`, and merges the 13 built-in FM-AI styles with user `.jai` files on boot. |
-| `docs/danzai-trainer.js` | Recursively collects `.KST` files from a user-selected directory (`showDirectoryPicker` / `webkitdirectory`), extracts 16-step grids and 1st-order Markov transitions (`pAfter`), and compiles `.jai` files. |
+| `docs/danzai-jai-bridge.js` | Unified Proxy around `danzai-engine.js` that routes `fmai-wasm`, `markov-grid` (`.jai`), and `markov-audio` (`.jaia`) styles to the transport controller and audio host. |
+| `docs/danzai-jai-transport.js` | Manages the 16th-note playback clock, Intro bar countdown (`INT1`–`INT3`), Ending scheduling and fade ramps (`END1`–`END3`), Solo/DJ bar stepping, and ChordPro 2-bar phrase lookahead. |
+| `docs/danzai-jai-audio-host.js` | Manages the `AudioMarkovRunner` lifecycle, per-stem fade `GainNode`s (`drums`, `bass`, `chords`) routed into Jamin's mixer strips, and `.jaia` blob unpacking. |
+| `docs/jai-format.js` | Defines the versioned `.jai` JSON schema (`version: 1`) and `.jaia` binary container (`JAIA0001` header + JSON manifest + raw audio payload), saving and loading styles in `USER_MODELING/AI_STYLE/`. |
+| `docs/imported-assets.js` | Handles IndexedDB storage, backup ZIP export, and direct single-file `.jai` / `.jaia` importing into `USER_MODELING/AI_STYLE/`. |
+
+### Jamin-AI MIDI (`markov-grid` / `.jai`)
+
+| File | Responsibility |
+| :--- | :--- |
+| `docs/danzai-trainer.js` | Recursively collects `.KST` files from a user-selected directory, extracts 16-step grids and 1st-order Markov transitions (`pAfter`), and compiles `.jai` files. |
 | `docs/danzai-markov-runner.js` | Real-time 16th-note playback engine for `markov-grid` `.jai` styles with wildness scaling and note-duration scheduling. |
-| `docs/style-editor-ai.js` | Renders the AI Style Editor when an AI style is active, enabling live BPM, DJ progression, wildness, and GM program edits, **Save (.jai)**, **Save As…**, and **Select Folder & Train…**. |
 | `docs/danzai-maps.js` | Built-in FM-AI style definitions (13 genres), GM drum/program lookup tables, chord-tone snapping (`snapToChordTones`), and diatonic Solo/DJ progression presets. |
-| `docs/danzai-output.js` | Routes AI events into Jamin's isolated 3-stem SoundFont AudioWorklet (`kst-midi-synth.js`), tracks active notes to prevent stuck pitches, and manages the anti-gap sustain pad. |
+| `docs/danzai-output.js` | Routes MIDI/FM-AI events into Jamin's isolated 3-stem SoundFont AudioWorklet (`kst-midi-synth.js`), prevents stuck notes, and manages the anti-gap sustain pad. |
 | `docs/danzai-dj.js` | Manages the 32-step (2-bar) WASM seed buffer, phase-locked live chord updates (`band_pos() & 31`), and diatonic bar stepping during Solo / DJ Mode. |
 | `docs/danzai-chordpro-bridge.js` | Samples upcoming 2-bar (8-beat / 32-step) chord windows from `chordpro-timeline.js` during `.pptx` / ChordPro playback. |
+
+### Jamin-AI Audio (`markov-audio` / `.jaia`)
+
+| File | Responsibility |
+| :--- | :--- |
+| `docs/orinayo-trainer.js` | Scans a local folder for OrinAyo `.drum`, `.bass`, and `.chord` files (up to 4 files per stem within ±25% of median BPM), measures bar RMS loudness normalization, and builds `.jaia` bundles named after the folder (`AI: <FolderName>`). |
+| `docs/orinayo-sections.js` | Parses `.drum` filename millisecond section metadata, detects 1-bar count-ins (`INT1`) and final crash bars (`END1`), distributes drum grooves across `ARRA`–`ARRH`, and balances multiple `.bass`/`.chord` takes by energy. |
+| `docs/realtracks-manifest.js` | Packs the `.jaia` `JAIA0001` binary header, JSON manifest, 16-step Markov pools, and slash-chord polychord lookup table (`slashChordRules`). |
+| `docs/audio-markov-runner.js` | Manages `.jaia` `AudioBuffer` decoding, 8-variation bank switching (`VAR 1–4` vs. `VAR 5–8`), immediate live-chord grace-window re-triggering (`< 110ms`), and bar-level riff recombination. |
+| `docs/audio-markov-voice.js` | Schedules full-bar Web Audio `BufferSourceNode` playback with click-free `cancelAndHoldAtTime` crossfades, 12-key varispeed pitch/detune compensation, and Intro/Ending swell/fade envelopes. |
+
+### UI & Settings
+
+| File | Responsibility |
+| :--- | :--- |
+| `docs/style-editor-ai.js` & `docs/style-editor-ai-io.js` | Renders the AI Style Editor, enabling live BPM, DJ progression, wildness, and GM program edits, **Save (.jai/.jaia)**, **Save As…**, **Train MIDI (.jai)…**, and **Train Audio (.jaia)…**. |
 | `docs/settings-ui-ai.js` | Renders the global **AI** settings tab and persists default preferences under `settings.danzai` in `localStorage`. |
 
-### Audio & MIDI Stem Routing
-Both FM-AI and Jamin-AI output callbacks feed directly into `kst-midi-engine.js`'s `createKstMidiSynth` AudioWorklet, giving all AI styles full access to Jamin's channel faders, mutes, WAM insert rack, master limiter, and MoQ broadcast output:
+---
 
-* **Drums (`drum_hit`)** → **Drums Stem** (`MIDI Ch 10` / `KETRON_CHANNELS.DRUMS[1]`)
-* **Bass 1 (`part 0`)** → **Bass Stem** (`MIDI Ch 5` / `KETRON_CHANNELS.BASS[0]`)
-* **Chords (`part 2`)** → **Chords Stem** (`MIDI Ch 3` / `KETRON_CHANNELS.CHORDS[0]`)
-* **Lead Melody (`part 1`)** → **Chords Stem** (`MIDI Ch 4` / `KETRON_CHANNELS.CHORDS[1]`, muted by default on FM-AI; enabled by default on trained `.jai` styles)
-* **Anti-Gap Sustain Pad** → **Chords Stem** (`MIDI Ch 6` / `KETRON_CHANNELS.CHORDS[2]`)
+## 2. Audio & MIDI Stem Routing
+All three AI engines route directly into Jamin's isolated 3-stem mixer channels (`drums`, `bass`, `chords`), giving every AI style full access to channel faders, mutes, the WAM insert plugin rack, the `-3 dB` master limiter, MoQ live broadcasting, and audio recording:
+
+* **MIDI & FM-AI Stems** → Route through `createKstMidiSynth` AudioWorklet (`MIDI Ch 10` Drums, `Ch 5` Bass, `Ch 3/4/6` Chords & Pad).
+* **Jamin-AI Audio Stems** → `AudioMarkovRunner` outputs pass through per-stem fade `GainNode`s (`danzai-jai-audio-host.js`) directly into `mixer.drums`, `mixer.bass`, and `mixer.chords`.
 
 ---
 
-## 2. Included & Custom Generative Styles
-Selecting **AI Generative** in the style browser exposes the 13 built-in FM-AI styles plus any customized or trained `.jai` styles stored in `USER_MODELING/AI_STYLE/`:
+## 3. Style Formats & Folder Training (`USER_MODELING/AI_STYLE/`)
 
-1. **AI: Drum & Bass** (`174 BPM`)
-2. **AI: Dubstep** (`140 BPM`)
-3. **AI: UK Garage** (`132 BPM`)
-4. **AI: Trap** (`140 BPM`)
-5. **AI: House** (`124 BPM`)
-6. **AI: Techno** (`130 BPM`)
-7. **AI: Trance** (`138 BPM`)
-8. **AI: Hard Dance** (`150 BPM`)
-9. **AI: Electro** (`128 BPM`)
-10. **AI: Experimental** (`120 BPM`)
-11. **AI: Pop** (`118 BPM`)
-12. **AI: Downtempo** (`95 BPM`)
-13. **AI: Retro** (`110 BPM`)
+### Built-In & Trained Styles
+Selecting **AI Generative** in the style browser lists the 13 built-in FM-AI styles (`AI: Drum & Bass` through `AI: Retro`) alongside any saved `.jai` or `.jaia` files in `USER_MODELING/AI_STYLE/`.
 
-### The `.jai` File Format (`USER_MODELING/AI_STYLE/*.jai`)
-Every AI style can be edited in the **Style Editor** and saved as a portable JSON `.jai` file:
-* **Built-in overrides (`"engine": "fmai-wasm"`):** Saving edits to a built-in style (e.g., *AI: Pop*) writes `USER_MODELING/AI_STYLE/AI_ Pop.jai`, overriding its default tempo, DJ progression, wildness, or GM instrument programs while still using `fmai.wasm` for synthesis.
-* **Trained models (`"engine": "markov-grid"`):** Training from a `.KST` directory writes a new `.jai` file containing 16-step drum, bass, chord, and lead probability tables (`p` and 1st-order Markov `pAfter` transition probabilities) for `ARRA`–`ARRD` and `FILA`–`FILD`.
-* **Asset Management:** `.jai` files appear automatically in Jamin's Storage Manager under `USER_MODELING/AI_STYLE/`, where they can be exported, backed up, or deleted to restore factory defaults.
+### Training Audio Styles (`.jaia` Binary Format)
+1. Open **Style Edit** and click **Train Audio (.jaia)…** (leave the Style Name field blank to automatically name the style `AI: <FolderName>`).
+2. Select a folder containing OrinAyo audio loops (up to **4 `.drum` + 4 `.bass` + 4 `.chord` = 12 files max** per bundle, keeping decoded Web Audio RAM compact and fast):
+   * **`.drum` (`name_bpm_ms1_ms2_....drum`):** Automatically identifies 1-bar stick count-ins (`INT1`), distributes main multi-bar sections across `ARRA`–`ARRH`, isolates 1-bar fills into `FILA`–`FILD`, and captures the final crash bar into `END1`.
+   * **`.bass` (`12×2 = 24` slices):** Quality-first layout (`12 MAJ`, `12 MIN`) normalized for loudness (`gainNorm`).
+   * **`.chord` (`12×3 = 36` slices):** Quality-first layout (`12 MAJ`, `12 MIN`, `12 SUS4`) supporting full 12-chord polychord/slash-chord mapping (`7`, `Maj7`, `Min7`, `Sus2`, `6`, `Min6`, `9`, `Dim`, `Aug`).
+3. **Import / Export:** `.jai` and `.jaia` files can be exported from the Style Editor and re-imported directly via Jamin's top-bar **Import** button (`#btn-import`).
 
 ---
 
-## 3. Performance Modes
+## 4. Performance Modes & Varispeed Pitch Lock
 
-### A. Live Controller Mode (Default)
-When performing with a CRKD guitar controller, QWERTY keyboard, Sonicake NeoUke, LiberLive C1, or Web MIDI keyboard:
-* **Phase-Locked Seed Steering (FM-AI):** `setChord(type, root, bass)` reads the neural network's current 16th-note position (`W.band_pos() & 31`) and writes the new chord voicing ahead into the 32-step seed buffer without resetting the drum groove.
-* **Strict Chord-Tone Confinement:** `snapToChordTones()` confines every AI bass note (both FM-AI and Jamin-AI) to the chord's bass root/fifth and snaps every chord stab to the nearest allowed chord tone (`Maj`, `Min`, `7th`, `Min7`, `Maj7`, `6th`, `Min6`, `9th`, `Sus2`, `Sus4`, `Dim`, `Aug`).
-* **Anti-Gap Sustain Pad:** Holds a gentle background pad voicing on `MIDI Ch 6` across chord changes so rhythmic gaps never leave dead air.
-
-### B. ChordPro 2-Bar Lookahead Mode
-During `.pptx` / ChordPro sequencer playback (`ppt-sequencer-bridge.js`):
-* `danzai-chordpro-bridge.js` slices upcoming 2-bar (8-beat = 32 sixteenth-note steps) chord windows and loads them via `scheduleChordProPhrase()`, allowing both FM-AI and Jamin-AI `.jai` styles to track upcoming chord changes in lockstep.
-* When ChordPro playback stops, `releaseLiveChordMode()` returns control to live controller input.
-
-### C. Solo / DJ Mode (`#btn-solo`)
-When **SOLO** is toggled ON, live chord detection is bypassed so the performer can play lead melodies over an automatic diatonic progression anchored to `#ctrl-key`:
-* On every bar downbeat (`step % 16 === 0`), both FM-AI and Jamin-AI advance through the selected progression preset (e.g., `I – V – vi – IV`), confine bass and chords to that bar's diatonic harmony, and display the active chord and song key in `#out-chord` (`AI DJ`).
+* **Live Controller Mode (Default):**
+  * **FM-AI & Jamin-AI MIDI:** Steers the 32-step seed buffer and confines notes via `snapToChordTones()`.
+  * **Jamin-AI Audio:** Triggers full 1-bar studio riffs on bar boundaries (or immediately on beat boundaries / within a `110ms` live grace window when a chord is played slightly after the beat) with a `3ms` transient attack and `20ms` click-free outgoing crossfade.
+* **Tempo Shift (`-6` to `+6` Steps) & Pitch Compensation:**
+  * When `ctrl-tempo` shifts playback speed (`rate = targetBpm / sourceBpm`), `audio-markov-voice.js` automatically offsets the chromatic key lookup (`compensatedKey = (rawRoot - semitoneShift) mod 12`) and applies fractional `detune` cents so bass and chords remain locked to concert pitch while drums tighten/loosen naturally.
+* **ChordPro 2-Bar Lookahead Mode:** Samples 32-step chord windows from `chordpro-timeline.js` during `.pptx` playback.
+* **Solo / DJ Mode (`#btn-solo`):** Steps automatically through diatonic chord progressions anchored to `#ctrl-key`.
 
 ---
 
-## 4. Arranger Variations & Transitions
-* **Variations (`ARRA`–`ARRD`):**
-  * **FM-AI:** Scales **Song Energy** (`Knob 1`: `64`, `64`, `96`, `127`) and **Chord Variance / VARY** (`Knob 5`: `-8`, `0`, `+8`, `+16`), with progressive drum velocity (`85%`–`100%`) and hi-hat subdivisions.
-  * **Jamin-AI:** Switches directly to the trained 16-step Markov grid learned from each `.KST` section (`ARRA`–`ARRD`).
-* **Fills & Breaks (`FILA`–`FILD`, `BRKA`–`BRKD`):** Temporarily spike **Creativity / WILD** and **VARY** on FM-AI, or switch to the learned `FILA`–`FILD` Markov fill grid on Jamin-AI for up to 8 sixteenth-note steps before transitioning to the target variation.
-* **Endings (`END1`–`END3`):** Executes a smooth 2-bar exponential MIDI volume taper (`setMasterFade`) before stopping playback cleanly.
+## 5. Arranger Variations, Intros & Endings
 
----
-
-## 5. AI Settings & Style Editor (`settings.danzai` & `.jai`)
-Global defaults live in **Settings → AI** (`localStorage` key `jamin-settings-v1`), while per-style overrides and `.KST` folder training live in the **Style Editor** (`style-editor-ai.js`):
-
-* **Instruments:** GM/GS Drum kit (`0`–`127`), Bass/Chords/Melody program overrides (`-1` Auto or `0`–`127`), and **Mute AI Melody**.
-* **Anti-Gap Sustain Pad:** Toggle (`fillGaps`), GM patch (`gapProgram`, default `89`), and velocity (`gapVelocity`, default `54`).
-* **Generator Behavior:** **Creativity / WILD** (`0–32` on `.jai` editor / `0–127` global), **Fill / Variation VARY** (`0–127`), **Auto-Fill Interval** (`4` or `8` bars), **Bass +1 Octave**, **1-Bar Silence Watchdog**, and **Solo / DJ Progression** (`Pop`, `Minor Epic`, `50s / Doo-Wop`, `Jazz Turnaround`, `Blues Groove`, `Club / House`, `One-Chord Vamp`, `Minor Vamp`).
-* **Folder Training (`Select Folder & Train…`):** Recursively scans any local directory for `.KST` files, computes median BPM, dominant GM programs, and 1st-order Markov step transitions (`p` / `pAfter`), and saves the resulting `.jai` file to `USER_MODELING/AI_STYLE/`.
+* **8 Variations (`VAR 1–4` / `VAR 5–8`):**
+  * **FM-AI:** Scales Song Energy (`Knob 1`) and Chord Variance (`Knob 5`) across `ARRA`–`ARRD`.
+  * **Jamin-AI MIDI:** Switches across learned 16-step Markov grids (`ARRA`–`ARRD`).
+  * **Jamin-AI Audio:** `VAR 1–4` (`ARRA`–`ARRD`) plays primary drum grooves and foundational bass/chord files; toggling `VAR 5–8` (`ARRE`–`ARRH`) switches to alternate drum sections/secondary `.drum` files, shifts bass/chords to secondary recordings, and adds `+6` `wildness` lift.
+* **Fills & Breaks (`FILA`–`FILD`, `BRKA`–`BRKD`):** Triggered automatically on phrase boundaries (4 or 8 bars) or manually via performance buttons.
+* **Intros (`INT1`–`INT3`):**
+  * **`INT1` (1 Bar):** Plays the 1-bar drumstick count-in while swelling bass and chords smoothly into Beat 1 of `ARRA`.
+  * **`INT2` (2 Bars) & `INT3` (4 Bars):** Plays a sparse chord-and-drum intro (bass enters when `ARRA` begins).
+* **Endings (`END1`–`END3`):**
+  * **`END1` (2 Bars):** Fires the final ending drum crash at 100% volume while smoothly fading bass and chords underneath (or plays a 1-bar fill into a final sustained chord cadence on `.jai` MIDI styles).
+  * **`END2` (2 Bars) & `END3` (4 Bars):** Executes a smooth logarithmic fade-out across 2 bars (`END2`) or 4 bars (`END3`) before stopping transport cleanly.
 
 ---
 

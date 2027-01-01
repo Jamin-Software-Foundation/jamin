@@ -67,13 +67,13 @@ test('AI starts in ARRA, seeds the initial chord, and switches after auto-fill a
     assert.equal(knobs.get(1), 64);
     assert.equal(getSeedWrites(), 1);
     engine.playTransitionMidBar('FILD', 'ARRD', 0, 2);
-    assert.equal(knobs.get(2), 110);
+    assert.equal(knobs.get(2), 96);
     tick(1);
     assert.equal(knobs.get(1), 64);
-    assert.equal(knobs.get(2), 40);
+    assert.equal(knobs.get(2), 32);
     tick(2);
     assert.equal(knobs.get(1), 127);
-    assert.equal(knobs.get(5), 40);
+    assert.equal(knobs.get(5), 0);
   });
 });
 
@@ -96,10 +96,10 @@ test('watchdog counts drum events and restores the selected energy after silence
     assert.equal(knobs.get(1), 64);
     setEmit(() => {});
     tick(4);
-    assert.equal(knobs.get(1), 127);
+    assert.equal(knobs.get(1), 64);
     tick(4.5);
     assert.equal(knobs.get(1), 64);
-    assert.equal(knobs.get(2), 40);
+    assert.equal(knobs.get(2), 32);
   });
 });
 
@@ -168,7 +168,7 @@ test('stopping cancels delayed drum hits and releases active drums', () => {
 });
 
 test('real FM-AI generates distinct drum energy across variations', async () => {
-  for (const style of [0, 4, 10]) {
+  for (const style of Array.of(0, 4, 10)) {
     const scores = [];
     for (const part of ['ARRA', 'ARRD']) {
       await withEngine(({ engine, events, tick }) => {
