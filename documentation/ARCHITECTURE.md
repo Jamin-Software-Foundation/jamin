@@ -37,6 +37,7 @@ flowchart TD
         KST["kshp-loader.js"]
         KSTMidi["kst-midi-engine.js"]
         Arranger["arranger-player.js"]
+        AI["AI accompaniment modules"]
         Voices["voices.js"]
         Scanner["sf2-bank-scanner.js"]
         VoiceUI["voice-ui.js"]
@@ -50,6 +51,9 @@ flowchart TD
         KST --> Arranger
         KST --> KSTMidi
         KSTMidi --> Mixer
+        App --> AI
+        AI --> Mixer
+        AI --> KSTMidi
         Voices --> Scanner
         Voices --> VoiceUI
         Voices --> Synth
@@ -121,6 +125,7 @@ flowchart TD
 | Page and composition | `index.html`, `console-layout.js`, `index.js`, `app-bridges.js`, `mixer-style-bridge.js`, `mobile-layout.js` | Static DOM, responsive console, mixer and style controllers, feature wiring, and application lifecycle |
 | Asset persistence | `imported-assets.js`, `asset-manager.js`, `manifest.json`, `assets/` | Manifest merging, ZIP staging/commit, WAV conversion, IndexedDB inventory, and cleanup/export |
 | Styles and arranger | `kshp-loader.js`, `arranger-player.js`, `arranger-audio.js`, `kst-midi-parser.js`, `kst-midi-engine.js`, `kst-midi-synth.js`, `kst-midi-worklet.js` | Audio and MIDI KST loading, loop and MIDI scheduling, chord adaptation, and section transitions |
+| AI accompaniment | `danzai-engine.js`, `danzai-jai-bridge.js`, `danzai-jai-transport.js`, `danzai-trainer.js`, `danzai-markov-runner.js`, `orinayo-trainer.js`, `orinayo-sections.js`, `audio-markov-runner.js`, `audio-markov-voice.js`, `jai-format.js`, `style-editor-ai.js`, `style-editor-ai-io.js` | FM-AI and trained `.jai`/`.jaia` generation, local folder training, format persistence, transport, stem routing, and AI style editing |
 | Style editing | `style-editor.js`, `style-editor-builder.js`, `style-editor-actions.js` | Preview and save changes to style loops and MIDI channels |
 | Voices and plugins | `voices.js`, `voice-ui.js`, `sf2-bank-scanner.js`, `spessasynth/`, `wam-instrument.js`, `wam-rack.js`, `wam-storage.js`, `wam-ui.js` | Two SoundFont or WAM voices, patch selection, effects, and mixer insert chains |
 | Guitar and QWERTY | `crkd-bridge.js`, `crkd-gamepad.js`, `crkd-strummer-engine.js`, `keyboard-bridge.js`, `qwerty-controller.js`, `guitar-voicing.js`, `dual-guitar-voice.js` | Controller events, chord voicings, strumming, transport, and dual-voice routing |
@@ -249,6 +254,44 @@ sequenceDiagram
 `style-editor.js` previews edits and saves modified styles and, when needed, new drum folders in IndexedDB. Preview is unavailable during a band session.
 
 The arranger and strummer share bar timing. Starting the arranger with an active `.strumseq` clock snaps into the next bar downbeat. Controller and MIDI chord changes feed the same accompaniment state.
+
+## AI accompaniment styles
+
+The style browser registers Jamin's three AI accompaniment engines as a single **AI Generative** style group:
+
+- Built-in DanZai FM-AI 1.0 styles use `danzai-engine.js` and the compiled `danzai.wasm` model.
+- Trained Jamin-AI MIDI styles use the versioned `.jai` JSON format and a 16-step first-order Markov grid generated from local `.KST` MIDI sections.
+- Trained Jamin-AI Audio styles use `.jaia` containers generated from OrinAyo `.drum`, `.bass`, and `.chord` loops. A `.jaia` file contains a JSON manifest plus raw concatenated audio.
+
+`jai-format.js` owns the common format/version checks, file naming, IndexedDB saving, built-in style overlay, and `.jaia` packing/unpacking. `loadAllAiStyles()` adds built-in FM-AI entries and merges saved `.jai`/`.jaia` files from `USER_MODELING/AI_STYLE/`, with saved styles overriding built-ins of the same name.
+
+`danzai-jai-bridge.js` proxies the DanZai engine and dispatches a selected style to one of three runtimes:
+
+```mermaid
+flowchart LR
+    Browser["Style selection"]
+    Bridge["danzai-jai-bridge.js"]
+    FM["DanZai FM-AI / WASM"]
+    MIDI["Markov MIDI runner"]
+    Audio["JAIA audio host"]
+    Transport["JAI transport"]
+    Mixer["Drums / bass / chords"]
+
+    Browser --> Bridge
+    Bridge -->|"fmai-wasm"| FM
+    Bridge -->|"markov-grid"| MIDI
+    Bridge -->|"markov-audio"| Audio
+    FM --> Transport
+    MIDI --> Transport
+    Audio --> Transport
+    Transport --> Mixer
+```
+
+Training is local-browser only. `danzai-trainer.js` recursively reads `.KST` files, extracts 16-step drum/bass/chord/lead grids and median tempo, and saves a `.jai` model. `orinayo-trainer.js` and `orinayo-sections.js` select compatible audio stems, normalize RMS loudness, map drum count-in/groove/fill/break/ending sections, and create a `.jaia` package through `realtracks-manifest.js`.
+
+`danzai-jai-transport.js` supplies one scheduler for live AI playback: it maintains bar/16th-step timing, intro and ending sections, Solo/DJ chord stepping, ChordPro phrase lookahead, fills, variation changes, and tempo shifts. `danzai-markov-runner.js` schedules trained MIDI grids through Jamin's isolated 3-stem MIDI output, while `audio-markov-runner.js` and `audio-markov-voice.js` decode and schedule full-bar Web Audio stems with 12-key pitch compensation.
+
+The AI Style Editor in `style-editor-ai.js` and `style-editor-ai-io.js` edits BPM, DJ progression, wildness, fill/variation behavior, GM instrument overrides, and save/export operations. It can train both MIDI and audio styles and refresh the active engine or style browser after a save.
 
 ## Live input and synthesis
 
@@ -425,6 +468,7 @@ WebRTC voice and Trystero chat do not pass through the post-limiter capture tap 
 | Registrations | `localStorage` | Per origin and browser profile |
 | Settings | `localStorage` | Per origin and browser profile |
 | Saved presentations, edited styles and imported WAM files | IndexedDB `jamin/files` | Per origin and browser profile |
+| Saved AI styles (`.jai` and `.jaia`) | IndexedDB `jamin/files` at `USER_MODELING/AI_STYLE/` | Per origin and browser profile; portable files can be exported/imported |
 | MoQ relay URL/tokens | `localStorage` | Per origin and browser profile |
 | Offline app shell/assets | Cache Storage `jamin-offline-*` | Per origin and browser profile |
 | Room state/control | In-memory + Trystero/WebRTC | Ephemeral peers |

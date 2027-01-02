@@ -73,11 +73,26 @@ export function assignDrumSections({ sectionPools, entryId, sectionMs, barDurSec
     return;
   }
 
+  const activeBars = [];
   for (let b = 0; b < totalBars; b++) {
     if (rmsList[b] < 0.015) continue;
-    const ref = { entryId, sliceIdx: b, rms: rmsList[b] };
-    for (const sec of ALL_SECTION_NAMES) sectionPools[sec].drums.push(ref);
+    activeBars.push({ entryId, sliceIdx: b, rms: rmsList[b] });
   }
+  if (!activeBars.length) {
+    activeBars.push({ entryId, sliceIdx: 0, rms: rmsList[0] || 0 });
+  }
+
+  const letters = Array.of('A', 'B', 'C', 'D');
+  const splitSize = Math.max(1, Math.ceil(activeBars.length / letters.length));
+  for (let i = 0; i < letters.length; i++) {
+    const start = i * splitSize;
+    sectionPools[`ARR${letters[i]}`].drums.push(...activeBars.slice(start, start + splitSize));
+  }
+
+  sectionPools.INT1.drums.push({ entryId, sliceIdx: 0, rms: rmsList[0] || 0 });
+  sectionPools.END1.drums.push(activeBars.at(-1));
+  const fillBar = activeBars[Math.max(0, activeBars.length - 2)];
+  for (const letter of letters) sectionPools[`FIL${letter}`].drums.push(fillBar);
 }
 
 export function finalizeSectionPools(sectionPools) {
