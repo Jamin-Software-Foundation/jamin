@@ -22,6 +22,13 @@ const SECTION_DYNAMICS = {
   END3: 1.00
 };
 
+const VAR_BANK_INDEX = {
+  ARRA: 0, FILA: 0, BRKA: 0, ARRE: 0,
+  ARRB: 1, FILB: 1, BRKB: 1, ARRF: 1,
+  ARRC: 2, FILC: 2, BRKC: 2, ARRG: 2,
+  ARRD: 3, FILD: 3, BRKD: 3, ARRH: 3
+};
+
 export function normalizeChordType(rawType) {
   const t = String(rawType || 'MAJ').trim().toUpperCase();
   if (t === '' || t === 'M' || t === 'MAJOR') return 'MAJ';
@@ -97,16 +104,21 @@ export function scheduleStemBarVoice({
     const qualIdx = Math.max(0, qualList.indexOf(qualName));
     const compensatedKey = (((rawRoot - semitoneShift) % 12) + 12) % 12;
 
+    const baseSlices = stem === 'bass' ? 24 : 36;
+    const numVars = Math.max(1, meta.variations || Math.round(meta.sliceCount / baseSlices) || 1);
+    const varIdx = (VAR_BANK_INDEX[section] ?? 0) % numVars;
+    const varSliceOffset = varIdx * baseSlices;
+
     const activeSlotMap = meta.slotMaps?.[section] || meta.slotMap;
     if (activeSlotMap) {
       const slot = activeSlotMap[(compensatedKey * 3) + qualIdx] || { sliceIdx: 0, pitchShift: 0 };
-      sliceStartSec = slot.sliceIdx * singleBarSec;
+      sliceStartSec = (varSliceOffset + slot.sliceIdx) * singleBarSec;
       residualCents += (slot.pitchShift * 100);
     } else {
       const sliceIndex = layout.keyOrder === 'quality-first'
         ? (qualIdx * 12) + compensatedKey
         : (compensatedKey * qualList.length) + qualIdx;
-      sliceStartSec = sliceIndex * singleBarSec;
+      sliceStartSec = (varSliceOffset + sliceIndex) * singleBarSec;
     }
   }
 
@@ -133,12 +145,10 @@ export function scheduleStemBarVoice({
   env.gain.setValueAtTime(0, whenSec);
 
   if (section === 'INT1' && isHarmonic) {
-    // Gentle swell-in on bass & chords during the INT1 drum count-in
     const swellTarget = peakGain * 0.65;
     env.gain.linearRampToValueAtTime(swellTarget, Math.max(whenSec + ATTACK_SEC, whenSec + playDur - relTail));
     env.gain.linearRampToValueAtTime(0, stopTime);
   } else if (section === 'END1' && isHarmonic) {
-    // Hold Beat 1 chord hit briefly, then fade bass & chords smoothly while drum crash rings out
     const holdEnd = whenSec + Math.min(playDur * 0.20, 0.25);
     const fadeOutEnd = whenSec + Math.min(playDur, 1.15);
     env.gain.linearRampToValueAtTime(peakGain, whenSec + ATTACK_SEC);

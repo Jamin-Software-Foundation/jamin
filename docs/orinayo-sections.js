@@ -1,7 +1,8 @@
 // docs/orinayo-sections.js
 export const ALL_SECTION_NAMES = Array.of(
   'ARRA', 'ARRB', 'ARRC', 'ARRD', 'ARRE', 'ARRF', 'ARRG', 'ARRH',
-  'FILA', 'FILB', 'FILC', 'FILD', 'INT1', 'INT2', 'INT3', 'END1', 'END2', 'END3'
+  'FILA', 'FILB', 'FILC', 'FILD', 'BRKA', 'BRKB', 'BRKC', 'BRKD',
+  'INT1', 'INT2', 'INT3', 'END1', 'END2', 'END3'
 );
 
 export function createEmptySectionPools() {
@@ -11,102 +12,71 @@ export function createEmptySectionPools() {
 }
 
 export function assignDrumSections({ sectionPools, entryId, sectionMs, barDurSec, totalBars, rmsList }) {
-  const sortedRms = rmsList.filter(r => r > 0.005).sort((a, b) => a - b);
-  const medianRms = sortedRms[Math.floor(sortedRms.length / 2)] || 0.1;
-
-  // Bar 0 is the 1-bar count-in (INT1) when its RMS is lower than the main drum kit
-  const hasCountInBar = totalBars > 4 && rmsList[0] < medianRms * 0.65;
-  const startOffsetBars = hasCountInBar ? 1 : 0;
-
-  if (hasCountInBar) {
-    sectionPools.INT1.drums.push({ entryId, sliceIdx: 0, rms: rmsList[0] });
-  }
-
-  // Find the very last active crash/ending bar at the tail of the file for END1
-  let lastCrashBar = totalBars - 1;
-  while (lastCrashBar > startOffsetBars && rmsList[lastCrashBar] < medianRms * 0.45) {
-    lastCrashBar--;
-  }
-
-  if (sectionMs.length <= 1) {
-    for (let b = startOffsetBars; b < totalBars; b++) {
-      if (rmsList[b] < 0.015) continue;
-      const ref = { entryId, sliceIdx: b, rms: rmsList[b] };
-      for (const sec of ALL_SECTION_NAMES) {
-        if (sec === 'INT1' && hasCountInBar) continue;
-        sectionPools[sec].drums.push(ref);
-      }
-    }
-    sectionPools.END1.drums = Array.of({ entryId, sliceIdx: lastCrashBar, rms: rmsList[lastCrashBar] });
-    return;
-  }
-
-  let cursorBars = startOffsetBars;
-  const multiBarSecs = new Array();
-  const oneBarFills = new Array();
-
-  for (const ms of sectionMs) {
-    const barsInSec = Math.max(1, Math.round((ms / 1000) / barDurSec));
-    if (cursorBars < totalBars) {
-      const clampedBars = Math.min(barsInSec, totalBars - cursorBars);
-      if (clampedBars === 1) oneBarFills.push(cursorBars);
-      else multiBarSecs.push({ startBar: cursorBars, numBars: clampedBars });
-    }
-    cursorBars += barsInSec;
-  }
-
-  const pushSecBars = (targetName, secObj) => {
-    if (!secObj) return;
-    for (let b = 0; b < secObj.numBars; b++) {
-      const sIdx = secObj.startBar + b;
-      if (sIdx < totalBars && rmsList[sIdx] >= 0.015) {
-        sectionPools[targetName].drums.push({ entryId, sliceIdx: sIdx, rms: rmsList[sIdx] });
+  const pushBars = (targetName, startBar, numBars, allowQuiet = false) => {
+    const pool = sectionPools[targetName];
+    if (!pool) return;
+    for (let b = 0; b < numBars; b++) {
+      const sIdx = startBar + b;
+      if (sIdx >= 0 && sIdx < totalBars && (allowQuiet || rmsList[sIdx] >= 0.010)) {
+        pool.drums.push({ entryId, sliceIdx: sIdx, rms: rmsList[sIdx] });
       }
     }
   };
 
-  // END1 gets the final crash/cadence bar; END2/END3 get the last multi-bar section
-  sectionPools.END1.drums.push({ entryId, sliceIdx: lastCrashBar, rms: rmsList[lastCrashBar] });
-  if (multiBarSecs.length >= 2) {
-    const endSec = multiBarSecs[multiBarSecs.length - 1];
-    for (const endName of Array.of('END2', 'END3')) pushSecBars(endName, endSec);
-  }
+  // Standard OrinAyo 5-value header: [msInt1, msArrX, msFilX, msBrk, msEnd1]
+  // Total layout = INT1 + (ARRA + FILA) + (ARRB + FILB) + (ARRC + FILC) + (ARRD + FILD) + BRK + END1
+  if (sectionMs.length >= 5) {
+    const [msInt1, msArrX, msFilX, msBrk, msEnd1] = sectionMs;
+    const toBars = (ms) => (ms <= 0 ? 0 : Math.max(1, Math.round((ms / 1000) / barDurSec)));
 
-  // Map multi-bar sections across ARRA, ARRB, ARRC, ARRD, ARRE..ARRH
-  const grooveSecs = multiBarSecs.length >= 3 ? multiBarSecs.slice(0, -1) : multiBarSecs;
-  const arrTargets = Array.of('ARRA', 'ARRB', 'ARRC', 'ARRD', 'ARRE', 'ARRF', 'ARRG', 'ARRH');
+    const barsInt1 = toBars(msInt1);
+    const barsArrX = Math.max(1, toBars(msArrX));
+    const barsFilX = toBars(msFilX);
+    const barsBrk  = toBars(msBrk);
+    const barsEnd1 = Math.max(1, toBars(msEnd1));
 
-  if (grooveSecs.length >= 4) {
-    for (let idx = 0; idx < 8; idx++) {
-      pushSecBars(arrTargets[idx], grooveSecs[idx % grooveSecs.length]);
+    let cursor = 0;
+
+    // 1. INT1 (and INT2/INT3)
+    if (barsInt1 > 0) {
+      pushBars('INT1', cursor, barsInt1, true);
+      pushBars('INT2', cursor, barsInt1, true);
+      pushBars('INT3', cursor, barsInt1, true);
+      cursor += barsInt1;
     }
-  } else {
-    const mainBarIndices = new Array();
-    for (const sec of grooveSecs) {
-      for (let b = 0; b < sec.numBars; b++) {
-        const sIdx = sec.startBar + b;
-        if (sIdx < totalBars && rmsList[sIdx] >= 0.015) mainBarIndices.push(sIdx);
+
+    // 2. ARRA..ARRD & FILA..FILD interleaved pairs starting right after INT1
+    const letters = Array.of('A', 'B', 'C', 'D');
+    for (const letter of letters) {
+      pushBars(`ARR${letter}`, cursor, barsArrX, true);
+      cursor += barsArrX;
+      if (barsFilX > 0) {
+        pushBars(`FIL${letter}`, cursor, barsFilX, true);
+        cursor += barsFilX;
       }
     }
-    const chunk = Math.max(1, Math.floor(mainBarIndices.length / 4));
-    for (let v = 0; v < 4; v++) {
-      const s = Math.min(v * chunk, Math.max(0, mainBarIndices.length - 1));
-      const e = v === 3 ? mainBarIndices.length : Math.min(mainBarIndices.length, (v + 1) * chunk);
-      for (let k = s; k < e; k++) {
-        const sIdx = mainBarIndices[k];
-        sectionPools[arrTargets[v]].drums.push({ entryId, sliceIdx: sIdx, rms: rmsList[sIdx] });
+
+    // 3. BRKA..BRKD
+    if (barsBrk > 0) {
+      for (const letter of letters) {
+        pushBars(`BRK${letter}`, cursor, barsBrk, true);
       }
+      cursor += barsBrk;
     }
+
+    // 4. END1 (final bar of ending section) & END2/END3 (full ending section)
+    const endStart = Math.min(cursor, Math.max(0, totalBars - 1));
+    const endCount = Math.max(1, Math.min(barsEnd1, totalBars - endStart));
+    pushBars('END1', endStart + endCount - 1, 1, true);
+    pushBars('END2', endStart, endCount, true);
+    pushBars('END3', endStart, endCount, true);
+    return;
   }
 
-  const sparseSec = grooveSecs.length >= 5 ? grooveSecs[4] : grooveSecs[0];
-  for (const intName of Array.of('INT2', 'INT3')) pushSecBars(intName, sparseSec);
-
-  for (const fIdx of oneBarFills) {
-    if (rmsList[fIdx] >= 0.015) {
-      const fRef = { entryId, sliceIdx: fIdx, rms: rmsList[fIdx] };
-      for (const fName of Array.of('FILA', 'FILB', 'FILC', 'FILD')) sectionPools[fName].drums.push(fRef);
-    }
+  for (let b = 0; b < totalBars; b++) {
+    if (rmsList[b] < 0.015) continue;
+    const ref = { entryId, sliceIdx: b, rms: rmsList[b] };
+    for (const sec of ALL_SECTION_NAMES) sectionPools[sec].drums.push(ref);
   }
 }
 

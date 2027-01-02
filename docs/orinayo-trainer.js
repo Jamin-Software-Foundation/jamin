@@ -17,15 +17,21 @@ function parseOrinAyoMeta(filename) {
   if (!stemMap[ext]) return null;
 
   const parts = filename.slice(0, dotIdx).split('_');
-  const bpm = parseFloat(parts[1]) || 116;
+  const rawNums = parts.slice(1).map(s => (s.trim() === '' ? NaN : Number(s))).filter(n => Number.isFinite(n) && n >= 0);
+  const bpm = rawNums[0] > 0 ? rawNums[0] : 116;
 
   if (ext === 'drum') {
-    const sectionMs = parts.slice(2).map(Number).filter(n => Number.isFinite(n) && n > 400);
-    return { filename, stem: 'drums', bpm, sliceCount: 1, sectionMs };
+    const sectionMs = rawNums.slice(1);
+    return { filename, stem: 'drums', bpm, sliceCount: 1, variations: 1, sectionMs };
   }
 
-  const sliceCount = ext === 'bass' ? 24 : 36;
-  return { filename, stem: stemMap[ext], bpm, sliceCount, sectionMs: new Array() };
+  let variations = 1;
+  if (ext === 'chord' && rawNums.length === 4) variations = Math.max(1, Math.round(rawNums[3]) || 1);
+  if (ext === 'bass' && rawNums.length === 3) variations = Math.max(1, Math.round(rawNums[2]) || 1);
+  if (rawNums.length === 6) variations = 4;
+
+  const baseSlices = ext === 'bass' ? 24 : 36;
+  return { filename, stem: stemMap[ext], bpm, sliceCount: baseSlices * variations, variations, sectionMs: new Array() };
 }
 
 async function collectOrinAyoFiles(dirHandle, out = new Array()) {
@@ -116,6 +122,11 @@ export async function trainOrinAyoFolder(customStyleName = '') {
       byteOffset += rawBuf.byteLength;
 
       assignDrumSections({ sectionPools, entryId, sectionMs: meta.sectionMs, barDurSec, totalBars, rmsList });
+      console.log('[OrinAyo Drum Parsed]', meta.filename, 'bpm=', meta.bpm, 'sectionMs=', meta.sectionMs,
+        'INT1=', sectionPools.INT1.drums.map(d => d.sliceIdx),
+        'ARRA=', sectionPools.ARRA.drums.map(d => d.sliceIdx),
+        'ARRB=', sectionPools.ARRB.drums.map(d => d.sliceIdx),
+        'END1=', sectionPools.END1.drums.map(d => d.sliceIdx));
     } else {
       const sliceSamples = Math.floor(pcm.length / meta.sliceCount);
       const sliceRms = measureWindowRms(pcm, 0, sliceSamples);
@@ -131,6 +142,7 @@ export async function trainOrinAyoFolder(customStyleName = '') {
         byteOffset,
         byteLength: rawBuf.byteLength,
         sliceCount: meta.sliceCount,
+        variations: meta.variations,
         loopDurationMs: +singleLoopMs.toFixed(3)
       });
       rawChunks.push(rawBuf);
